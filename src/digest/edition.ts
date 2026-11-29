@@ -55,6 +55,9 @@ export interface EditionRec {
   sectionAbout?: Record<string, string>;
   /** The AI line of a single post ("<Author> on <topic>", post id to line); a post with none shows its first sentence. */
   postLines?: Record<string, string>;
+  /** The group of a single post that is in one (post id to group id; the id is the smallest member's post id) and the AI line of each group (group id to one plain line). Ids and a line only. */
+  postGroups?: Record<string, string>;
+  groupLines?: Record<string, string>;
   /** When each post was first seen in this edition. */
   seen: Record<string, number>;
   /** Present once the automatic write has been tried for this edition (it is never tried twice); `note`: why it did not write, plain text. */
@@ -109,10 +112,12 @@ export function parseEditions(raw: unknown): EditionStore {
     const names = strs(r.sections);
     const sectionAbout = textMap(r.sectionAbout, MAX_ABOUT_CHARS);
     const postLines = textMap(r.postLines, MAX_LINE_CHARS);
+    const postGroups = textMap(r.postGroups, 100);
+    const groupLines = textMap(r.groupLines, MAX_ABOUT_CHARS);
     const au = r.auto as { note?: unknown } | undefined;
     const us = r.usage as { tokens?: unknown; cost?: unknown } | undefined;
     const tokens = num(us?.tokens);
-    out.editions.push({ id, createdAt, n: num(r.n) ?? stories.length + 1, stories, mixed: strs(r.mixed), seen, ...(au && typeof au === "object" ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}), ...(typeof r.editor === "string" && /^[a-z0-9-]{1,40}$/.test(r.editor) ? { editor: r.editor } : {}), ...(tokens !== null && tokens >= 0 ? { usage: { tokens, cost: num(us?.cost) } } : {}), ...(Object.keys(postSections).length ? { postSections } : {}), ...(names.length ? { sections: names } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postLines).length ? { postLines } : {}) });
+    out.editions.push({ id, createdAt, n: num(r.n) ?? stories.length + 1, stories, mixed: strs(r.mixed), seen, ...(au && typeof au === "object" ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}), ...(typeof r.editor === "string" && /^[a-z0-9-]{1,40}$/.test(r.editor) ? { editor: r.editor } : {}), ...(tokens !== null && tokens >= 0 ? { usage: { tokens, cost: num(us?.cost) } } : {}), ...(Object.keys(postSections).length ? { postSections } : {}), ...(names.length ? { sections: names } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(postGroups).length && Object.keys(groupLines).length ? { postGroups, groupLines } : {}) });
   }
   out.editions.sort((a, b) => a.id - b.id);
   return pruneEditions(out);

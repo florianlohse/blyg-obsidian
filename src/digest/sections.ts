@@ -7,7 +7,7 @@ import { graphemePrefix } from "../core/textContent";
 import type { ReadingPost } from "../studio/reading";
 import { API_VERSION, authorAttr, hashText, CutOffError, LlmError, neutralise, normaliseEndpoint, plain, answerText, type DigestAiSettings } from "./llm";
 import { ownWords } from "./quotes";
-import { authorOf } from "./storyMeta";
+import { authorKey, authorOf } from "./storyMeta";
 
 /** Raise when the prompt or the answer format changes: old cached sections no longer apply. */
 export const SECTIONS_PROMPT_VERSION = "4";
@@ -20,6 +20,8 @@ export const MAX_SECTION_NAME_CHARS = 24;
 export const MAX_ABOUT_CHARS = 90;
 export const MAX_LINE_CHARS = 80;
 export const OTHER_NAME = "Other";
+/** A group needs at least this many single posts: two adjacent lines need no heading. */
+export const MIN_GROUP = 3;
 export const SECTIONS_MAX_TOKENS = 8192;
 /** Singles per request (the answer holds an id and a line for each, so output size, not only input size, bounds a batch) and items (stories plus singles) per later request. */
 export const SECTIONS_MAX_SINGLES = 40;
@@ -39,8 +41,9 @@ const DATA_RULES =
 const ITEMS = "A story is inside a <story> element with an id attribute, a <headline> and a <summary>. A single post is inside a <post> element with an id attribute (numbered separately from the stories), an author attribute and a short excerpt. ";
 const ABOUT_RULES = "about is one plain line of at most 90 characters saying what the section is about (no Markdown, no HTML, no links)";
 const LINE_RULES = 'line is one plain line in exactly the shape "<Author> on <short topic>": the author name exactly as in that post\'s author attribute, then " on ", then a topic of about 8 words, at most 80 characters, no quotation marks, no Markdown, no links';
-const SHAPE = `Answer with JSON only, in exactly this shape: {"sections":[{"name":"…","about":"…","stories":[1,2],"posts":[{"id":1,"line":"…"},{"id":3,"line":"…"}]}]} where stories lists story ids as numbers and posts lists single posts, each with its id as a number and its line; use an empty list when a section has none of one kind. ${ABOUT_RULES}. ${LINE_RULES}.`;
-const SHAPE_ASSIGN = `Answer with JSON only, in exactly this shape: {"sections":[{"name":"…","about":"…","stories":[1,2],"posts":[{"id":1,"line":"…"}]}]} where stories lists story ids as numbers and posts lists single posts, each with its id as a number and its line; use an empty list when a section has none of one kind. Give about only for a section you make new (${ABOUT_RULES}); leave it out for an existing section. ${LINE_RULES}.`;
+const GROUP_RULES = `groups is optional (leave it out or empty when there is none): inside a section, a group is three or more single posts by the SAME author (the same author attribute) that are clearly one connected line of thought, such as a series or a running log. Give each group its posts (ids as numbers, all single posts of that section) and one plain line of at most ${MAX_ABOUT_CHARS} characters saying what the group covers (no Markdown, no HTML, no links). Never group posts only because the author is the same or the topic is broad; when unsure, leave them out. Only single posts of this request can be grouped`;
+const SHAPE = `Answer with JSON only, in exactly this shape: {"sections":[{"name":"…","about":"…","stories":[1,2],"posts":[{"id":1,"line":"…"},{"id":3,"line":"…"}],"groups":[{"posts":[1,3,4],"line":"…"}]}]} where stories lists story ids as numbers and posts lists single posts, each with its id as a number and its line; use an empty list when a section has none of one kind. ${ABOUT_RULES}. ${LINE_RULES}. ${GROUP_RULES}.`;
+const SHAPE_ASSIGN = `Answer with JSON only, in exactly this shape: {"sections":[{"name":"…","about":"…","stories":[1,2],"posts":[{"id":1,"line":"…"}],"groups":[{"posts":[1,3,4],"line":"…"}]}]} where stories lists story ids as numbers and posts lists single posts, each with its id as a number and its line; use an empty list when a section has none of one kind. Give about only for a section you make new (${ABOUT_RULES}); leave it out for an existing section. ${LINE_RULES}. ${GROUP_RULES}.`;
 
 export const SECTIONS_SYSTEM_PROMPT =
   "You arrange the items of a daily digest into sections, like the sections of a newspaper. " + ITEMS + DATA_RULES +
@@ -61,9 +64,11 @@ export interface SectionSingle {
   id: string;
   author: string;
   excerpt: string;
+  /** The author's identity from item metadata (authorKey); never sent. Absent or null: the post is never grouped. */
+  key?: string | null;
 }
 
-export const singleOf = (p: ReadingPost): SectionSingle => ({ id: p.remoteId, author: authorOf(p), excerpt: ownWords(p) });
+export const singleOf = (p: ReadingPost): SectionSingle => ({ id: p.remoteId, author: authorOf(p), excerpt: ownWords(p), key: authorKey(p) });
 
 /** A section: a plain name, the stories in it as 0-based positions in the stories that were sent, and the single posts in it as post ids (absent: none). */
 export interface Section {
@@ -74,6 +79,27 @@ export interface Section {
   posts?: string[];
   /** The AI line of a single post ("<Author> on <topic>"), by post id; a post with none shows its first sentence. */
   lines?: Record<string, string>;
+  /** Same-author related single posts of this section, drawn together under a quiet heading. Never a reply or any other relationship: an editorial judgment of the pass. */
+  groups?: SectionGroup[];
+}
+
+/** A group: its id (the smallest member id, so every device names it alike), its members (post ids, all in the section) and one plain line (at most MAX_ABOUT_CHARS). */
+export interface SectionGroup {
+  id: string;
+  posts: string[];
+  line: string;
+}
+
+export const groupIdOf = (ids: readonly string[]): string => [...ids].sort()[0] ?? "";
+
+/** The groups a section holds, from the per-post group ids and per-group lines: only groups with MIN_GROUP members or more among `posts` and a line; members in `posts` order. */
+export function groupsOf(posts: readonly string[], postGroups: Readonly<Record<string, string>> = {}, groupLines: Readonly<Record<string, string>> = {}): SectionGroup[] {
+  const by = new Map<string, string[]>();
+  for (const id of posts) {
+    const g = postGroups[id];
+    if (g) (by.get(g) ?? by.set(g, []).get(g) ?? []).push(id);
+  }
+  return [...by].flatMap(([id, members]) => (members.length >= MIN_GROUP && groupLines[id] ? [{ id, posts: members, line: groupLines[id] }] : []));
 }
 
 export interface SectionsRequest {
@@ -206,6 +232,8 @@ export interface Placement {
   singles: number[];
   /** The lines the answer gave, by position among the single posts of the request. */
   lines?: Record<number, string>;
+  /** Groups that passed every check (positions among the single posts of the request, at least MIN_GROUP, one author by `keys`, one usable line). Absent: none. */
+  groups?: Array<{ singles: number[]; line: string }>;
 }
 
 const asIds = (v: unknown, count: number, seen: Set<number>): number[] => {
@@ -226,7 +254,7 @@ const asIds = (v: unknown, count: number, seen: Set<number>): number[] => {
  * a new name is taken only while there is room for it. Unknown numbers are dropped, a number in two sections stays in the first, a forgotten item goes to
  * "Other", names are plain text and capped.
  */
-export function readPlacement(text: string, nStories: number, nSingles: number, known?: readonly string[], authors: readonly string[] = []): Placement[] {
+export function readPlacement(text: string, nStories: number, nSingles: number, known?: readonly string[], authors: readonly string[] = [], keys: ReadonlyArray<string | null | undefined> = []): Placement[] {
   if (stopReasonOf(text) === "max_tokens") throw new CutOffError();
   const answer = answerText(text);
   const parsed = jsonObjectIn(answer);
@@ -240,7 +268,12 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
   const hasOther = (known ?? []).some((k) => lower(k) === lower(OTHER_NAME));
   const room = known ? MAX_SECTIONS - known.length - (hasOther ? 0 : 1) : Infinity;
   let added = 0;
-  for (const e of list as Array<{ name?: unknown; about?: unknown; stories?: unknown; posts?: unknown }>) {
+  const rawGroups: Array<{ pos: number[]; line: string }> = [];
+  for (const e of list as Array<{ name?: unknown; about?: unknown; stories?: unknown; posts?: unknown; groups?: unknown }>) {
+    for (const g of Array.isArray(e?.groups) ? (e.groups as Array<{ posts?: unknown; line?: unknown }>) : []) {
+      const pos = [...new Set((Array.isArray(g?.posts) ? (g.posts as unknown[]) : []).flatMap((x) => (typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= nSingles ? [x - 1] : [])))];
+      rawGroups.push({ pos, line: plainAbout(g?.line) });
+    }
     const stories = asIds(e?.stories, nStories, seenS);
     // A single post is a number, or {"id": number, "line": text}; the line is kept only when it passes plainLine for that post's author.
     const posts = (Array.isArray(e?.posts) ? (e.posts as unknown[]) : []).map((x) => (typeof x === "object" && x !== null ? (x as { id?: unknown }).id : x));
@@ -291,6 +324,17 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
   const out: Placement[] = kept.map((s) => ({ name: s.name, ...(s.about ? { about: s.about } : {}), stories: [...s.stories].sort(asc), singles: [...s.singles].sort(asc), ...(s.lines && Object.keys(s.lines).length ? { lines: s.lines } : {}) }));
   if (left.stories.length + left.singles.length > 0) out.push({ name: OTHER_NAME, stories: [...left.stories].sort(asc), singles: [...left.singles].sort(asc), ...(left.lines && Object.keys(left.lines).length ? { lines: left.lines } : {}) });
   if (!known && out.length < MIN_SECTIONS) throw new LlmError("bad", "The sections had too few groups to be useful.");
+  // Groups last, against the placement as it ended up: all members in ONE section, distinct, in no other group, one author by metadata (a shared display name is not enough), a usable line.
+  // Whatever fails stays an ordinary single post; nothing here can lose or move a post.
+  const grouped = new Set<number>();
+  for (const g of rawGroups) {
+    const home = out.find((s) => g.pos.length > 0 && g.pos.every((i) => s.singles.includes(i)));
+    const who = new Set(g.pos.map((i) => keys[i] ?? null));
+    if (home && g.pos.length >= MIN_GROUP && g.pos.every((i) => !grouped.has(i)) && who.size === 1 && !who.has(null) && g.line !== "") {
+      g.pos.forEach((i) => grouped.add(i));
+      (home.groups ??= []).push({ singles: [...g.pos].sort(asc), line: g.line });
+    }
+  }
   return out;
 }
 
@@ -311,6 +355,22 @@ export function cleanLines(raw: unknown, posts: readonly string[]): Record<strin
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Stored groups read back defensively: members only among the section's posts, at least MIN_GROUP, plain line, each post in one group. */
+export function cleanGroups(raw: unknown, posts: readonly string[]): SectionGroup[] {
+  const out: SectionGroup[] = [];
+  const used = new Set<string>();
+  for (const g of Array.isArray(raw) ? (raw as Array<{ id?: unknown; posts?: unknown; line?: unknown }>) : []) {
+    const members = (Array.isArray(g?.posts) ? (g.posts as unknown[]) : []).filter((x): x is string => typeof x === "string" && posts.includes(x) && !used.has(x));
+    const uniq = [...new Set(members)];
+    const line = plainAbout(g?.line);
+    if (uniq.length >= MIN_GROUP && line !== "" && typeof g?.id === "string" && g.id !== "") {
+      uniq.forEach((x) => used.add(x));
+      out.push({ id: g.id.slice(0, 100), posts: uniq, line });
+    }
+  }
+  return out;
+}
+
 /** The sections kept in the cache, read back defensively (plugin storage can be edited or stale). */
 export function parseSectionsCache(raw: unknown): Record<string, SectionsEntry> {
   const out: Record<string, SectionsEntry> = {};
@@ -319,12 +379,13 @@ export function parseSectionsCache(raw: unknown): Record<string, SectionsEntry> 
     const e = v as { at?: unknown; sections?: unknown } | null;
     if (!e || !Array.isArray(e.sections)) continue;
     const sections: Section[] = [];
-    for (const s of e.sections as Array<{ name?: unknown; about?: unknown; ids?: unknown; posts?: unknown; lines?: unknown }>) {
+    for (const s of e.sections as Array<{ name?: unknown; about?: unknown; ids?: unknown; posts?: unknown; lines?: unknown; groups?: unknown }>) {
       if (typeof s?.name === "string" && Array.isArray(s.ids)) {
         const posts = Array.isArray(s.posts) ? (s.posts as unknown[]).filter((i): i is string => typeof i === "string") : [];
         const about = plainAbout(s.about);
         const lines = cleanLines(s.lines, posts);
-        sections.push({ name: plainName(s.name) || OTHER_NAME, ...(about ? { about } : {}), ids: s.ids.filter((i): i is number => Number.isInteger(i) && (i as number) >= 0), ...(posts.length ? { posts } : {}), ...(lines ? { lines } : {}) });
+        const groups = cleanGroups(s.groups, posts);
+        sections.push({ name: plainName(s.name) || OTHER_NAME, ...(about ? { about } : {}), ids: s.ids.filter((i): i is number => Number.isInteger(i) && (i as number) >= 0), ...(posts.length ? { posts } : {}), ...(lines ? { lines } : {}), ...(groups.length ? { groups } : {}) });
       }
     }
     if (sections.length > 0) out[k] = { at: typeof e.at === "number" ? e.at : 0, sections };

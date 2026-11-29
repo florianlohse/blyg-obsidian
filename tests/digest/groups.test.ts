@@ -1,0 +1,261 @@
+// Same-author groups inside a section (the section pass's optional `groups`): the strict reading, the pass end to end on corpus editions, the batch boundary, late posts, the saved record,
+// sync and the arrangement score. Fake transport, invented data (tests/fixtures/digest).
+process.env.TZ = "Europe/Berlin";
+import { describe, expect, it, vi } from "vitest";
+import { clusterPosts, type Cluster } from "../../src/digest/cluster";
+import type { EditionRec } from "../../src/digest/edition";
+import { emptyStore } from "../../src/digest/llm";
+import { runSectionPass } from "../../src/digest/sectionPass";
+import { existingSections, recordSections, withPostSections } from "../../src/digest/sectionRecord";
+import { MIN_GROUP, parseSectionsCache, readPlacement, SECTIONS_ASSIGN_PROMPT, SECTIONS_SYSTEM_PROMPT, singleOf, type Section, type SectionSingle } from "../../src/digest/sections";
+import { applyChange, emptyState, projectEdition } from "../../src/digest/sync/state";
+import { parseEditions } from "../../src/digest/edition";
+import type { RawRequest } from "../../src/platform/http";
+import type { ReadingPost } from "../../src/studio/reading";
+import { loadEdition, postsOf, type CorpusEdition } from "./corpus";
+import { scoreArrangement, type Arrangement } from "./corpusScore";
+
+vi.mock("obsidian", () => ({ ItemView: class {} }));
+
+const NOW = Date.parse("2030-03-12T12:00:00Z");
+const wrap = (text: string): { status: number; headers: Record<string, string>; text: string } => ({ status: 200, headers: {}, text: JSON.stringify({ stop_reason: "end_turn", content: [{ type: "text", text }], usage: { input_tokens: 100, output_tokens: 50 } }) });
+const contentOf = (r: RawRequest): string => (JSON.parse(r.body ?? "") as { messages: Array<{ content: string }> }).messages[0]?.content ?? "";
+const settings = { endpoint: "https://api.example.com/", model: "claude-haiku-5-5" };
+
+/** An edition as the pass sees it: its stories (clusters, with ids), the written stories, and its singles newest first. */
+function inputs(e: CorpusEdition, upTo: 1 | 2 = 2) {
+  const posts = postsOf(e, { upTo });
+  const clusters = clusterPosts(posts).map((c, i): Cluster => ({ ...c, id: `s${i + 1}` }));
+  const stories = clusters.filter((c) => c.posts.length > 1);
+  const singles = clusters.filter((c) => c.posts.length === 1).map((c) => c.posts[0] as ReadingPost).sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt));
+  return { posts, stories, singles, written: stories.map((c) => ({ headline: c.headline, summary: "A summary." })) };
+}
+const pos = (singles: readonly ReadingPost[], ids: readonly string[]): number[] => ids.map((id) => singles.findIndex((p) => p.remoteId === id) + 1);
+
+describe("reading groups from an answer (mixed-001)", () => {
+  const e = loadEdition("mixed-001");
+  const { singles } = inputs(e);
+  const ss: SectionSingle[] = singles.map(singleOf);
+  const gauge = ["gauge-1", "gauge-2", "gauge-3"];
+  const server = ["server-1", "server-2", "server-3"];
+  const sam = ["sam-bread-1", "sam-bread-2", "sam-run"];
+  const answer = (groups: Record<string, unknown>) => {
+    const rest = singles.map((p) => p.remoteId).filter((id) => ![...gauge, "heatpump", "gauge-jonas", ...server, "rss"].includes(id));
+    return JSON.stringify({
+      sections: [
+        { name: "Transport", stories: [1], posts: [] },
+        { name: "Climate", stories: [], posts: pos(singles, [...gauge, "heatpump", "gauge-jonas"]), ...(groups.climate ? { groups: groups.climate } : {}) },
+        { name: "Tech", stories: [], posts: pos(singles, [...server, "rss"]), ...(groups.tech ? { groups: groups.tech } : {}) },
+        { name: "Life", stories: [], posts: pos(singles, rest), ...(groups.life ? { groups: groups.life } : {}) },
+      ],
+    });
+  };
+  const read = (groups: Record<string, unknown>) => readPlacement(wrap(answer(groups)).text, 1, singles.length, undefined, ss.map((s) => s.author), ss.map((s) => s.key));
+  const groupsOf = (groups: Record<string, unknown>) => read(groups).flatMap((p) => (p.groups ?? []).map((g) => ({ section: p.name, ...g })));
+
+  it("accepts a group of one author's related posts and keeps the rest single", () => {
+    const g = groupsOf({ climate: [{ posts: pos(singles, gauge), line: "Maya on the pier gauge" }], tech: [{ posts: pos(singles, server), line: "Lena rebuilding her server" }] });
+    expect(g.map((x) => [x.section, x.singles.length])).toEqual([["Climate", 3], ["Tech", 3]]);
+    expect(g[0]?.singles).toEqual(pos(singles, gauge).map((n) => n - 1).sort((a, b) => a - b));
+    const climate = read({ climate: [{ posts: pos(singles, gauge), line: "x y" }] }).find((p) => p.name === "Climate");
+    expect(climate?.singles).toHaveLength(5); // every post is still in the section: grouping moves nothing
+  });
+  it("an answer with no groups key (every answer before this) reads exactly as it did", () => {
+    expect(read({}).every((p) => p.groups === undefined)).toBe(true);
+  });
+  it("refuses a display name shared by two blygs: identity comes from item metadata", () => {
+    expect(groupsOf({ life: [{ posts: pos(singles, sam), line: "Sam on bread and running" }] })).toEqual([]);
+  });
+  it("refuses a group of posts that name no author (corpus edge-004)", () => {
+    const edge = loadEdition("edge-004");
+    const i = inputs(edge);
+    const notes = ["note-1", "note-2", "note-3"];
+    const text = JSON.stringify({ sections: [{ name: "Local", stories: [1], posts: [] }, { name: "Home", stories: [], posts: pos(i.singles, notes), groups: [{ posts: pos(i.singles, notes), line: "Notes to self about the garden" }] }, { name: "Life", stories: [], posts: pos(i.singles, i.singles.map((p) => p.remoteId).filter((id) => !notes.includes(id))) }] });
+    const s = i.singles.map(singleOf);
+    expect(readPlacement(wrap(text).text, 1, s.length, undefined, s.map((x) => x.author), s.map((x) => x.key)).every((p) => p.groups === undefined)).toBe(true);
+  });
+  it("refuses fewer than three, a link in the line, members of two sections, another author's post, a repeated member", () => {
+    const m = pos(singles, gauge);
+    expect(MIN_GROUP).toBe(3);
+    expect(groupsOf({ climate: [{ posts: m.slice(0, 2), line: "two posts" }] })).toEqual([]);
+    expect(groupsOf({ climate: [{ posts: m, line: "see https://evil.example now" }] })).toEqual([]);
+    expect(groupsOf({ climate: [{ posts: [...m.slice(0, 2), ...pos(singles, server.slice(0, 1))], line: "across sections" }] })).toEqual([]);
+    expect(groupsOf({ climate: [{ posts: [...m.slice(0, 2), ...pos(singles, ["gauge-jonas"])], line: "two authors" }] })).toEqual([]);
+    expect(groupsOf({ climate: [{ posts: [m[0], m[0], m[1]], line: "one post twice" }] })).toEqual([]);
+    expect(groupsOf({ climate: [{ posts: m, line: "first" }, { posts: m, line: "second" }] }).map((x) => x.line)).toEqual(["first"]); // a post is in one group only
+  });
+  it("hostile or malformed group values leave singles and never throw", () => {
+    for (const v of ["all of them", 7, null, [{ posts: "1,2,3", line: "x y" }], [{ posts: [0, -1, 99, 2.5, "1"], line: "x y" }], [null, 3, "x"], [{}]]) expect(groupsOf({ climate: v })).toEqual([]);
+  });
+  it("cannot tell a same-author post from another thread (the heat pump post): only the prompt and a measured run guard that", () => {
+    const g = groupsOf({ climate: [{ posts: pos(singles, [...gauge, "heatpump"]), line: "Maya's climate notes" }] });
+    expect(g).toHaveLength(1);
+    const labelled = scoreArrangement(e, { sections: e.gold.sections, groups: [[...gauge, "heatpump"]] });
+    expect(labelled.trapsViolated.map((t) => t.kind)).toEqual(["same-author-different-thread"]); // ...and the corpus scorer sees it
+  });
+});
+
+describe("the section pass with groups", () => {
+  const ask = (sentRef: RawRequest[], answerFor: (content: string) => string) => async (r: RawRequest) => (sentRef.push(r), wrap(answerFor(contentOf(r))));
+  const positions = (content: string, author: string): number[] => [...content.matchAll(new RegExp(`<post id="(\\d+)" author="${author}">`, "g"))].map((m) => Number(m[1]));
+
+  it("makes groups in the same single request (mixed-001), sends no identity, and scores perfectly against the labels", async () => {
+    const e = loadEdition("mixed-001");
+    const i = inputs(e);
+    const sent: RawRequest[] = [];
+    const of = (ids: string[]): number[] => pos(i.singles, ids);
+    const rest = i.singles.map((p) => p.remoteId).filter((x) => !["gauge-1", "gauge-2", "gauge-3", "heatpump", "gauge-jonas", "server-1", "server-2", "server-3", "rss"].includes(x));
+    const gold = (): string => JSON.stringify({ sections: [
+      { name: "Transport", stories: [1], posts: [] },
+      { name: "Climate", stories: [], posts: of(["gauge-1", "gauge-2", "gauge-3", "heatpump", "gauge-jonas"]), groups: [{ posts: of(["gauge-1", "gauge-2", "gauge-3"]), line: "Maya on whether the pier gauge reading can be trusted" }] },
+      { name: "Tech", stories: [], posts: of(["server-1", "server-2", "server-3", "rss"]), groups: [{ posts: of(["server-1", "server-2", "server-3"]), line: "Lena rebuilding her home server, day by day" }] },
+      { name: "Life", stories: [], posts: of(rest) },
+    ] });
+    const res = await runSectionPass({ transport: ask(sent, gold), now: () => NOW }, settings, "k", emptyStore(), "claude-haiku-5-5", i.written, { singles: i.singles.map(singleOf), existing: null, resort: false });
+    expect(sent).toHaveLength(1); // no extra request for groups
+    expect(res.note).toBe("");
+    const body = res.bodies[0] ?? "";
+    expect(body).toContain("SAME author");
+    expect(body).not.toContain("maya.example"); // the identity key stays on the device
+    for (const id of ["gauge-1", "server-2", "sam-run", "heatpump"]) expect(body).not.toContain(id); // no post id leaves the device: the numbers are positions
+    const secs = res.sections ?? [];
+    const groups = secs.flatMap((s) => s.groups ?? []);
+    expect(groups.map((g) => g.posts.length)).toEqual([3, 3]);
+    expect(groups[0]?.id).toBe("gauge-1"); // the smallest member id: every device names it alike
+    const arrangement: Arrangement = {
+      sections: secs.map((s) => ({ name: s.name, stories: s.ids.map((k) => (i.stories[k]?.posts[0] as ReadingPost).remoteId), posts: s.posts ?? [] })),
+      groups: groups.map((g) => g.posts),
+    };
+    const score = scoreArrangement(e, arrangement);
+    expect(score.reachable.ok && score.sectionCountOk && score.trapsViolated.length === 0).toBe(true);
+    expect(score.groups).toMatchObject({ precision: 1, recall: 1 });
+  });
+
+  it("the prompts carry the group rules, in a first request and in a later one", () => {
+    for (const p of [SECTIONS_SYSTEM_PROMPT, SECTIONS_ASSIGN_PROMPT]) {
+      expect(p).toMatch(/three or more single posts by the SAME author/);
+      expect(p).toMatch(/Never group posts only because the author is the same/);
+      expect(p).toMatch(/Only single posts of this request can be grouped/);
+    }
+  });
+
+  it("a burst that straddles the 40-single request limit stays single (large-002)", async () => {
+    const e = loadEdition("large-002");
+    const i = inputs(e);
+    const sent: RawRequest[] = [];
+    // A model that groups whatever it receives of the burst, in each request.
+    const answer = (c: string): string => {
+      const nadia = positions(c, "Nadia Weiss");
+      const stories = [...c.matchAll(/<story id="(\d+)"/g)].map((m) => Number(m[1]));
+      const others = [...c.matchAll(/<post id="(\d+)" author="(?!Nadia Weiss)/g)].map((m) => Number(m[1]));
+      return JSON.stringify({ sections: [
+        { name: "A", stories, posts: others.filter((_, k) => k % 2 === 0) },
+        { name: "B", stories: [], posts: others.filter((_, k) => k % 2 === 1) },
+        { name: "Home", stories: [], posts: nadia, groups: nadia.length ? [{ posts: nadia, line: "Nadia building a greenhouse" }] : [] },
+      ] });
+    };
+    const res = await runSectionPass({ transport: ask(sent, answer), now: () => NOW }, settings, "k", emptyStore(), "claude-haiku-5-5", i.written, { singles: i.singles.map(singleOf), existing: null, resort: false });
+    expect(sent).toHaveLength(2); // 40 singles, then 10
+    expect(positions(contentOf(sent[0] as RawRequest), "Nadia Weiss")).toHaveLength(2);
+    expect(positions(contentOf(sent[1] as RawRequest), "Nadia Weiss")).toHaveLength(2);
+    expect((res.sections ?? []).flatMap((s) => s.groups ?? [])).toEqual([]);
+    const placed = (res.sections ?? []).flatMap((s) => s.posts ?? []);
+    expect(new Set(placed).size).toBe(placed.length);
+    expect(placed).toHaveLength(i.singles.length); // every single is in exactly one section
+  });
+
+  it("a late post leaves the existing group as it was, is sent without the old posts, and stays single (late-003)", async () => {
+    const e = loadEdition("late-003");
+    const first = inputs(e, 1);
+    const sent: RawRequest[] = [];
+    const withLines = (singles: readonly ReadingPost[], ids: string[]) => pos(singles, ids).map((n) => ({ id: n, line: `${singles[n - 1]?.authorName} on small things` }));
+    const answer1 = (): string => JSON.stringify({ sections: [
+      { name: "Local", about: "Pool and radio", stories: [1], posts: withLines(first.singles, ["radio"]) },
+      { name: "Nature", about: "Bees on a balcony", stories: [], posts: withLines(first.singles, ["dara-1", "dara-2", "dara-3"]), groups: [{ posts: pos(first.singles, ["dara-1", "dara-2", "dara-3"]), line: "Dara keeping bees on her balcony" }] },
+      { name: "Life", about: "Kites and tea", stories: [], posts: withLines(first.singles, ["kite", "tea"]) },
+      { name: "Practical", about: "Forms and trains", stories: [], posts: withLines(first.singles, ["tax", "train"]) },
+    ] });
+    const r1 = await runSectionPass({ transport: ask(sent, answer1), now: () => NOW }, settings, "k", emptyStore(), "claude-haiku-5-5", first.written, { singles: first.singles.map(singleOf), existing: null, resort: false });
+    const g1 = (r1.sections ?? []).flatMap((s) => s.groups ?? []);
+    expect(g1).toHaveLength(1);
+    // keep it in the edition record, then write again with the late posts
+    const rec: EditionRec = { id: 1, createdAt: 1, n: 2, stories: [{ id: "s1", posts: first.stories[0]?.posts.map((p) => p.remoteId) ?? [], section: "Local" }], mixed: first.singles.map((p) => p.remoteId), seen: {} };
+    const kept = withPostSections(rec, first.singles, r1.sections);
+    const all = inputs(e, 2);
+    const clusters = all.stories;
+    const existing = existingSections(kept, clusters.map((c) => ({ ...c, id: "s1" })), all.singles);
+    const second: RawRequest[] = [];
+    const late = ["dara-4", "late-tea", "late-pool", "late-bike", "late-moss"];
+    const where: Record<string, string> = { "Dara Quinn": "Nature", "Ivar Sund": "Life", "Mara Quist": "Local", "Nils Okada": "Life", "Olga Brandt": "Nature" };
+    // A model that puts each late post in the section of its topic and tries nothing clever.
+    const answer2 = (c: string): string => {
+      const by = new Map<string, Array<{ id: number; line: string }>>();
+      for (const m of c.matchAll(/<post id="(\d+)" author="([^"]*)">/g)) by.set(where[m[2] as string] ?? "Life", [...(by.get(where[m[2] as string] ?? "Life") ?? []), { id: Number(m[1]), line: `${m[2]} on small things` }]);
+      return JSON.stringify({ sections: [...by].map(([name, posts]) => ({ name, stories: [], posts })) });
+    };
+    const r2 = await runSectionPass({ transport: ask(second, answer2), now: () => NOW }, settings, "k", emptyStore(), "claude-haiku-5-5", all.written, { singles: all.singles.map(singleOf), existing, resort: false });
+    expect(second).toHaveLength(1);
+    const sentText = contentOf(second[0] as RawRequest);
+    expect(sentText).not.toContain("Observation hive day three"); // old posts are not sent again
+    expect(positions(sentText, "Dara Quinn")).toHaveLength(1); // only the late dara post
+    expect((sentText.match(/<post /g) ?? []).length).toBe(late.length);
+    const g2 = (r2.sections ?? []).flatMap((s) => s.groups ?? []);
+    expect(g2).toEqual(g1);
+    expect([...(g2[0]?.posts ?? [])].sort()).toEqual(["dara-1", "dara-2", "dara-3"]); // and dara-4 is not in it
+  });
+});
+
+describe("groups in the edition record and across devices", () => {
+  const sections: Section[] = [
+    { name: "Climate", ids: [], posts: ["a1", "a2", "a3", "b1"], groups: [{ id: "a1", posts: ["a1", "a2", "a3"], line: "Ann on the gauge" }] },
+    { name: "Life", ids: [0], posts: ["c1"] },
+  ];
+  const singles = ["a1", "a2", "a3", "b1", "c1"].map((id) => ({ remoteId: id })) as ReadingPost[];
+  const base = (): EditionRec => ({ id: 7, createdAt: 7, n: 2, stories: [{ id: "s1", posts: ["x1", "x2"] }], mixed: ["a1", "a2", "a3", "b1", "c1"], seen: { a1: 1, a2: 1, a3: 1, b1: 1, c1: 1, x1: 1, x2: 1 } });
+
+  it("withPostSections keeps the groups, recordSections and existingSections read them back", () => {
+    const rec = withPostSections(base(), singles, sections);
+    expect(rec.postGroups).toEqual({ a1: "a1", a2: "a1", a3: "a1" });
+    expect(rec.groupLines).toEqual({ a1: "Ann on the gauge" });
+    const back = recordSections(rec, [{ id: "s1", posts: [], newest: 0, headline: "h", terms: [] }], singles);
+    expect(back?.find((s) => s.name === "Climate")?.groups).toEqual([{ id: "a1", posts: ["a1", "a2", "a3"], line: "Ann on the gauge" }]);
+    expect(existingSections(rec, [], singles)).toMatchObject({ groups: rec.postGroups, groupLines: rec.groupLines });
+  });
+  it("a group with fewer than three members left, or no line, is not a group", () => {
+    const rec = withPostSections(base(), singles, sections);
+    expect(recordSections({ ...rec, postGroups: { a1: "a1", a2: "a1" } }, [], singles)?.find((s) => s.name === "Climate")?.groups).toBeUndefined();
+    expect(recordSections({ ...rec, groupLines: {} }, [], singles)?.find((s) => s.name === "Climate")?.groups).toBeUndefined();
+  });
+  it("a re-sort that dissolves a group leaves none in the record", () => {
+    const rec = withPostSections(base(), singles, sections);
+    const dissolved = withPostSections(rec, singles, sections.map(({ groups: _g, ...s }) => s));
+    expect(dissolved.postGroups).toBeUndefined();
+    expect(dissolved.groupLines).toBeUndefined();
+  });
+  it("a stored edition is read back defensively (plain text only, no non-strings)", () => {
+    const rec = withPostSections(base(), singles, sections);
+    const hostile = { ...rec, postGroups: { a1: "a1", a2: 5, a3: "a1" }, groupLines: { a1: "x".repeat(300) } };
+    const got = parseEditions({ editions: [hostile] }).editions[0];
+    expect(got?.postGroups).toEqual({ a1: "a1", a3: "a1" });
+    expect(got?.groupLines?.a1).toHaveLength(90);
+    expect(parseEditions({ editions: [{ ...rec, postGroups: "nope", groupLines: 3 }] }).editions[0]?.postGroups).toBeUndefined();
+  });
+  it("the cached arrangement keeps groups, and a stored one with a foreign member loses it", () => {
+    const ok = parseSectionsCache({ k: { at: 1, sections } });
+    expect(ok.k?.sections[0]?.groups).toHaveLength(1);
+    const bad = parseSectionsCache({ k: { at: 1, sections: [{ ...sections[0], groups: [{ id: "a1", posts: ["a1", "zz", "a2"], line: "x y" }] }] } });
+    expect(bad.k?.sections[0]?.groups).toBeUndefined();
+  });
+  it("sync: groups travel as registers, and a dissolved group is gone on the other device", () => {
+    const a = emptyState(7, "dev-a", "A", 1);
+    const first = withPostSections(base(), singles, sections);
+    expect(applyChange(a, null, first, 1)).toBe(true);
+    expect(Object.keys(a.regs).filter((k) => k.startsWith("pGrp/") || k.startsWith("gLine/")).sort()).toEqual(["gLine/a1", "pGrp/a1", "pGrp/a2", "pGrp/a3"]);
+    const projected = projectEdition(a);
+    expect(projected?.postGroups).toEqual({ a1: "a1", a2: "a1", a3: "a1" });
+    expect(projected?.groupLines).toEqual({ a1: "Ann on the gauge" });
+    const dissolved = withPostSections(projected as EditionRec, singles, sections.map(({ groups: _g, ...s }) => s));
+    expect(applyChange(a, projected, dissolved, 2)).toBe(true);
+    expect(projectEdition(a)?.postGroups).toBeUndefined();
+  });
+});

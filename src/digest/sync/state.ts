@@ -158,6 +158,8 @@ export function projectEdition(j: EdState): EditionRec | null {
   stories.sort((a, b) => (a.posts.length ? (j.posts[a.posts[0] as string] ?? 0) : Infinity) - (b.posts.length ? (j.posts[b.posts[0] as string] ?? 0) : Infinity) || (a.id < b.id ? -1 : 1));
   const postSections = strMap(j, "pSec/", 40);
   const postLines = strMap(j, "pLine/", 80);
+  const postGroups = strMap(j, "pGrp/", 100);
+  const groupLines = strMap(j, "gLine/", 90);
   const sectionAbout = strMap(j, "about/", 90);
   const names = j.regs.order && Array.isArray(j.regs.order.v) ? (j.regs.order.v as unknown[]).filter((x): x is string => typeof x === "string") : [];
   const au = j.regs.auto?.v;
@@ -185,6 +187,7 @@ export function projectEdition(j: EdState): EditionRec | null {
     ...(names.length ? { sections: names } : {}),
     ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}),
     ...(Object.keys(postLines).length ? { postLines } : {}),
+    ...(Object.keys(postGroups).length && Object.keys(groupLines).length ? { postGroups, groupLines } : {}),
   };
 }
 
@@ -246,8 +249,12 @@ export function applyChange(own: EdState, base: EditionRec | null, next: Edition
     ["pSec/", next.postSections, base?.postSections],
     ["pLine/", next.postLines, base?.postLines],
     ["about/", next.sectionAbout, base?.sectionAbout],
+    ["pGrp/", next.postGroups, base?.postGroups],
+    ["gLine/", next.groupLines, base?.groupLines],
   ];
   for (const [prefix, n, b] of maps) for (const [k, v] of Object.entries(n ?? {})) if (b?.[k] !== v) set(`${prefix}${k}`, v);
+  // A group a re-sort dissolved: its members' registers are set empty (an empty value reads as absent), so another device does not keep showing it.
+  for (const k of Object.keys(base?.postGroups ?? {})) if (!(k in (next.postGroups ?? {}))) set(`pGrp/${k}`, "");
   if (next.sections && JSON.stringify(next.sections) !== JSON.stringify(base?.sections)) set("order", next.sections);
   if (next.auto && !base?.auto) set("auto", next.auto);
   // The editor whose voice the texts are in: one register; "" = neutral again (a re-sort in another voice). A write keeps the edition's editor, so the value only changes on purpose.
