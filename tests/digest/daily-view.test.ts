@@ -313,6 +313,12 @@ describe("the Daily view with a same-author group in a section (layout C)", () =
     expect(g.all().filter((e) => has(e, "blyg-story-mixed"))).toHaveLength(0); // folded
     expect(root.all().filter((e) => e.text === "by Gia")).toHaveLength(1); // the fourth post, an ordinary row
   });
+  it("inside a section the order is: its stories, then its groups, then the single posts in no group (even a newer one)", async () => {
+    const { root } = await mount(list(), ai(members3));
+    const garden = root.all().find((e) => has(e, "blyg-sections-section") && (e as unknown as { children: El[] }).children.some((c) => c.tag === "h3" && c.text === "Garden")) as unknown as { children: El[] };
+    const kinds = garden.children.flatMap((c) => (has(c, "blyg-story-group") ? ["group"] : has(c, "blyg-daily-cluster") ? ["story"] : has(c, "blyg-story-mixed") ? ["single"] : []));
+    expect(kinds).toEqual(["story", "group", "single"]); // the fourth Gia post is the newest of the section, and still comes last
+  });
   it("a group with no line is headed by the author's name", async () => {
     const { root } = await mount(list(), ai(members3, ""));
     const g = card(root);

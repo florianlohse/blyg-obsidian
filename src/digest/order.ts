@@ -1,6 +1,7 @@
 // The order of the digest page, in one place. The rule (also said in the page's "How this is grouped" note):
 //   - Top stories lead and the plain Top stories: the biggest stories first (most posts), then the one with the newest post, then by the lowest post id in it.
-//   - Within a section: stories by the time of their NEWEST post, newest first; single posts newest first.
+//   - Within a section, in this order: the stories (by the time of their NEWEST post, newest first), then the same-author groups (by their newest member, newest first), then the other single
+//     posts (newest first).
 //   - Read posts sink: inside a section a story or post you have already read comes after the unread ones (the relative order is kept otherwise).
 //   - Window: a post belongs to an edition by `postTime` (when the Studio first saw it), not by its published date, so a post imported late can show an older date.
 //   - Sections: the section holding the newest item first; "Other" always last.
@@ -28,7 +29,7 @@ export interface Drawn {
   about?: string;
   stories: number[];
   singles: ReadingPost[];
-  /** Same-author groups among `singles` (each with MIN_GROUP members or more that are all drawn); a group is drawn where its first member would be. */
+  /** Same-author groups among `singles` (each with MIN_GROUP members or more that are all drawn), in page order: after the stories and before the other single posts; unread first, then by the newest member. */
   groups: Array<{ id: string; line: string; posts: ReadingPost[] }>;
   /** The newest time of anything in it. */
   newest: number;
@@ -51,6 +52,9 @@ export function drawnSections(sections: readonly Section[], front: readonly Clus
       members.forEach((p) => taken.add(p.remoteId));
       return [{ id: g.id, line: g.line, posts: members }];
     });
+    const unreadGroup = (g: { posts: ReadingPost[] }): number => (g.posts.some(isUnread) ? 0 : 1);
+    const newestOf = (g: { posts: ReadingPost[] }): number => Math.max(...g.posts.map(postTime));
+    groups.sort((a, b) => unreadGroup(a) - unreadGroup(b) || newestOf(b) - newestOf(a) || text(a.id, b.id));
     out.push({ name: s.name, ...(s.about ? { about: s.about } : {}), stories, singles: posts, groups, newest });
   }
   return out.sort((a, b) => Number(a.name === OTHER_NAME) - Number(b.name === OTHER_NAME) || b.newest - a.newest || text(a.name, b.name));

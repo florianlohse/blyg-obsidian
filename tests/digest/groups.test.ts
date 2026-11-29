@@ -8,6 +8,7 @@ import { emptyStore } from "../../src/digest/llm";
 import { runSectionPass } from "../../src/digest/sectionPass";
 import { existingSections, recordSections, withPostSections } from "../../src/digest/sectionRecord";
 import { MIN_GROUP, parseSectionsCache, readPlacement, SECTIONS_ASSIGN_PROMPT, SECTIONS_SYSTEM_PROMPT, singleOf, type Section, type SectionSingle } from "../../src/digest/sections";
+import { drawnSections } from "../../src/digest/order";
 import { applyChange, emptyState, projectEdition } from "../../src/digest/sync/state";
 import { parseEditions } from "../../src/digest/edition";
 import type { RawRequest } from "../../src/platform/http";
@@ -316,5 +317,34 @@ describe("groups in the edition record and across devices", () => {
     const dissolved = withPostSections(projected as EditionRec, singles, sections.map(({ groups: _g, ...s }) => s));
     expect(applyChange(a, projected, dissolved, 2)).toBe(true);
     expect(projectEdition(a)?.postGroups).toBeUndefined();
+  });
+});
+
+describe("the order inside a section: stories, then groups, then single posts", () => {
+  const e = loadEdition("mixed-001");
+  const all = postsOf(e);
+  const maya = ["gauge-1", "gauge-2", "gauge-3", "heatpump"];
+  const lena = ["server-1", "server-2", "server-3"];
+  const section = (): Section => ({ name: "S", ids: [], posts: [...maya, ...lena, "rss", "gauge-jonas"], groups: [{ id: "server-1", posts: lena, line: "" }, { id: "gauge-1", posts: maya, line: "" }] });
+  const drawn = (posts: ReadingPost[]) => drawnSections([section()], [], new Map(posts.map((p) => [p.remoteId, p])))[0];
+
+  it("lists the groups by their newest member, newest first, whatever order they are stored in", () => {
+    const d = drawn(all);
+    expect(d?.groups.map((g) => g.id)).toEqual(["gauge-1", "server-1"]); // Maya's newest post is 3 h old, Lena's 5 h
+    expect(d?.groups[0]?.posts.map((p) => p.remoteId)).toEqual(["heatpump", "gauge-3", "gauge-2", "gauge-1"]); // members newest first
+  });
+  it("puts a group with nothing unread after the groups that have something unread", () => {
+    const read = all.map((p) => (maya.includes(p.remoteId) ? { ...p, readVersion: 1 } : p));
+    expect(drawn(read)?.groups.map((g) => g.id)).toEqual(["server-1", "gauge-1"]);
+  });
+  it("keeps every post of the section in `singles` once (the page draws the groups, then the singles that are in none)", () => {
+    const d = drawn(all);
+    expect(d?.singles.map((p) => p.remoteId).sort()).toEqual([...maya, ...lena, "rss", "gauge-jonas"].sort());
+    const inGroups = new Set(d?.groups.flatMap((g) => g.posts.map((p) => p.remoteId)));
+    expect(d?.singles.filter((p) => !inGroups.has(p.remoteId)).map((p) => p.remoteId).sort()).toEqual(["gauge-jonas", "rss"]);
+  });
+  it("a group some of whose members are gone from the page (fewer than three left) is not a group", () => {
+    const d = drawn(all.filter((p) => !["server-3", "server-2"].includes(p.remoteId)));
+    expect(d?.groups.map((g) => g.id)).toEqual(["gauge-1"]);
   });
 });

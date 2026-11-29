@@ -690,16 +690,11 @@ export class BlygDailyView extends ItemView {
         if (c) this.drawCluster(box, c, this.written[i] ?? null);
       }
       const lines = sections.find((x) => x.name === sec.name)?.lines ?? {};
-      const groupOf = new Map<string, Drawn["groups"][number]>();
-      for (const g of sec.groups) for (const p of g.posts) groupOf.set(p.remoteId, g);
-      const drawnGroups = new Set<Drawn["groups"][number]>();
+      // In a section: the stories (above), then the groups, then the single posts that are in no group.
+      for (const g of sec.groups) this.drawGroup(box, g, lines);
+      const grouped = new Set(sec.groups.flatMap((g) => g.posts.map((q) => q.remoteId)));
       for (const p of sec.singles) {
-        const g = groupOf.get(p.remoteId);
-        if (!g) this.drawSingle(box, p, lines[p.remoteId]);
-        else if (!drawnGroups.has(g)) {
-          drawnGroups.add(g);
-          this.drawGroup(box, g, lines);
-        }
+        if (!grouped.has(p.remoteId)) this.drawSingle(box, p, lines[p.remoteId]);
         placed.add(p.remoteId);
       }
     }
