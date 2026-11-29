@@ -309,7 +309,7 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
     const raw = redact(answerText(text), [key]);
     lg(`answer${raw.length > LOG_ANSWER_CHARS ? ` (first ${LOG_ANSWER_CHARS} of ${raw.length} characters)` : ""}: ${raw.slice(0, LOG_ANSWER_CHARS)}`);
     const placed = readPlacement(text, ss.length, ps.length, assign ? acc.order : undefined, ps.map((x) => x.author), ps.map((x) => x.key), (v) =>
-      lg(`group proposed (${v.listed} listed, posts ${v.positions.join(",") || "none"}${v.section ? `, section ${v.section}` : ""}): ${v.verdict}${v.line ? ` · "${brief(v.line, 90)}"` : ""}`),
+      lg(`group proposed (${v.listed} listed, posts ${v.positions.join(",") || "none"}${v.section ? `, section ${v.section}` : ""}${v.added ? `, ${v.added} not listed under the section's posts and added to it` : ""}): ${v.verdict}${v.line ? ` · "${brief(v.line, 90)}"` : ""}`),
     );
     lg(`sections read: ${placed.map((p) => `${brief(p.name, 24)} (${p.stories.length} stories, ${p.singles.length} singles${p.groups?.length ? `, ${p.groups.length} group${p.groups.length === 1 ? "" : "s"}` : ""})`).join("; ")}`);
     if (!/"groups"\s*:/.test(raw)) lg("the answer holds no groups key at all");

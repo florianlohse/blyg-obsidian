@@ -87,6 +87,42 @@ describe("reading groups from an answer (mixed-001)", () => {
   it("hostile or malformed group values leave singles and never throw", () => {
     for (const v of ["all of them", 7, null, [{ posts: "1,2,3", line: "x y" }], [{ posts: [0, -1, 99, 2.5, "1"], line: "x y" }], [null, 3, "x"], [{}]]) expect(groupsOf({ climate: v })).toEqual([]);
   });
+  it("members listed only under `groups`, not again under the section's posts, go into that section (not Other)", () => {
+    // What a real answer did: the group's posts appear nowhere else.
+    const m = pos(singles, gauge);
+    const text = JSON.stringify({ sections: [
+      { name: "Transport", stories: [1], posts: [] },
+      { name: "Climate", stories: [], posts: pos(singles, ["heatpump", "gauge-jonas"]), groups: [{ posts: m, line: "Maya on the pier gauge" }] },
+      { name: "Tech", stories: [], posts: pos(singles, [...server, "rss"]) },
+      { name: "Life", stories: [], posts: pos(singles, singles.map((p) => p.remoteId).filter((id) => ![...gauge, "heatpump", "gauge-jonas", ...server, "rss"].includes(id))) },
+    ] });
+    const seen: string[] = [];
+    const out = readPlacement(wrap(text).text, 1, singles.length, undefined, ss.map((x) => x.author), ss.map((x) => x.key), (v) => seen.push(`${v.section}:${v.added}:${v.verdict}`));
+    const climate = out.find((p) => p.name === "Climate");
+    expect(climate?.singles).toHaveLength(5); // two listed + three added
+    expect(climate?.groups).toHaveLength(1);
+    expect(out.find((p) => p.name === "Other")).toBeUndefined();
+    expect(seen).toEqual(["Climate:3:accepted"]);
+    // every post is still in exactly one section
+    const all = out.flatMap((p) => p.singles);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toHaveLength(singles.length);
+  });
+  it("a member another section already holds stays there, and the group is refused", () => {
+    const m = pos(singles, gauge);
+    const text = JSON.stringify({ sections: [
+      { name: "Transport", stories: [1], posts: [] },
+      { name: "Tech", stories: [], posts: [m[0], ...pos(singles, [...server, "rss"])] },
+      { name: "Climate", stories: [], posts: pos(singles, ["heatpump"]), groups: [{ posts: m, line: "Maya on the pier gauge" }] },
+      { name: "Life", stories: [], posts: pos(singles, singles.map((p) => p.remoteId).filter((id) => ![...gauge, "heatpump", ...server, "rss"].includes(id))) },
+    ] });
+    const verdicts: string[] = [];
+    const out = readPlacement(wrap(text).text, 1, singles.length, undefined, ss.map((x) => x.author), ss.map((x) => x.key), (v) => verdicts.push(v.verdict));
+    expect(verdicts).toEqual(["the members are not all in one section"]);
+    expect(out.every((p) => p.groups === undefined)).toBe(true);
+    expect(out.find((p) => p.name === "Tech")?.singles).toContain((m[0] as number) - 1);
+    expect(out.flatMap((p) => p.singles)).toHaveLength(singles.length);
+  });
   it("cannot tell a same-author post from another thread (the heat pump post): only the prompt and a measured run guard that", () => {
     const g = groupsOf({ climate: [{ posts: pos(singles, [...gauge, "heatpump"]), line: "Maya's climate notes" }] });
     expect(g).toHaveLength(1);

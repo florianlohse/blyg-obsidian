@@ -230,6 +230,8 @@ export interface GroupVerdict {
   section?: string;
   line: string;
   verdict: string;
+  /** Members the answer listed only under the group, not under the section's posts: they were put in the section. */
+  added: number;
 }
 
 /** One section as read from an answer: the items in it as 0-based positions among the stories and the single posts of THAT request. */
@@ -277,16 +279,36 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
   const hasOther = (known ?? []).some((k) => lower(k) === lower(OTHER_NAME));
   const room = known ? MAX_SECTIONS - known.length - (hasOther ? 0 : 1) : Infinity;
   let added = 0;
-  const rawGroups: Array<{ pos: number[]; line: string; listed: number }> = [];
+  const rawGroups: Array<{ pos: number[]; line: string; listed: number; added: number }> = [];
+  // Every post the answer lists under some section's `posts`: such a post is never claimed by a group of another section.
+  const listedAnywhere = new Set<number>();
+  for (const e of list as Array<{ posts?: unknown }>) {
+    for (const x of Array.isArray(e?.posts) ? (e.posts as unknown[]) : []) {
+      const n = typeof x === "object" && x !== null ? (x as { id?: unknown }).id : x;
+      if (typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= nSingles) listedAnywhere.add(n - 1);
+    }
+  }
   for (const e of list as Array<{ name?: unknown; about?: unknown; stories?: unknown; posts?: unknown; groups?: unknown }>) {
+    const mine: typeof rawGroups = [];
     for (const g of Array.isArray(e?.groups) ? (e.groups as Array<{ posts?: unknown; line?: unknown }>) : []) {
       const pos = [...new Set((Array.isArray(g?.posts) ? (g.posts as unknown[]) : []).flatMap((x) => (typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= nSingles ? [x - 1] : [])))];
-      rawGroups.push({ pos, line: plainAbout(g?.line), listed: Array.isArray(g?.posts) ? (g.posts as unknown[]).length : 0 });
+      mine.push({ pos, line: plainAbout(g?.line), listed: Array.isArray(g?.posts) ? (g.posts as unknown[]).length : 0, added: 0 });
     }
+    rawGroups.push(...mine);
     const stories = asIds(e?.stories, nStories, seenS);
     // A single post is a number, or {"id": number, "line": text}; the line is kept only when it passes plainLine for that post's author.
     const posts = (Array.isArray(e?.posts) ? (e.posts as unknown[]) : []).map((x) => (typeof x === "object" && x !== null ? (x as { id?: unknown }).id : x));
     const singles = asIds(posts, nSingles, seenP);
+    // A model may list a group's members only under `groups` and not again under `posts`: they belong to the section the group is in (else they would fall to Other). A member
+    // that any section lists under its posts stays there, and the group is then refused (its members are not in one section).
+    for (const g of mine) {
+      for (const i of g.pos) {
+        if (seenP.has(i) || listedAnywhere.has(i)) continue;
+        seenP.add(i);
+        singles.push(i);
+        g.added++;
+      }
+    }
     const lines: Record<number, string> = {};
     for (const x of Array.isArray(e?.posts) ? (e.posts as unknown[]) : []) {
       const o = x as { id?: unknown; line?: unknown } | null;
@@ -347,7 +369,7 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
       : who.size !== 1 ? "the members are not all by one author identity (blyg, name and author page)"
       : g.line === "" ? "no usable line"
       : "";
-    onGroup?.({ listed: g.listed, positions: g.pos.map((i) => i + 1), ...(home ? { section: home.name } : {}), line: g.line, verdict: why === "" ? "accepted" : why });
+    onGroup?.({ listed: g.listed, added: g.added, positions: g.pos.map((i) => i + 1), ...(home ? { section: home.name } : {}), line: g.line, verdict: why === "" ? "accepted" : why });
     if (why === "" && home) {
       g.pos.forEach((i) => grouped.add(i));
       (home.groups ??= []).push({ singles: [...g.pos].sort(asc), line: g.line });
