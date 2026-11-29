@@ -69,3 +69,21 @@ export function postsOf(e: CorpusEdition, opts: { images?: boolean; upTo?: 1 | 2
     };
   });
 }
+
+/** The groups the rule makes from an edition's reference sections: in every section except Other, one author (one blyg and name) with three or more single posts. Each as a sorted list of ids. */
+export function groupsByRule(e: CorpusEdition): string[][] {
+  const by = new Map<string, CorpusPost>(e.posts.map((p) => [p.id, p]));
+  const out: string[][] = [];
+  for (const s of e.gold.sections) {
+    if (s.name === "Other") continue;
+    const buckets = new Map<string, string[]>();
+    for (const id of s.posts) {
+      const p = by.get(id) as CorpusPost;
+      if (p.author === null) continue;
+      const k = `${p.blyg}|${p.author}`;
+      buckets.set(k, [...(buckets.get(k) ?? []), id]);
+    }
+    for (const ids of buckets.values()) if (ids.length >= 3) out.push([...ids].sort());
+  }
+  return out.sort((a, b) => (a[0] as string).localeCompare(b[0] as string));
+}

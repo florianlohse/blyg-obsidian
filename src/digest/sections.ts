@@ -41,7 +41,7 @@ const DATA_RULES =
 const ITEMS = "A story is inside a <story> element with an id attribute, a <headline> and a <summary>. A single post is inside a <post> element with an id attribute (numbered separately from the stories), an author attribute and a short excerpt. ";
 const ABOUT_RULES = "about is one plain line of at most 90 characters saying what the section is about (no Markdown, no HTML, no links)";
 const LINE_RULES = 'line is one plain line in exactly the shape "<Author> on <short topic>": the author name exactly as in that post\'s author attribute, then " on ", then a topic of about 8 words, at most 80 characters, no quotation marks, no Markdown, no links';
-const GROUP_RULES = `groups is optional (leave it out or empty when there is none): inside a section, a group is three or more single posts by the SAME author (the same author attribute) that are clearly one connected line of thought, such as a series or a running log. Give each group its posts (ids as numbers, all single posts of that section) and one plain line of at most ${MAX_ABOUT_CHARS} characters saying what the group covers (no Markdown, no HTML, no links). Never group posts only because the author is the same or the topic is broad; when unsure, leave them out. Only single posts of this request can be grouped`;
+const GROUP_RULES = `groups is optional (leave it out or empty when there is none): inside a section other than Other, when ONE author (the same author attribute) has three or more single posts there, give one group for that author: all of that author's single posts in that section (ids as numbers, all listed under that section's posts too) and one plain line of at most ${MAX_ABOUT_CHARS} characters saying what the author wrote about there; the posts may differ, so describe the range (no Markdown, no HTML, no links). Never put posts by different authors in one group. Only single posts of this request can be grouped`;
 const SHAPE = `Answer with JSON only, in exactly this shape: {"sections":[{"name":"…","about":"…","stories":[1,2],"posts":[{"id":1,"line":"…"},{"id":3,"line":"…"}],"groups":[{"posts":[1,3,4],"line":"…"}]}]} where stories lists story ids as numbers and posts lists single posts, each with its id as a number and its line; use an empty list when a section has none of one kind. ${ABOUT_RULES}. ${LINE_RULES}. ${GROUP_RULES}.`;
 const SHAPE_ASSIGN = `Answer with JSON only, in exactly this shape: {"sections":[{"name":"…","about":"…","stories":[1,2],"posts":[{"id":1,"line":"…"}],"groups":[{"posts":[1,3,4],"line":"…"}]}]} where stories lists story ids as numbers and posts lists single posts, each with its id as a number and its line; use an empty list when a section has none of one kind. Give about only for a section you make new (${ABOUT_RULES}); leave it out for an existing section. ${LINE_RULES}. ${GROUP_RULES}.`;
 
@@ -83,7 +83,7 @@ export interface Section {
   groups?: SectionGroup[];
 }
 
-/** A group: its id (the smallest member id, so every device names it alike), its members (post ids, all in the section) and one plain line (at most MAX_ABOUT_CHARS). */
+/** A group: its id (kept once made; the smallest member id when it is made), its members (post ids, all in the section) and the model's one plain line (at most MAX_ABOUT_CHARS); "" when it gave none. */
 export interface SectionGroup {
   id: string;
   posts: string[];
@@ -92,14 +92,14 @@ export interface SectionGroup {
 
 export const groupIdOf = (ids: readonly string[]): string => [...ids].sort()[0] ?? "";
 
-/** The groups a section holds, from the per-post group ids and per-group lines: only groups with MIN_GROUP members or more among `posts` and a line; members in `posts` order. */
+/** The groups a section holds, from the per-post group ids and per-group lines: only groups with MIN_GROUP members or more among `posts` (the line may be missing: ""); members in `posts` order. */
 export function groupsOf(posts: readonly string[], postGroups: Readonly<Record<string, string>> = {}, groupLines: Readonly<Record<string, string>> = {}): SectionGroup[] {
   const by = new Map<string, string[]>();
   for (const id of posts) {
     const g = postGroups[id];
     if (g) (by.get(g) ?? by.set(g, []).get(g) ?? []).push(id);
   }
-  return [...by].flatMap(([id, members]) => (members.length >= MIN_GROUP && groupLines[id] ? [{ id, posts: members, line: groupLines[id] }] : []));
+  return [...by].flatMap(([id, members]) => (members.length >= MIN_GROUP ? [{ id, posts: members, line: groupLines[id] ?? "" }] : []));
 }
 
 export interface SectionsRequest {
@@ -230,6 +230,8 @@ export interface GroupVerdict {
   section?: string;
   line: string;
   verdict: string;
+  /** Members the answer listed only under the group, not under the section's posts: they were put in the section. */
+  added: number;
 }
 
 /** One section as read from an answer: the items in it as 0-based positions among the stories and the single posts of THAT request. */
@@ -277,16 +279,36 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
   const hasOther = (known ?? []).some((k) => lower(k) === lower(OTHER_NAME));
   const room = known ? MAX_SECTIONS - known.length - (hasOther ? 0 : 1) : Infinity;
   let added = 0;
-  const rawGroups: Array<{ pos: number[]; line: string; listed: number }> = [];
+  const rawGroups: Array<{ pos: number[]; line: string; listed: number; added: number }> = [];
+  // Every post the answer lists under some section's `posts`: such a post is never claimed by a group of another section.
+  const listedAnywhere = new Set<number>();
+  for (const e of list as Array<{ posts?: unknown }>) {
+    for (const x of Array.isArray(e?.posts) ? (e.posts as unknown[]) : []) {
+      const n = typeof x === "object" && x !== null ? (x as { id?: unknown }).id : x;
+      if (typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= nSingles) listedAnywhere.add(n - 1);
+    }
+  }
   for (const e of list as Array<{ name?: unknown; about?: unknown; stories?: unknown; posts?: unknown; groups?: unknown }>) {
+    const mine: typeof rawGroups = [];
     for (const g of Array.isArray(e?.groups) ? (e.groups as Array<{ posts?: unknown; line?: unknown }>) : []) {
       const pos = [...new Set((Array.isArray(g?.posts) ? (g.posts as unknown[]) : []).flatMap((x) => (typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= nSingles ? [x - 1] : [])))];
-      rawGroups.push({ pos, line: plainAbout(g?.line), listed: Array.isArray(g?.posts) ? (g.posts as unknown[]).length : 0 });
+      mine.push({ pos, line: plainAbout(g?.line), listed: Array.isArray(g?.posts) ? (g.posts as unknown[]).length : 0, added: 0 });
     }
+    rawGroups.push(...mine);
     const stories = asIds(e?.stories, nStories, seenS);
     // A single post is a number, or {"id": number, "line": text}; the line is kept only when it passes plainLine for that post's author.
     const posts = (Array.isArray(e?.posts) ? (e.posts as unknown[]) : []).map((x) => (typeof x === "object" && x !== null ? (x as { id?: unknown }).id : x));
     const singles = asIds(posts, nSingles, seenP);
+    // A model may list a group's members only under `groups` and not again under `posts`: they belong to the section the group is in (else they would fall to Other). A member
+    // that any section lists under its posts stays there, and the group is then refused (its members are not in one section).
+    for (const g of mine) {
+      for (const i of g.pos) {
+        if (seenP.has(i) || listedAnywhere.has(i)) continue;
+        seenP.add(i);
+        singles.push(i);
+        g.added++;
+      }
+    }
     const lines: Record<number, string> = {};
     for (const x of Array.isArray(e?.posts) ? (e.posts as unknown[]) : []) {
       const o = x as { id?: unknown; line?: unknown } | null;
@@ -347,7 +369,7 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
       : who.size !== 1 ? "the members are not all by one author identity (blyg, name and author page)"
       : g.line === "" ? "no usable line"
       : "";
-    onGroup?.({ listed: g.listed, positions: g.pos.map((i) => i + 1), ...(home ? { section: home.name } : {}), line: g.line, verdict: why === "" ? "accepted" : why });
+    onGroup?.({ listed: g.listed, added: g.added, positions: g.pos.map((i) => i + 1), ...(home ? { section: home.name } : {}), line: g.line, verdict: why === "" ? "accepted" : why });
     if (why === "" && home) {
       g.pos.forEach((i) => grouped.add(i));
       (home.groups ??= []).push({ singles: [...g.pos].sort(asc), line: g.line });
@@ -381,7 +403,7 @@ export function cleanGroups(raw: unknown, posts: readonly string[]): SectionGrou
     const members = (Array.isArray(g?.posts) ? (g.posts as unknown[]) : []).filter((x): x is string => typeof x === "string" && posts.includes(x) && !used.has(x));
     const uniq = [...new Set(members)];
     const line = plainAbout(g?.line);
-    if (uniq.length >= MIN_GROUP && line !== "" && typeof g?.id === "string" && g.id !== "") {
+    if (uniq.length >= MIN_GROUP && typeof g?.id === "string" && g.id !== "") {
       uniq.forEach((x) => used.add(x));
       out.push({ id: g.id.slice(0, 100), posts: uniq, line });
     }

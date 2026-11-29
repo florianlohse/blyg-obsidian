@@ -13,7 +13,7 @@ export function storyReadLook(card: HTMLElement, posts: readonly ReadingPost[], 
 }
 
 /** "Mark story read" ("Mark story unread" once every post that can be marked is read) at the end of `list`. Nothing when the host cannot mark, or there is nothing to mark either way. */
-export function drawStoryMark(list: HTMLElement, posts: readonly ReadingPost[], queue: MarkQueue | null, canUnmark: boolean, painters: Array<() => void>): void {
+export function drawStoryMark(list: HTMLElement, posts: readonly ReadingPost[], queue: MarkQueue | null, canUnmark: boolean, painters: Array<() => void>, noun = "story"): void {
   if (!queue) return;
   const row = list.createDiv({ cls: "blyg-storymark-row" });
   const paint = (): void => {
@@ -23,7 +23,7 @@ export function drawStoryMark(list: HTMLElement, posts: readonly ReadingPost[], 
     const back = canUnmark ? unmarkable(posts) : [];
     if (unread.length === 0 && back.length === 0) return;
     const read = unread.length === 0;
-    const btn = row.createEl("button", { cls: `blyg-storymark${read ? " is-read" : ""}`, text: read ? "Mark story unread" : "Mark story read", attr: { "aria-pressed": String(read), title: read ? "Read: mark this story unread again" : "Mark every post of this story read" } });
+    const btn = row.createEl("button", { cls: `blyg-storymark${read ? " is-read" : ""}`, text: read ? `Mark ${noun} unread` : `Mark ${noun} read`, attr: { "aria-pressed": String(read), title: read ? `Read: mark this ${noun} unread again` : `Mark every post of this ${noun} read` } });
     btn.addEventListener("click", (e) => {
       e?.stopPropagation?.();
       void (read ? queue.enqueueUnread(posts) : queue.enqueue(posts));

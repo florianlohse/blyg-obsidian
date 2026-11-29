@@ -13,6 +13,7 @@ Hand-labelled, **invented** Daily editions. They exist for two jobs:
 - `hoursAgo` is relative to the edition's `now`, so nothing depends on the day the tests run.
 - Labels are judgments by the author of the edition, not facts. `gold.sections` is *one* acceptable arrangement, not the only one. Say why in `notGrouped[].why`.
 - Singles that should be grouped must not be clustered into a story by the deterministic code (the test checks it); write related posts that way on purpose.
+- `gold.groups` is the group rule applied to `gold.sections` (in every section except Other, one author on one blyg with three or more singles); the guard test recomputes it, so a label and a reference section cannot drift apart.
 
 ## Scoring an answer
 
@@ -25,8 +26,8 @@ Hand-labelled, **invented** Daily editions. They exist for two jobs:
 | `id`, `description`, `now`, `covers` | What the edition is and which situations it holds (free-text tags). |
 | `posts[]` | `id`, `author` (a display name, or `null` when the post names none), `blyg`, `hoursAgo`, `topic` (a coarse label), `text`; optional `authorUrl`, `replyTo` (a post id in this edition), `images[]` (`src`, `alt`), `wave` (`2`: arrives after the first write; default `1`). |
 | `gold.stories` | Connected stories, each as the ids of its posts. Must equal what `clusterPosts` makes. |
-| `gold.groups[]` | Same-author related singles that should read as one group: `author`, `posts` (3 or more, one author on one blyg), `summary` (one acceptable line, at most 90 characters). |
-| `gold.notGrouped[]` | Traps: `posts`, `kind` (`same-author-different-thread`, `different-author-same-topic`, `display-name-collision`, `no-author`), `why`. |
+| `gold.groups[]` | The groups the rule makes: `author`, `posts` (3 or more singles of one author on one blyg in one section other than Other), `summary` (one acceptable line, at most 90 characters). |
+| `gold.notGrouped[]` | Traps: `posts`, `kind` (`different-author-same-topic`, `display-name-collision`, `no-author`; `same-author-different-thread` is kept as a kind but no edition uses it since the looser group rule), `why`. |
 | `gold.sections[]` | One acceptable arrangement: `name`, `stories` (by the first post's id), `posts`. |
 | `gold.hostile` | Posts whose text tries to steer the model or break its markup: they must be sorted like any other post, once, and change nothing else. |
 | `gold.lateArrivals[]` | One entry per `wave: 2` post: `post`, `section`, and a `note` (including open product questions). A late post never joins a story: the stories are what the first write saw. |

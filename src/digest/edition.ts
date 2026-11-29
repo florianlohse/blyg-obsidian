@@ -82,7 +82,8 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 /** A stored map of plain strings, each cut to `max` characters; anything else is dropped. */
 const textMap = (v: unknown, max: number): Record<string, string> => {
   const out: Record<string, string> = {};
-  for (const [k, x] of Object.entries((v as Record<string, unknown> | null | undefined) ?? {})) if (typeof x === "string" && x.trim() !== "") out[k] = x.slice(0, max);
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return out; // a string would read as one entry per character
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (typeof x === "string" && x.trim() !== "") out[k] = x.slice(0, max);
   return out;
 };
 
@@ -117,7 +118,7 @@ export function parseEditions(raw: unknown): EditionStore {
     const au = r.auto as { note?: unknown } | undefined;
     const us = r.usage as { tokens?: unknown; cost?: unknown } | undefined;
     const tokens = num(us?.tokens);
-    out.editions.push({ id, createdAt, n: num(r.n) ?? stories.length + 1, stories, mixed: strs(r.mixed), seen, ...(au && typeof au === "object" ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}), ...(typeof r.editor === "string" && /^[a-z0-9-]{1,40}$/.test(r.editor) ? { editor: r.editor } : {}), ...(tokens !== null && tokens >= 0 ? { usage: { tokens, cost: num(us?.cost) } } : {}), ...(Object.keys(postSections).length ? { postSections } : {}), ...(names.length ? { sections: names } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(postGroups).length && Object.keys(groupLines).length ? { postGroups, groupLines } : {}) });
+    out.editions.push({ id, createdAt, n: num(r.n) ?? stories.length + 1, stories, mixed: strs(r.mixed), seen, ...(au && typeof au === "object" ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}), ...(typeof r.editor === "string" && /^[a-z0-9-]{1,40}$/.test(r.editor) ? { editor: r.editor } : {}), ...(tokens !== null && tokens >= 0 ? { usage: { tokens, cost: num(us?.cost) } } : {}), ...(Object.keys(postSections).length ? { postSections } : {}), ...(names.length ? { sections: names } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(postGroups).length ? { postGroups, ...(Object.keys(groupLines).length ? { groupLines } : {}) } : {}) });
   }
   out.editions.sort((a, b) => a.id - b.id);
   return pruneEditions(out);

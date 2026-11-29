@@ -187,7 +187,7 @@ export function projectEdition(j: EdState): EditionRec | null {
     ...(names.length ? { sections: names } : {}),
     ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}),
     ...(Object.keys(postLines).length ? { postLines } : {}),
-    ...(Object.keys(postGroups).length && Object.keys(groupLines).length ? { postGroups, groupLines } : {}),
+    ...(Object.keys(postGroups).length ? { postGroups, ...(Object.keys(groupLines).length ? { groupLines } : {}) } : {}),
   };
 }
 

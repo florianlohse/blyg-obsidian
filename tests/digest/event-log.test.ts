@@ -53,9 +53,23 @@ describe("the section pass's event log", () => {
     expect(text).toMatch(/Maya Okafor: 4 posts, 0 without an author name, 1 identity/);
     expect(text).toMatch(/Sam Lee: 3 posts, 0 without an author name, 2 identities/); // the display-name collision shows
     expect(text).toMatch(/answer: \{"sections":/);
-    expect(text).toMatch(/group proposed \(3 listed, posts [\d,]+, section Climate\): accepted · "Maya on the pier gauge"/);
-    expect(text).toMatch(/sections read: Transport .*Climate \(0 stories, 5 singles, 1 group\)/);
-    expect(text).toMatch(/result: 4 sections, 1 groups after 1 request/);
+    expect(text).toMatch(/group line proposed \(3 listed, posts [\d,]+, section Climate\): accepted · "Maya on the pier gauge"/);
+    expect(text).toMatch(/sections read: Transport .*Climate \(0 stories, 5 singles, 1 group line\)/);
+    expect(text).toMatch(/groups: Climate: Maya Okafor, 4 posts, with a line; Tech: Lena Voss, 3 posts, no line/);
+    expect(text).toMatch(/result: 4 sections, 2 groups after 1 request/);
+  });
+  it("says when a group's members were added to its section", async () => {
+    const m = pos(i.singles, ["gauge-1", "gauge-2", "gauge-3"]);
+    const rest = i.singles.map((p) => p.remoteId).filter((x) => !["gauge-1", "gauge-2", "gauge-3", "server-1", "server-2", "server-3", "rss"].includes(x));
+    const text = JSON.stringify({ sections: [
+      { name: "Transport", stories: [1], posts: [] },
+      { name: "Climate", stories: [], posts: pos(i.singles, rest.slice(0, 2)), groups: [{ posts: m, line: "Maya on the pier gauge" }] },
+      { name: "Tech", stories: [], posts: pos(i.singles, ["server-1", "server-2", "server-3", "rss"]) },
+      { name: "Life", stories: [], posts: pos(i.singles, rest.slice(2)) },
+    ] });
+    const r = await run(i, text);
+    expect(r.log.join("\n")).toMatch(/group line proposed \(3 listed, posts [\d,]+, section Climate, 3 not listed under the section's posts and added to it\): accepted/);
+    expect((r.sections ?? []).find((s) => s.name === "Climate")?.groups).toHaveLength(1);
   });
   it("says why a group was refused, and when the answer holds no groups at all", async () => {
     const sam = pos(i.singles, ["sam-bread-1", "sam-bread-2", "sam-run"]);
@@ -132,7 +146,7 @@ describe("the event log in the trail", () => {
     const rec = h.store().trail[0];
     expect(rec?.log?.[0]).toMatch(/re-sort: 1 stories, 14 single posts; stories still to write: 1; sections request needed: yes; model claude-haiku-5-5/);
     expect(rec?.log?.some((l) => /sending: 2 requests planned/.test(l))).toBe(true);
-    expect(rec?.log?.some((l) => /group proposed .*accepted/.test(l))).toBe(true);
+    expect(rec?.log?.some((l) => /group line proposed .*accepted/.test(l))).toBe(true);
     expect(rec?.log?.at(-1)).toMatch(/done: \d+ tokens/);
     const text = trailText(h.store());
     expect(text).toContain("event log:");

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { clusterPosts } from "../../src/digest/cluster";
 import { MAX_SECTIONS, MIN_SECTIONS, SECTIONS_MAX_SINGLES } from "../../src/digest/sections";
 import { contentLine } from "../../src/digest/singleLine";
-import { editionNames, loadEdition, postsOf, type CorpusEdition } from "./corpus";
+import { editionNames, groupsByRule, loadEdition, postsOf, type CorpusEdition } from "./corpus";
 
 vi.mock("obsidian", () => ({ ItemView: class {} }));
 
@@ -61,6 +61,11 @@ describe.each(editionNames())("corpus edition %s", (name) => {
         expect(new Set(who.map((p) => p.topic)).size).toBeGreaterThan(1);
       }
     }
+  });
+
+  it("the labelled groups are exactly what the rule makes of the reference sections", () => {
+    const labelled = e.gold.groups.map((g) => [...g.posts].sort()).sort((a, b) => (a[0] as string).localeCompare(b[0] as string));
+    expect(labelled).toEqual(groupsByRule(e));
   });
 
   it("the deterministic clustering still makes exactly the labelled stories; group members stay singles", () => {

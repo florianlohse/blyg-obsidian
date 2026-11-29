@@ -84,6 +84,6 @@ export function quickPost(el: HTMLElement, post: () => ReadingPost, a: PostActio
 }
 
 /** A long press or right click on a story card of the digest: open its first post, mark the whole story read / unread. */
-export function quickStory(el: HTMLElement, posts: readonly ReadingPost[], a: { open(): void; mark?(read: boolean): void }): void {
-  attachQuick(el, (x, y) => showQuickMenu(storyEntries(posts, { canMark: a.mark !== undefined }), { x, y }, (id) => (id === "open" ? a.open() : a.mark?.(id === "read"))));
+export function quickStory(el: HTMLElement, posts: readonly ReadingPost[], a: { open(): void; mark?(read: boolean): void; noun?: string }): void {
+  attachQuick(el, (x, y) => showQuickMenu(storyEntries(posts, { canMark: a.mark !== undefined, ...(a.noun ? { noun: a.noun } : {}) }), { x, y }, (id) => (id === "open" ? a.open() : a.mark?.(id === "read"))));
 }
