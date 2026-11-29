@@ -1,0 +1,599 @@
+{
+ "id": "large-002",
+ "description": "A larger edition: 2 connected stories and 50 singles from 24 authors, so the first sections request is full (40 singles) and a second follows. One author's burst of four straddles that boundary.",
+ "now": "2030-03-12T12:00:00Z",
+ "covers": [
+  "batch-boundary",
+  "many-authors",
+  "same-author-burst",
+  "unrelated-singles"
+ ],
+ "batchBoundary": {
+  "singlesPerRequest": 40,
+  "straddling": [
+   "greenhouse-1",
+   "greenhouse-2",
+   "greenhouse-3",
+   "greenhouse-4"
+  ]
+ },
+ "posts": [
+  {
+   "id": "bridge-1",
+   "author": "Alba Reed",
+   "blyg": "alba-ree",
+   "hoursAgo": 30,
+   "topic": "footbridge",
+   "text": "The old footbridge over the canal is closed after an inspector found cracked supports."
+  },
+  {
+   "id": "bridge-2",
+   "author": "Bruno Keller",
+   "blyg": "bruno-kel",
+   "hoursAgo": 29,
+   "topic": "footbridge",
+   "text": "Council says the closure lasts at least six weeks while a surveyor reports.",
+   "replyTo": "bridge-1"
+  },
+  {
+   "id": "bridge-3",
+   "author": "Alba Reed",
+   "blyg": "alba-ree",
+   "hoursAgo": 28,
+   "topic": "footbridge",
+   "text": "Six weeks means the school run goes round by the ring road. I will ask about a shuttle.",
+   "replyTo": "bridge-1"
+  },
+  {
+   "id": "choir-1",
+   "author": "Chiara Lund",
+   "blyg": "chiara-lun",
+   "hoursAgo": 26,
+   "topic": "choir",
+   "text": "The choir concert is moved to the larger hall because ticket requests doubled."
+  },
+  {
+   "id": "choir-2",
+   "author": "Dev Patel",
+   "blyg": "dev-pat",
+   "hoursAgo": 25,
+   "topic": "choir",
+   "text": "Good news; I can lend the folding chairs from the community centre.",
+   "replyTo": "choir-1"
+  },
+  {
+   "id": "s01",
+   "author": "Alba Reed",
+   "blyg": "alba-ree",
+   "hoursAgo": 0.5,
+   "topic": "sport",
+   "text": "The relay team shaved four seconds off its best time on the new track."
+  },
+  {
+   "id": "s02",
+   "author": "Alba Reed",
+   "blyg": "alba-ree",
+   "hoursAgo": 0.8,
+   "topic": "food",
+   "text": "Tried pickling radishes with star anise and the brine turned a lovely pink."
+  },
+  {
+   "id": "s03",
+   "author": "Bruno Keller",
+   "blyg": "bruno-kel",
+   "hoursAgo": 1.1,
+   "topic": "books",
+   "text": "Halfway through a memoir about lighthouse keepers and it is oddly cheerful."
+  },
+  {
+   "id": "s04",
+   "author": "Bruno Keller",
+   "blyg": "bruno-kel",
+   "hoursAgo": 1.4,
+   "topic": "tech",
+   "text": "My old router finally gave up; the replacement supports the newer wifi standard."
+  },
+  {
+   "id": "s05",
+   "author": "Chiara Lund",
+   "blyg": "chiara-lun",
+   "hoursAgo": 1.7,
+   "topic": "city",
+   "text": "The tram line two diversion starts Monday and lasts until the end of the month."
+  },
+  {
+   "id": "s06",
+   "author": "Chiara Lund",
+   "blyg": "chiara-lun",
+   "hoursAgo": 2.0,
+   "topic": "weather",
+   "text": "First frost of the season on the allotment this morning, the puddles crackled."
+  },
+  {
+   "id": "s07",
+   "author": "Dev Patel",
+   "blyg": "dev-pat",
+   "hoursAgo": 2.3,
+   "topic": "music",
+   "text": "Learned the opening bars of a cello suite and my neighbours are being very kind."
+  },
+  {
+   "id": "s08",
+   "author": "Dev Patel",
+   "blyg": "dev-pat",
+   "hoursAgo": 2.6,
+   "topic": "garden",
+   "text": "Planted garlic along the south fence, cloves pointing up, about a hand apart."
+  },
+  {
+   "id": "s09",
+   "author": "Elin Roos",
+   "blyg": "elin-roo",
+   "hoursAgo": 2.9,
+   "topic": "sport",
+   "text": "Swimming club is looking for volunteers to time the winter gala."
+  },
+  {
+   "id": "s10",
+   "author": "Elin Roos",
+   "blyg": "elin-roo",
+   "hoursAgo": 3.2,
+   "topic": "food",
+   "text": "A market stall sells lentil soup in reusable jars and returns the deposit."
+  },
+  {
+   "id": "s11",
+   "author": "Faris Haddad",
+   "blyg": "faris-had",
+   "hoursAgo": 3.5,
+   "topic": "books",
+   "text": "Reread a children's atlas and found a country that no longer exists."
+  },
+  {
+   "id": "s12",
+   "author": "Faris Haddad",
+   "blyg": "faris-had",
+   "hoursAgo": 3.8,
+   "topic": "tech",
+   "text": "Spent the evening moving photos off an old laptop; the cable was the hardest part."
+  },
+  {
+   "id": "s13",
+   "author": "Greta Moll",
+   "blyg": "greta-mol",
+   "hoursAgo": 4.1,
+   "topic": "city",
+   "text": "They are repainting the pedestrian crossing outside the library in bright yellow."
+  },
+  {
+   "id": "s14",
+   "author": "Greta Moll",
+   "blyg": "greta-mol",
+   "hoursAgo": 4.4,
+   "topic": "weather",
+   "text": "Fog sat in the valley until noon and the church bell sounded miles away."
+  },
+  {
+   "id": "s15",
+   "author": "Hiro Tanabe",
+   "blyg": "hiro-tan",
+   "hoursAgo": 4.7,
+   "topic": "music",
+   "text": "The local choir is rehearsing a piece in a language none of us speak."
+  },
+  {
+   "id": "s16",
+   "author": "Hiro Tanabe",
+   "blyg": "hiro-tan",
+   "hoursAgo": 5.0,
+   "topic": "garden",
+   "text": "Compost heap is steaming nicely, which feels like a small victory."
+  },
+  {
+   "id": "s17",
+   "author": "Ivo Brandt",
+   "blyg": "ivo-bra",
+   "hoursAgo": 5.3,
+   "topic": "sport",
+   "text": "Bought second-hand climbing shoes and discovered my toes have opinions."
+  },
+  {
+   "id": "s18",
+   "author": "Ivo Brandt",
+   "blyg": "ivo-bra",
+   "hoursAgo": 5.6,
+   "topic": "food",
+   "text": "Rye bread with caraway is better on day three, no argument."
+  },
+  {
+   "id": "s19",
+   "author": "Jule Arnoud",
+   "blyg": "jule-arn",
+   "hoursAgo": 5.9,
+   "topic": "books",
+   "text": "A poetry pamphlet from the charity shop had someone's pencilled notes in the margin."
+  },
+  {
+   "id": "s20",
+   "author": "Jule Arnoud",
+   "blyg": "jule-arn",
+   "hoursAgo": 6.2,
+   "topic": "tech",
+   "text": "Switched my notes to plain text files and the search is somehow faster."
+  },
+  {
+   "id": "s21",
+   "author": "Kofi Mensah",
+   "blyg": "kofi-men",
+   "hoursAgo": 6.5,
+   "topic": "city",
+   "text": "The bakery on the corner has moved to a bigger shop two doors down."
+  },
+  {
+   "id": "s22",
+   "author": "Kofi Mensah",
+   "blyg": "kofi-men",
+   "hoursAgo": 6.8,
+   "topic": "weather",
+   "text": "Heavy rain forecast for Thursday, so the market moves under the arcade."
+  },
+  {
+   "id": "s23",
+   "author": "Lotte Vance",
+   "blyg": "lotte-van",
+   "hoursAgo": 7.1,
+   "topic": "music",
+   "text": "Found my grandfather's harmonica in a coat pocket, still plays one good note."
+  },
+  {
+   "id": "s24",
+   "author": "Lotte Vance",
+   "blyg": "lotte-van",
+   "hoursAgo": 7.4,
+   "topic": "garden",
+   "text": "The quince tree gave eleven fruit this year, a personal record."
+  },
+  {
+   "id": "s25",
+   "author": "Marek Soto",
+   "blyg": "marek-sot",
+   "hoursAgo": 7.7,
+   "topic": "sport",
+   "text": "Referee training evening on Tuesday, open to anyone who wants to understand offside."
+  },
+  {
+   "id": "s26",
+   "author": "Marek Soto",
+   "blyg": "marek-sot",
+   "hoursAgo": 8.0,
+   "topic": "food",
+   "text": "Plum jam setting point is easier to judge with a cold saucer than a thermometer."
+  },
+  {
+   "id": "s27",
+   "author": "Nora Fisk",
+   "blyg": "nora-fis",
+   "hoursAgo": 8.3,
+   "topic": "books",
+   "text": "Crime novels set in small harbour towns all seem to share a lighthouse."
+  },
+  {
+   "id": "s28",
+   "author": "Nora Fisk",
+   "blyg": "nora-fis",
+   "hoursAgo": 8.6,
+   "topic": "tech",
+   "text": "Printed a replacement knob for the oven on a borrowed printer; it fits."
+  },
+  {
+   "id": "s29",
+   "author": "Oskar Lind",
+   "blyg": "oskar-lin",
+   "hoursAgo": 8.9,
+   "topic": "city",
+   "text": "Cycle path along the canal is closed for resurfacing until Friday."
+  },
+  {
+   "id": "s30",
+   "author": "Oskar Lind",
+   "blyg": "oskar-lin",
+   "hoursAgo": 9.2,
+   "topic": "weather",
+   "text": "A warm wind from the south made the whole street smell of cut grass."
+  },
+  {
+   "id": "s31",
+   "author": "Pia Haugen",
+   "blyg": "pia-hau",
+   "hoursAgo": 9.5,
+   "topic": "music",
+   "text": "Open mic night at the cafe had a surprising number of accordions."
+  },
+  {
+   "id": "s32",
+   "author": "Pia Haugen",
+   "blyg": "pia-hau",
+   "hoursAgo": 9.8,
+   "topic": "garden",
+   "text": "Sowed sweet peas in toilet roll tubes to give the roots room."
+  },
+  {
+   "id": "s33",
+   "author": "Quinn Aldous",
+   "blyg": "quinn-ald",
+   "hoursAgo": 10.1,
+   "topic": "sport",
+   "text": "The under-twelves lost four-nil and still sang all the way home."
+  },
+  {
+   "id": "s34",
+   "author": "Quinn Aldous",
+   "blyg": "quinn-ald",
+   "hoursAgo": 10.4,
+   "topic": "food",
+   "text": "Bought a bag of unfamiliar chilli flakes at the spice shop and they are delicious."
+  },
+  {
+   "id": "s35",
+   "author": "Rosa Medina",
+   "blyg": "rosa-med",
+   "hoursAgo": 10.7,
+   "topic": "books",
+   "text": "The library sale has a full shelf of field guides to mushrooms for a euro each."
+  },
+  {
+   "id": "s36",
+   "author": "Rosa Medina",
+   "blyg": "rosa-med",
+   "hoursAgo": 11.0,
+   "topic": "tech",
+   "text": "Trying a new calendar app that shows the week as a single long strip."
+  },
+  {
+   "id": "s37",
+   "author": "Stef Okoye",
+   "blyg": "stef-oko",
+   "hoursAgo": 11.3,
+   "topic": "city",
+   "text": "A mural of herons has appeared on the side of the old swimming bath."
+  },
+  {
+   "id": "s38",
+   "author": "Stef Okoye",
+   "blyg": "stef-oko",
+   "hoursAgo": 11.6,
+   "topic": "weather",
+   "text": "Snow on the hills but not yet in town, the children are restless."
+  },
+  {
+   "id": "greenhouse-1",
+   "author": "Nadia Weiss",
+   "blyg": "nadia",
+   "hoursAgo": 12.0,
+   "topic": "greenhouse",
+   "text": "Started building a greenhouse from salvaged window frames, the first frame is leaning on the shed."
+  },
+  {
+   "id": "greenhouse-2",
+   "author": "Nadia Weiss",
+   "blyg": "nadia",
+   "hoursAgo": 12.5,
+   "topic": "greenhouse",
+   "text": "Greenhouse day two: found that no two frames are the same size, so the base needs a custom layout."
+  },
+  {
+   "id": "greenhouse-3",
+   "author": "Nadia Weiss",
+   "blyg": "nadia",
+   "hoursAgo": 13.0,
+   "topic": "greenhouse",
+   "text": "Greenhouse glazing done with the odd frames; I used plenty of silicone and some patience."
+  },
+  {
+   "id": "greenhouse-4",
+   "author": "Nadia Weiss",
+   "blyg": "nadia",
+   "hoursAgo": 13.5,
+   "topic": "greenhouse",
+   "text": "Greenhouse finished. First seedlings go in on Saturday and the door still sticks."
+  },
+  {
+   "id": "s39",
+   "author": "Tove Ahlberg",
+   "blyg": "tove-ahl",
+   "hoursAgo": 14.0,
+   "topic": "music",
+   "text": "Tuning a borrowed guitar by ear and getting it wrong in interesting ways."
+  },
+  {
+   "id": "s40",
+   "author": "Tove Ahlberg",
+   "blyg": "tove-ahl",
+   "hoursAgo": 15.0,
+   "topic": "garden",
+   "text": "Hedgehog box installed under the hedge, fingers crossed for a tenant."
+  },
+  {
+   "id": "s41",
+   "author": "Ugo Ferrante",
+   "blyg": "ugo-fer",
+   "hoursAgo": 16.0,
+   "topic": "sport",
+   "text": "Cycling club ride on Sunday goes by the old mill and stops for cake."
+  },
+  {
+   "id": "s42",
+   "author": "Ugo Ferrante",
+   "blyg": "ugo-fer",
+   "hoursAgo": 17.0,
+   "topic": "food",
+   "text": "Made a big pot of beans and ate them four ways over the week."
+  },
+  {
+   "id": "s43",
+   "author": "Vera Kolar",
+   "blyg": "vera-kol",
+   "hoursAgo": 18.0,
+   "topic": "books",
+   "text": "Someone returned a library book with a pressed flower in it, still flat."
+  },
+  {
+   "id": "s44",
+   "author": "Vera Kolar",
+   "blyg": "vera-kol",
+   "hoursAgo": 19.0,
+   "topic": "tech",
+   "text": "Learned that my phone can read printed text aloud, which is handy for letters."
+  },
+  {
+   "id": "s45",
+   "author": "Wim Aalto",
+   "blyg": "wim-aal",
+   "hoursAgo": 20.0,
+   "topic": "city",
+   "text": "The town clock is five minutes slow and everyone has quietly adjusted."
+  },
+  {
+   "id": "s46",
+   "author": "Wim Aalto",
+   "blyg": "wim-aal",
+   "hoursAgo": 21.0,
+   "topic": "weather",
+   "text": "A rainbow over the harbour at six, double for about a minute."
+  }
+ ],
+ "gold": {
+  "stories": [
+   [
+    "bridge-1",
+    "bridge-2",
+    "bridge-3"
+   ],
+   [
+    "choir-1",
+    "choir-2"
+   ]
+  ],
+  "groups": [
+   {
+    "author": "Nadia Weiss",
+    "posts": [
+     "greenhouse-1",
+     "greenhouse-2",
+     "greenhouse-3",
+     "greenhouse-4"
+    ],
+    "summary": "Nadia building a greenhouse from salvaged windows"
+   }
+  ],
+  "notGrouped": [],
+  "sections": [
+   {
+    "name": "Local",
+    "stories": [
+     "bridge-1",
+     "choir-1"
+    ],
+    "posts": []
+   },
+   {
+    "name": "Sport",
+    "stories": [],
+    "posts": [
+     "s01",
+     "s09",
+     "s17",
+     "s25",
+     "s33",
+     "s41"
+    ]
+   },
+   {
+    "name": "Food",
+    "stories": [],
+    "posts": [
+     "s02",
+     "s10",
+     "s18",
+     "s26",
+     "s34",
+     "s42"
+    ]
+   },
+   {
+    "name": "Books",
+    "stories": [],
+    "posts": [
+     "s03",
+     "s11",
+     "s19",
+     "s27",
+     "s35",
+     "s43"
+    ]
+   },
+   {
+    "name": "Tech",
+    "stories": [],
+    "posts": [
+     "s04",
+     "s12",
+     "s20",
+     "s28",
+     "s36",
+     "s44"
+    ]
+   },
+   {
+    "name": "City",
+    "stories": [],
+    "posts": [
+     "s05",
+     "s13",
+     "s21",
+     "s29",
+     "s37",
+     "s45"
+    ]
+   },
+   {
+    "name": "Weather",
+    "stories": [],
+    "posts": [
+     "s06",
+     "s14",
+     "s22",
+     "s30",
+     "s38",
+     "s46"
+    ]
+   },
+   {
+    "name": "Music",
+    "stories": [],
+    "posts": [
+     "s07",
+     "s15",
+     "s23",
+     "s31",
+     "s39"
+    ]
+   },
+   {
+    "name": "Garden",
+    "stories": [],
+    "posts": [
+     "s08",
+     "s16",
+     "s24",
+     "s32",
+     "greenhouse-1",
+     "greenhouse-2",
+     "greenhouse-3",
+     "greenhouse-4",
+     "s40"
+    ]
+   }
+  ]
+ }
+}

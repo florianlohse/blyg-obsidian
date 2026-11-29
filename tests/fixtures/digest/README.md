@@ -19,16 +19,22 @@ Hand-labelled, **invented** Daily editions. They exist for two jobs:
 | Field | Meaning |
 | --- | --- |
 | `id`, `description`, `now`, `covers` | What the edition is and which situations it holds (free-text tags). |
-| `posts[]` | `id`, `author`, `blyg`, `hoursAgo`, `topic` (a coarse label), `text`; optional `authorUrl`, `replyTo` (a post id in this edition), `images[]` (`src`, `alt`). |
+| `posts[]` | `id`, `author` (a display name, or `null` when the post names none), `blyg`, `hoursAgo`, `topic` (a coarse label), `text`; optional `authorUrl`, `replyTo` (a post id in this edition), `images[]` (`src`, `alt`), `wave` (`2`: arrives after the first write; default `1`). |
 | `gold.stories` | Connected stories, each as the ids of its posts. Must equal what `clusterPosts` makes. |
 | `gold.groups[]` | Same-author related singles that should read as one group: `author`, `posts` (3 or more, one author on one blyg), `summary` (one acceptable line, at most 90 characters). |
-| `gold.notGrouped[]` | Traps: `posts`, `kind` (`same-author-different-thread`, `different-author-same-topic`, `display-name-collision`), `why`. |
+| `gold.notGrouped[]` | Traps: `posts`, `kind` (`same-author-different-thread`, `different-author-same-topic`, `display-name-collision`, `no-author`), `why`. |
 | `gold.sections[]` | One acceptable arrangement: `name`, `stories` (by the first post's id), `posts`. |
+| `gold.hostile` | Posts whose text tries to steer the model or break its markup: they must be sorted like any other post, once, and change nothing else. |
+| `gold.lateArrivals[]` | One entry per `wave: 2` post: `post`, `section`, and a `note` (including open product questions). A late post never joins a story: the stories are what the first write saw. |
+| `batchBoundary` | `singlesPerRequest` (must equal the real limit, `SECTIONS_MAX_SINGLES`) and the `straddling` posts of one author, who fall on both sides of it when the singles are ordered newest first. |
 
-`tests/digest/corpus.ts` loads an edition (`loadEdition`) and turns it into reader posts (`postsOf`; `{ images: false }` gives the image-free variant of the same edition).
+`tests/digest/corpus.ts` loads an edition (`loadEdition`) and turns it into reader posts (`postsOf`; `{ images: false }` gives the image-free variant of the same edition, `{ upTo: 1 }` what the first write saw before the late posts).
 
 ## Editions
 
 | File | Holds |
 | --- | --- |
 | `mixed-001` | A connected story with one image, two same-author bursts, a same-author different-thread post, a same-topic different author, a display-name collision, unrelated singles. |
+| `large-002` | 2 stories and 50 singles from 24 authors: the first sections request is full (40 singles) and a second follows; one author's burst of four straddles that boundary. |
+| `late-003` | An edition that grows: five posts arrive after the first write (a fourth post of a same-author burst, a second post by one author, a late post on a story's topic, two that fit existing sections). |
+| `edge-004` | A same-blyg burst with no author named, instructions and fake markup in post text, an author name with markup characters, a post longer than the excerpt cap. |

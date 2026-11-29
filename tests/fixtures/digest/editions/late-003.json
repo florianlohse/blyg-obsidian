@@ -1,0 +1,226 @@
+{
+ "id": "late-003",
+ "description": "An edition that grows after its first write: five posts arrive later (wave 2). One continues a same-author burst, one is a second post by an author with one earlier post, one touches an existing story's topic. Used to judge stability: what a late post may change.",
+ "now": "2030-03-12T12:00:00Z",
+ "covers": [
+  "late-arrival",
+  "same-author-burst",
+  "story-topic-late-post"
+ ],
+ "posts": [
+  {
+   "id": "pool-1",
+   "author": "Elke Voss",
+   "blyg": "elke-vos",
+   "hoursAgo": 20,
+   "topic": "pool",
+   "text": "The municipal pool will close for repairs from the first of April."
+  },
+  {
+   "id": "pool-2",
+   "author": "Fenn Ito",
+   "blyg": "fenn-ito",
+   "hoursAgo": 19,
+   "topic": "pool",
+   "text": "The swim club is asking for lane time at the lake in the meantime.",
+   "replyTo": "pool-1"
+  },
+  {
+   "id": "dara-1",
+   "author": "Dara Quinn",
+   "blyg": "dara",
+   "hoursAgo": 15,
+   "topic": "beehive",
+   "text": "Set up the observation hive on the balcony; the bees found the sugar water within an hour."
+  },
+  {
+   "id": "dara-2",
+   "author": "Dara Quinn",
+   "blyg": "dara",
+   "hoursAgo": 11,
+   "topic": "beehive",
+   "text": "Observation hive day three: the queen is easy to spot with her blue dot, and the workers keep fanning at the entrance."
+  },
+  {
+   "id": "dara-3",
+   "author": "Dara Quinn",
+   "blyg": "dara",
+   "hoursAgo": 6,
+   "topic": "beehive",
+   "text": "Hive notes on foraging: they ignored the lavender and went straight for the neighbour's lime tree."
+  },
+  {
+   "id": "kite",
+   "author": "Gus Arnell",
+   "blyg": "gus-arn",
+   "hoursAgo": 14,
+   "topic": "kite",
+   "text": "Flew a stunt kite on the beach and landed it in a very surprised dog's bucket."
+  },
+  {
+   "id": "tax",
+   "author": "Hana Kroll",
+   "blyg": "hana-kro",
+   "hoursAgo": 13,
+   "topic": "admin",
+   "text": "Filing the tax form early this year; the new online form remembers last year's answers."
+  },
+  {
+   "id": "tea",
+   "author": "Ivar Sund",
+   "blyg": "ivar-sun",
+   "hoursAgo": 12,
+   "topic": "tea",
+   "text": "Bought a tin of smoky tea and it tastes like a campfire in a good way."
+  },
+  {
+   "id": "radio",
+   "author": "Juno Park",
+   "blyg": "juno-par",
+   "hoursAgo": 9,
+   "topic": "radio",
+   "text": "Community radio is looking for a volunteer to read the weather on Saturday mornings."
+  },
+  {
+   "id": "train",
+   "author": "Kit Almeida",
+   "blyg": "kit-alm",
+   "hoursAgo": 8,
+   "topic": "train",
+   "text": "The night train to the north has a new sleeper carriage with proper reading lights."
+  },
+  {
+   "id": "dara-4",
+   "author": "Dara Quinn",
+   "blyg": "dara",
+   "hoursAgo": 1.5,
+   "topic": "beehive",
+   "text": "Hive update: a first patch of capped honey, small but real.",
+   "wave": 2
+  },
+  {
+   "id": "late-tea",
+   "author": "Ivar Sund",
+   "blyg": "ivar-sun",
+   "hoursAgo": 1.2,
+   "topic": "tea",
+   "text": "Second tin of the smoky tea arrived and it is even stronger.",
+   "wave": 2
+  },
+  {
+   "id": "late-pool",
+   "author": "Mara Quist",
+   "blyg": "mara-qui",
+   "hoursAgo": 1.0,
+   "topic": "pool",
+   "text": "Heard that the repairs will include a new heating system, which would be welcome.",
+   "wave": 2
+  },
+  {
+   "id": "late-bike",
+   "author": "Nils Okada",
+   "blyg": "nils-oka",
+   "hoursAgo": 0.8,
+   "topic": "bicycle",
+   "text": "Bought a bell for my bicycle that sounds exactly like a doorbell.",
+   "wave": 2
+  },
+  {
+   "id": "late-moss",
+   "author": "Olga Brandt",
+   "blyg": "olga-bra",
+   "hoursAgo": 0.5,
+   "topic": "garden",
+   "text": "Moss is taking over the north wall and I have decided to let it.",
+   "wave": 2
+  }
+ ],
+ "gold": {
+  "stories": [
+   [
+    "pool-1",
+    "pool-2"
+   ]
+  ],
+  "groups": [
+   {
+    "author": "Dara Quinn",
+    "posts": [
+     "dara-1",
+     "dara-2",
+     "dara-3"
+    ],
+    "summary": "Dara keeping bees on her balcony, first days"
+   }
+  ],
+  "notGrouped": [],
+  "sections": [
+   {
+    "name": "Local",
+    "stories": [
+     "pool-1"
+    ],
+    "posts": [
+     "radio",
+     "late-pool"
+    ]
+   },
+   {
+    "name": "Nature",
+    "stories": [],
+    "posts": [
+     "dara-1",
+     "dara-2",
+     "dara-3",
+     "dara-4",
+     "late-moss"
+    ]
+   },
+   {
+    "name": "Life",
+    "stories": [],
+    "posts": [
+     "kite",
+     "tea",
+     "late-tea",
+     "late-bike"
+    ]
+   },
+   {
+    "name": "Practical",
+    "stories": [],
+    "posts": [
+     "tax",
+     "train"
+    ]
+   }
+  ],
+  "lateArrivals": [
+   {
+    "post": "dara-4",
+    "section": "Nature",
+    "note": "Open product decision: joins the existing three-post group, or stays a single line under it. Either way no existing entry moves."
+   },
+   {
+    "post": "late-tea",
+    "section": "Life",
+    "note": "A second post by one author is below the group size: stays single."
+   },
+   {
+    "post": "late-pool",
+    "section": "Local",
+    "note": "On the topic of an existing story but written later: stays a single, the story is not reopened."
+   },
+   {
+    "post": "late-bike",
+    "section": "Life",
+    "note": "Fits an existing section."
+   },
+   {
+    "post": "late-moss",
+    "section": "Nature",
+    "note": "Fits an existing section."
+   }
+  ]
+ }
+}

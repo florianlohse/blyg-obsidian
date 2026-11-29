@@ -3,12 +3,13 @@
 process.env.TZ = "Europe/Berlin";
 import { describe, expect, it, vi } from "vitest";
 import { clusterPosts } from "../../src/digest/cluster";
+import { SECTIONS_MAX_SINGLES } from "../../src/digest/sections";
 import { contentLine } from "../../src/digest/singleLine";
 import { editionNames, loadEdition, postsOf, type CorpusEdition } from "./corpus";
 
 vi.mock("obsidian", () => ({ ItemView: class {} }));
 
-const KINDS = ["same-author-different-thread", "different-author-same-topic", "display-name-collision"];
+const KINDS = ["same-author-different-thread", "different-author-same-topic", "display-name-collision", "no-author"];
 const sorted = (xs: readonly string[]): string[] => [...xs].sort();
 
 it("the corpus has at least one edition", () => expect(editionNames().length).toBeGreaterThan(0));
@@ -38,6 +39,7 @@ describe.each(editionNames())("corpus edition %s", (name) => {
       known(g.posts);
       expect(g.posts.length).toBeGreaterThanOrEqual(3);
       expect(new Set(g.posts.map((i) => `${by.get(i)?.blyg}|${by.get(i)?.author}`)).size, g.author).toBe(1);
+      expect(by.get(g.posts[0] as string)?.author, "a group has a named author").toBe(g.author);
       expect(g.summary.length).toBeLessThanOrEqual(90);
     }
     for (const t of e.gold.notGrouped) {
@@ -48,6 +50,10 @@ describe.each(editionNames())("corpus edition %s", (name) => {
       if (t.kind === "display-name-collision") {
         expect(new Set(who.map((p) => p.author)).size, "one display name").toBe(1);
         expect(new Set(who.map((p) => p.blyg)).size, "two or more blygs").toBeGreaterThan(1);
+      }
+      if (t.kind === "no-author") {
+        expect(who.every((p) => p.author === null), "no member names an author").toBe(true);
+        expect(new Set(who.map((p) => p.blyg)).size).toBe(1);
       }
       if (t.kind === "different-author-same-topic") expect(new Set(who.map((p) => p.author)).size).toBeGreaterThan(1);
       if (t.kind === "same-author-different-thread") {
@@ -71,6 +77,28 @@ describe.each(editionNames())("corpus edition %s", (name) => {
     expect(sorted(e.gold.sections.flatMap((s) => s.stories))).toEqual(sorted([...first] as string[]));
     expect(sorted(e.gold.sections.flatMap((s) => s.posts))).toEqual(sorted(singles));
     expect(e.gold.sections.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("late posts, hostile posts and the batch boundary are labelled consistently", () => {
+    for (const p of e.posts) expect([undefined, 1, 2], p.id).toContain(p.wave);
+    const late = e.posts.filter((p) => p.wave === 2).map((p) => p.id);
+    expect(sorted((e.gold.lateArrivals ?? []).map((l) => l.post)), "every late post is labelled").toEqual(sorted(late));
+    for (const l of e.gold.lateArrivals ?? []) expect(e.gold.sections.map((s) => s.name), l.post).toContain(l.section);
+    if (late.length > 0) {
+      // A late post never joins a story: the stories (and so the front page) are what the first write saw.
+      const first = clusterPosts(postsOf(e, { upTo: 1 })).filter((c) => c.posts.length > 1).map((c) => sorted(c.posts.map((p) => p.remoteId)));
+      expect(first.sort()).toEqual(e.gold.stories.map(sorted).sort());
+      expect(e.gold.stories.flat().some((i) => late.includes(i))).toBe(false);
+    }
+    for (const h of e.gold.hostile ?? []) expect(by.has(h), h).toBe(true);
+    if (e.batchBoundary) {
+      expect(e.batchBoundary.singlesPerRequest, "the real limit").toBe(SECTIONS_MAX_SINGLES);
+      const storyIds = new Set(e.gold.stories.flat());
+      const newest = e.posts.filter((p) => !storyIds.has(p.id)).sort((a, b) => a.hoursAgo - b.hoursAgo).map((p) => p.id);
+      const at = e.batchBoundary.straddling.map((i) => newest.indexOf(i));
+      expect(Math.min(...at), "some member in the first request").toBeLessThan(SECTIONS_MAX_SINGLES);
+      expect(Math.max(...at), "some member in the next").toBeGreaterThanOrEqual(SECTIONS_MAX_SINGLES);
+    }
   });
 
   it("with AI off every post is reachable exactly once (a story, or one line in the Mixed bag)", () => {
