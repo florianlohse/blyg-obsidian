@@ -907,8 +907,7 @@ button.blyg-daily-link.blyg-story-summary { display: block; width: 100%; font-we
 /* A section's byline, muted, right below its heading. */
 .blyg-section-about { color: var(--text-muted); font-size: var(--font-ui-smaller); font-style: italic; margin: calc(var(--size-4-1) * -1) 0 var(--size-4-2); }
 .blyg-daily-section { scroll-margin-top: var(--size-4-2); }
-/* A same-author group (layout C): a story-like card, its heading a little smaller than a story's, folded until tapped; its members are set in under it in regular weight. */
-button.blyg-story-headline.blyg-group-headline { font-size: calc(var(--font-text-size, 16px) * 1.25); line-height: 1.22; }
+/* A same-author group (layout C): a story-like card, its heading the ordinary story size (see the lead rule below), folded until tapped; its members are set in under it in regular weight. */
 .blyg-story-group .blyg-daily-members { margin-left: var(--size-4-2); border-left: 2px solid var(--background-modifier-border); }
 .blyg-story-group .blyg-daily-members .blyg-story-mixed { border-top: 1px solid var(--background-modifier-border); padding-left: var(--size-4-3); }
 .blyg-story-group .blyg-daily-members .blyg-story-mixed:first-child { border-top: none; }
@@ -967,7 +966,8 @@ button.blyg-daily-link.blyg-correction-note { font-size: inherit; }
 .blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) { padding-top: var(--blyg-sp-2); }
 .blyg-story > button.blyg-story-headline, .blyg-story > button.blyg-story-summary { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .blyg-story > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.5); line-height: 1.15; letter-spacing: -0.01em; }
-.blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.9); line-height: 1.1; }
+/* The first story of a run is set larger (the lead); a same-author group is never a lead: its heading is always the ordinary story size (1.5), wherever it stands. */
+.blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story):not(.blyg-story-group) > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.9); line-height: 1.1; }
 .blyg-story > button.blyg-story-summary { font-family: inherit; font-size: var(--font-text-size, 16px); line-height: 1.5; margin-top: var(--blyg-sp-2); color: var(--text-normal); }
 .blyg-story > .blyg-daily-meta { margin-top: var(--blyg-sp-2); font-style: italic; font-size: var(--font-ui-smaller); letter-spacing: 0.02em; }
 /* Read posts stay where they are, in a muted colour (never opacity or a strike-through, so the text keeps its contrast and stays tappable); a story whose posts are all read has its headline and summary muted too. The hover colour below still wins. */
