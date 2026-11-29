@@ -7,6 +7,13 @@ export const AUTHORS_SHOWN = 3;
 /** The name the reader shows for a post: its author, else the blyg's title. */
 export const authorOf = (p: ReadingPost): string => (p.authorName ?? "").trim() || p.subscriptionTitle;
 
+/**
+ * Who wrote a post, as identity rather than as a name: the blyg it comes from, the author's name and the author's own page. Two people can share a display name, so a
+ * name alone never decides that two posts have one author. null when the post names no author (the blyg's title is not an author): such a post is never grouped.
+ */
+export const authorKey = (p: ReadingPost): string | null =>
+  (p.authorName ?? "").trim() === "" ? null : [p.origin ?? p.subscriptionId, (p.authorName ?? "").trim().toLowerCase(), p.authorUrl ?? ""].join("|");
+
 /** A term worth showing: not a number, not an address, not a lone character. */
 const isKeyword = (t: string): boolean => t.length >= 3 && !/\d/.test(t) && !/^(https?|www)\b|[./:@]/i.test(t);
 

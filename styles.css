@@ -899,7 +899,7 @@ button.blyg-modebtn.is-active { background: var(--background-modifier-hover); co
 .view-content.blyg-daily { overflow-x: hidden; max-width: 100%; box-sizing: border-box; }
 .blyg-daily, .blyg-daily-section, .blyg-daily-cluster, .blyg-daily-row, .blyg-daily-members, .blyg-story-main, .blyg-toc, .blyg-toc-row { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .blyg-daily-head { flex-wrap: wrap; }
-.blyg-daily h1, .blyg-daily h3, .blyg-daily-meta, .blyg-daily-empty, .blyg-daily-preview, .blyg-story-summary, .blyg-story-first, .blyg-section-about, .blyg-daily-who,
+.blyg-daily h1, .blyg-daily h3, .blyg-daily-meta, .blyg-daily-empty, .blyg-daily-preview, .blyg-story-summary, .blyg-story-first, .blyg-section-about, .blyg-group-head, .blyg-group-line, .blyg-daily-who,
 button.blyg-daily-link { overflow-wrap: anywhere; word-break: break-word; min-width: 0; max-width: 100%; }
 button.blyg-daily-link { display: inline-block; white-space: normal; }
 /* The summary is a button (it does what the headline does) that looks like the text it is. */
@@ -907,6 +907,11 @@ button.blyg-daily-link.blyg-story-summary { display: block; width: 100%; font-we
 /* A section's byline, muted, right below its heading. */
 .blyg-section-about { color: var(--text-muted); font-size: var(--font-ui-smaller); font-style: italic; margin: calc(var(--size-4-1) * -1) 0 var(--size-4-2); }
 .blyg-daily-section { scroll-margin-top: var(--size-4-2); }
+/* A same-author group of single posts: a quiet heading and one line, the members under it as ordinary rows set in a little. Quieter than a story, no box. */
+.blyg-story-group { border-top: 1px solid var(--background-modifier-border); padding-top: var(--size-4-2); }
+.blyg-group-head { color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); text-transform: none; letter-spacing: 0.02em; }
+.blyg-group-line { color: var(--text-muted); font-size: var(--font-ui-smaller); font-style: italic; margin-bottom: var(--size-4-1); }
+.blyg-story-group .blyg-story-mixed { border-top: none; margin-left: var(--size-4-3); }
 /* A single post: the content line in bold, "by Author" in italics under it like a magazine standfirst, and a small "Mark read" at the right. */
 .blyg-daily-row.blyg-story-mixed { display: flex; align-items: baseline; gap: var(--size-4-2); cursor: pointer; }
 .blyg-story-main { flex: 1 1 auto; }

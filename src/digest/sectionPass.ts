@@ -9,7 +9,7 @@ import { redact } from "../platform/redact";
 import { buildFillRequest, FILL_MAX_REQUESTS, FILL_MAX_SINGLES, FILL_SYSTEM_PROMPT, readFill } from "./sectionFill";
 import { CutOffError, LlmError, mapFailure, usageOf, type DigestAiSettings, type LlmDeps, type LlmStore } from "./llm";
 import {
-  buildSectionsRequest, estimateSections, EST_CHARS_PER_STORY, MIN_STORIES_FOR_SECTIONS, OTHER_NAME, readPlacement, SECTIONS_ASSIGN_PROMPT, SECTIONS_MAX_ITEMS, SECTIONS_MAX_SINGLES, SECTIONS_SYSTEM_PROMPT, sectionsCacheKey, sectionsFit,
+  buildSectionsRequest, estimateSections, EST_CHARS_PER_STORY, groupIdOf, groupsOf, MIN_STORIES_FOR_SECTIONS, OTHER_NAME, readPlacement, SECTIONS_ASSIGN_PROMPT, SECTIONS_MAX_ITEMS, SECTIONS_MAX_SINGLES, SECTIONS_SYSTEM_PROMPT, sectionsCacheKey, sectionsFit,
   singleBlock, storiesForSections, storyBlock, trimSectionsCache, type Section, type SectionSingle, type SectionStory,
 } from "./sections";
 
@@ -28,6 +28,9 @@ export interface ExistingSections {
   /** The bylines and single-post lines already kept (by section name, by post id). */
   about?: Record<string, string>;
   lines?: Record<string, string>;
+  /** The groups already kept: post id to group id, group id to its line. Never changed by a later run. */
+  groups?: Record<string, string>;
+  groupLines?: Record<string, string>;
 }
 
 export interface PassSpec {
@@ -103,14 +106,18 @@ interface Acc {
   post: Map<string, string>;
   about: Map<string, string>;
   line: Map<string, string>;
+  group: Map<string, string>;
+  groupLine: Map<string, string>;
 }
 
 function accOf(spec: PassSpec): Acc {
-  const acc: Acc = { order: [], story: new Map(), post: new Map(), about: new Map(), line: new Map() };
+  const acc: Acc = { order: [], story: new Map(), post: new Map(), about: new Map(), line: new Map(), group: new Map(), groupLine: new Map() };
   if (isFull(spec) || !spec.existing) return acc;
   acc.order = [...spec.existing.names];
   for (const [k, v] of Object.entries(spec.existing.about ?? {})) acc.about.set(k, v);
   for (const [k, v] of Object.entries(spec.existing.lines ?? {})) acc.line.set(k, v);
+  for (const [k, v] of Object.entries(spec.existing.groups ?? {})) acc.group.set(k, v);
+  for (const [k, v] of Object.entries(spec.existing.groupLines ?? {})) acc.groupLine.set(k, v);
   spec.existing.stories.forEach((n, i) => n !== undefined && acc.story.set(i, n));
   for (const p of spec.singles) {
     const n = spec.existing.posts[p.id];
@@ -133,7 +140,8 @@ function sectionsOf(acc: Acc, storyCount: number, singles: readonly SectionSingl
       const l = acc.line.get(id);
       if (l) lines[id] = l;
     }
-    if (ids.length + posts.length > 0) out.push({ name, ...(about ? { about } : {}), ids, ...(posts.length ? { posts } : {}), ...(Object.keys(lines).length ? { lines } : {}) });
+    const groups = groupsOf(posts, Object.fromEntries(acc.group), Object.fromEntries(acc.groupLine));
+    if (ids.length + posts.length > 0) out.push({ name, ...(about ? { about } : {}), ids, ...(posts.length ? { posts } : {}), ...(Object.keys(lines).length ? { lines } : {}), ...(groups.length ? { groups } : {}) });
   }
   return out.length > 0 ? out : null;
 }
@@ -269,12 +277,20 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
     const assign = step.mode === "assign";
     const req = buildSectionsRequest(ss, settings, key, ps, assign ? acc.order : undefined, assign ? Object.fromEntries(acc.about) : {});
     const text = await post(req, assign ? SECTIONS_ASSIGN_PROMPT : SECTIONS_SYSTEM_PROMPT, estimateSections(ss.length + ps.length).outputTokens);
-    for (const p of readPlacement(text, ss.length, ps.length, assign ? acc.order : undefined, ps.map((x) => x.author))) {
+    for (const p of readPlacement(text, ss.length, ps.length, assign ? acc.order : undefined, ps.map((x) => x.author), ps.map((x) => x.key))) {
       if (!acc.order.includes(p.name)) acc.order.push(p.name);
       if (p.about && !acc.about.has(p.name) && p.name !== OTHER_NAME) acc.about.set(p.name, p.about);
       for (const [i, line] of Object.entries(p.lines ?? {})) acc.line.set((spec.singles[step.singles[Number(i)] as number] as SectionSingle).id, line);
       for (const i of p.stories) acc.story.set(step.stories[i] as number, p.name);
       for (const i of p.singles) acc.post.set((spec.singles[step.singles[i] as number] as SectionSingle).id, p.name);
+      // A group is made once, from the posts of this request, and kept as it is: a post that already has a group is never moved into another (the request holds only new posts).
+      for (const g of p.groups ?? []) {
+        const ids = g.singles.map((i) => (spec.singles[step.singles[i] as number] as SectionSingle).id);
+        if (ids.some((id) => acc.group.has(id))) continue;
+        const gid = groupIdOf(ids);
+        ids.forEach((id) => acc.group.set(id, gid));
+        acc.groupLine.set(gid, g.line);
+      }
     }
   };
   // Returns false when the batch could not be made (after one retry in halves).

@@ -537,7 +537,7 @@ export class BlygDailyView extends ItemView {
   }
 
   /** A single post: its content line in bold (the AI line's topic, else its first sentence), "by <Author>" in italics under it, and a small "Mark read". A tap on the row opens it in the reader; Back returns here. */
-  private drawSingle(into: HTMLElement, p: ReadingPost, line?: string): void {
+  private drawSingle(into: HTMLElement, p: ReadingPost, line?: string, inGroup = false): void {
     this.seen(p);
     const row = into.createDiv({ cls: `blyg-daily-row blyg-story-mixed${this.added.has(p.remoteId) ? " blyg-is-new" : ""}` });
     const main = row.createDiv({ cls: "blyg-story-main" });
@@ -548,12 +548,23 @@ export class BlygDailyView extends ItemView {
       e?.stopPropagation?.();
       this.openEntry(p);
     });
-    const by = text ? main.createDiv({ cls: "blyg-story-by", text: byLine(p) }) : null;
+    const by = text && !inGroup ? main.createDiv({ cls: "blyg-story-by", text: byLine(p) }) : null; // in a group the author is in the heading
     keepSavedMark(by ?? lineBtn, p, this.host.shelf, this.savedPainters); // the saved mark, before the line that names the author
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
     const slot = row.createDiv({ cls: "blyg-story-markslot" });
     this.paintRead(row, slot, [p]);
+  }
+
+  /**
+   * A same-author group of single posts: a quiet heading ("<Author> · 3 posts", from the posts' own metadata, never from the AI), the AI's one line, then the members as the ordinary rows
+   * (each opens, marks and saves on its own). It says nothing about replies: it is an editorial grouping only.
+   */
+  private drawGroup(into: HTMLElement, g: Drawn["groups"][number], lines: Readonly<Record<string, string>>): void {
+    const box = into.createDiv({ cls: "blyg-story-group" });
+    box.createDiv({ cls: "blyg-group-head", text: `${authorOf(g.posts[0] as ReadingPost)} \u00b7 ${plural(g.posts.length, "post", "posts")}` });
+    box.createDiv({ cls: "blyg-group-line", text: g.line });
+    for (const p of g.posts) this.drawSingle(box, p, lines[p.remoteId], true);
   }
 
   /** The quick menu (long press or right click) of a post's row; marks go through the same queue as the read symbol. */
@@ -607,6 +618,7 @@ export class BlygDailyView extends ItemView {
       name: x.name,
       ...(x.about ? { about: x.about } : {}),
       ...(x.lines ? { lines: x.lines } : {}),
+      ...(x.groups ? { groups: x.groups } : {}),
       ids: x.ids.filter((i) => Number.isInteger(i) && i >= 0 && i < m.front.length && !seen.has(i) && !!seen.add(i)),
       posts: (x.posts ?? []).filter((id) => single.has(id) && !seenPosts.has(id) && !!seenPosts.add(id)),
     }));
@@ -649,8 +661,16 @@ export class BlygDailyView extends ItemView {
         if (c) this.drawCluster(box, c, this.written[i] ?? null);
       }
       const lines = sections.find((x) => x.name === sec.name)?.lines ?? {};
+      const groupOf = new Map<string, Drawn["groups"][number]>();
+      for (const g of sec.groups) for (const p of g.posts) groupOf.set(p.remoteId, g);
+      const drawnGroups = new Set<Drawn["groups"][number]>();
       for (const p of sec.singles) {
-        this.drawSingle(box, p, lines[p.remoteId]);
+        const g = groupOf.get(p.remoteId);
+        if (!g) this.drawSingle(box, p, lines[p.remoteId]);
+        else if (!drawnGroups.has(g)) {
+          drawnGroups.add(g);
+          this.drawGroup(box, g, lines);
+        }
         placed.add(p.remoteId);
       }
     }

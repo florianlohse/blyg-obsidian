@@ -3,7 +3,7 @@
 import type { ReadingPost } from "../studio/reading";
 import type { Cluster } from "./cluster";
 import type { EditionRec } from "./edition";
-import { OTHER_NAME, type Section } from "./sections";
+import { groupsOf, OTHER_NAME, type Section } from "./sections";
 import type { ExistingSections } from "./sectionPass";
 
 const storyNames = (rec: EditionRec, clusters: readonly Cluster[]): Array<string | undefined> => clusters.map((c) => rec.stories.find((s) => s.id === c.id)?.section);
@@ -34,7 +34,11 @@ export function recordSections(rec: EditionRec | null, clusters: readonly Cluste
     const line = rec.postLines?.[id];
     if (line) (s.lines ??= {})[id] = line;
   }
-  for (const s of byName.values()) if (rec.sectionAbout?.[s.name]) s.about = rec.sectionAbout[s.name];
+  for (const s of byName.values()) {
+    if (rec.sectionAbout?.[s.name]) s.about = rec.sectionAbout[s.name];
+    const groups = groupsOf(s.posts ?? [], rec.postGroups, rec.groupLines);
+    if (groups.length > 0) s.groups = groups;
+  }
   return ordered(rec, byName.keys()).map((n) => byName.get(n) as Section);
 }
 
@@ -48,7 +52,7 @@ export function existingSections(rec: EditionRec | null, clusters: readonly Clus
     if (n) posts[p.remoteId] = n;
   }
   const names = ordered(rec, [...stories.filter((n): n is string => n !== undefined), ...Object.values(posts)]);
-  return names.length > 0 ? { names, stories, posts, ...(rec.sectionAbout ? { about: rec.sectionAbout } : {}), ...(rec.postLines ? { lines: rec.postLines } : {}) } : null;
+  return names.length > 0 ? { names, stories, posts, ...(rec.sectionAbout ? { about: rec.sectionAbout } : {}), ...(rec.postLines ? { lines: rec.postLines } : {}), ...(rec.postGroups ? { groups: rec.postGroups } : {}), ...(rec.groupLines ? { groupLines: rec.groupLines } : {}) } : null;
 }
 
 /** The record after a run that arranged `sections`: single posts and the order of the names are remembered (a story's own name is set by the caller). Unchanged when there are none. */
@@ -70,6 +74,16 @@ export function withPostSections(rec: EditionRec, singles: readonly ReadingPost[
     const about = s.about ?? rec.sectionAbout?.[s.name];
     if (about) sectionAbout[s.name] = about;
   }
-  const { postSections: _old, postLines: _oldLines, sectionAbout: _oldAbout, ...rest } = rec;
-  return { ...rest, sections: sections.map((s) => s.name), ...(Object.keys(postSections).length ? { postSections } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}) };
+  // Groups: exactly the ones this arrangement holds (a re-sort that dissolves a group leaves no trace of it; sync writes the empty value, see sync/state.ts).
+  const postGroups: Record<string, string> = {};
+  const groupLines: Record<string, string> = {};
+  const here = new Set(singles.map((p) => p.remoteId));
+  for (const s of sections) {
+    for (const g of s.groups ?? []) {
+      for (const id of g.posts) if (here.has(id)) postGroups[id] = g.id;
+      groupLines[g.id] = g.line;
+    }
+  }
+  const { postSections: _old, postLines: _oldLines, sectionAbout: _oldAbout, postGroups: _oldGroups, groupLines: _oldGroupLines, ...rest } = rec;
+  return { ...rest, sections: sections.map((s) => s.name), ...(Object.keys(postSections).length ? { postSections } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postGroups).length ? { postGroups, groupLines } : {}) };
 }

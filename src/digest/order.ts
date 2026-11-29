@@ -9,7 +9,7 @@
 import type { ReadingPost } from "../studio/reading";
 import { postTime, type Cluster } from "./cluster";
 import { isUnread } from "../studio/reading";
-import { OTHER_NAME, type Section } from "./sections";
+import { MIN_GROUP, OTHER_NAME, type Section } from "./sections";
 
 const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -28,6 +28,8 @@ export interface Drawn {
   about?: string;
   stories: number[];
   singles: ReadingPost[];
+  /** Same-author groups among `singles` (each with MIN_GROUP members or more that are all drawn); a group is drawn where its first member would be. */
+  groups: Array<{ id: string; line: string; posts: ReadingPost[] }>;
   /** The newest time of anything in it. */
   newest: number;
 }
@@ -41,7 +43,15 @@ export function drawnSections(sections: readonly Section[], front: readonly Clus
     const posts = (s.posts ?? []).flatMap((id) => singles.get(id) ?? []).sort((a, b) => Number(!isUnread(a)) - Number(!isUnread(b)) || byNewestPost(a, b));
     if (stories.length + posts.length === 0) continue;
     const newest = Math.max(...stories.map((i) => (front[i] as Cluster).newest), ...posts.map(postTime));
-    out.push({ name: s.name, ...(s.about ? { about: s.about } : {}), stories, singles: posts, newest });
+    // A group counts only while enough of its members are on the page (a withdrawn or missing post can dissolve it); every post is in at most one group.
+    const taken = new Set<string>();
+    const groups = (s.groups ?? []).flatMap((g) => {
+      const members = posts.filter((p) => g.posts.includes(p.remoteId) && !taken.has(p.remoteId));
+      if (members.length < MIN_GROUP) return [];
+      members.forEach((p) => taken.add(p.remoteId));
+      return [{ id: g.id, line: g.line, posts: members }];
+    });
+    out.push({ name: s.name, ...(s.about ? { about: s.about } : {}), stories, singles: posts, groups, newest });
   }
   return out.sort((a, b) => Number(a.name === OTHER_NAME) - Number(b.name === OTHER_NAME) || b.newest - a.newest || text(a.name, b.name));
 }
