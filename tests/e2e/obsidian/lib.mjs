@@ -302,6 +302,15 @@ export async function launch({ data = fixtureData(), withDev = false } = {}) {
   s.modalTitle = () => page.evaluate(() => [...activeDocument.querySelectorAll(".modal-container .modal")].at(-1)?.querySelector(".modal-title")?.textContent?.trim() ?? "");
   s.modalOpen = () => page.evaluate(() => Boolean(activeDocument.querySelector(".modal-container .modal")));
   /** Wait for a window whose title is `title` (a string: exactly; a RegExp: matches). */
+  /**
+   * Obsidian's phone layout slides a closed window out before it removes it (250 ms in 1.14, 413 ms in 1.15), and until then the old window is still in the page,
+   * ahead of the next one. Call after an action that closes a window: it waits until no window is still animating (an animation that never ends, like a spinner,
+   * is not waited for), so the next helper cannot read, type into or click the window that is already closing.
+   */
+  s.settleModals = async (ms = 3000) => {
+    await wait(60);
+    await s.becomes(() => page.evaluate(() => ![...activeDocument.querySelectorAll(".modal-container")].some((c) => c.getAnimations({ subtree: true }).some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().iterations ?? 1)))), ms, "the window animations to finish");
+  };
   s.waitModal = async (title, ms = 15000, quiet = false) => {
     const ok = await s.becomes(async () => {
       const t = await s.modalTitle();
@@ -319,6 +328,7 @@ export async function launch({ data = fixtureData(), withDev = false } = {}) {
       b.click();
       return true;
     }, want), ms, `the window button “${text}”`);
+    if (ok) await s.settleModals();
     return Boolean(ok);
   };
   /** Flip the switch of the row named `name` in the open window; returns whether the row was found. */
@@ -364,27 +374,33 @@ export async function launch({ data = fixtureData(), withDev = false } = {}) {
 
   // ---- pickers (a SuggestModal: `.prompt` in `activeDocument`) and the editor
   s.pickerOpen = () => page.evaluate(() => Boolean(activeDocument.querySelector(".prompt")));
+  // Obsidian 1.15 removes a closed window's DOM only after its closing animation (a few hundred ms), so a closing picker can still sit before the new one: the helpers below
+  // act on the topmost (last) picker, the one a person sees and taps, as the modal helpers above already do.
   /** Type into the picker's input as a person does (an `input` event; the plugin answers a moment after typing stops). */
   s.typeInPicker = (text) => page.evaluate((t) => {
-    const input = activeDocument.querySelector(".prompt-input");
+    const input = [...activeDocument.querySelectorAll(".prompt-input")].at(-1);
     if (!input) return false;
     input.value = t;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     return true;
   }, text);
   /** The suggestions as text (title and detail run together, as textContent gives them). */
-  s.pickerItems = () => page.evaluate(() => [...activeDocument.querySelectorAll(".prompt .suggestion-item")].map((e) => e.textContent ?? ""));
-  s.pickerEmpty = () => page.evaluate(() => activeDocument.querySelector(".prompt .suggestion-empty")?.textContent ?? "");
+  s.pickerItems = () => page.evaluate(() => [...([...activeDocument.querySelectorAll(".prompt")].at(-1)?.querySelectorAll(".suggestion-item") ?? [])].map((e) => e.textContent ?? ""));
+  s.pickerEmpty = () => page.evaluate(() => [...activeDocument.querySelectorAll(".prompt")].at(-1)?.querySelector(".suggestion-empty")?.textContent ?? "");
   /** Wait until a suggestion containing `text` is listed. */
   s.pickerHas = (text, ms = 15000) => s.becomes(async () => (await s.pickerItems()).some((t) => t.includes(text)), ms, `a suggestion with “${text}”`);
   /** Choose the first suggestion containing `text` (a click, like a tap). */
-  s.pickItem = (text) => page.evaluate((t) => {
-    const el = [...activeDocument.querySelectorAll(".prompt .suggestion-item")].find((e) => (e.textContent ?? "").includes(t));
-    if (!el) return false;
-    el.click();
-    return true;
-  }, text);
-  s.closePicker = () => page.keyboard.press("Escape");
+  s.pickItem = async (text) => {
+    const found = await page.evaluate((t) => {
+      const el = [...([...activeDocument.querySelectorAll(".prompt")].at(-1)?.querySelectorAll(".suggestion-item") ?? [])].find((e) => (e.textContent ?? "").includes(t));
+      if (!el) return false;
+      el.click();
+      return true;
+    }, text);
+    if (found) await s.settleModals();
+    return found;
+  };
+  s.closePicker = async () => { await page.keyboard.press("Escape"); await s.settleModals(); };
   /** The text of a note in its editor (what a person sees, before Obsidian has saved it). The panel has the focus, so look for the leaf that shows the note. */
   s.editorText = (path) => page.evaluate((p) => window.app.workspace.getLeavesOfType("markdown").find((l) => l.view.file?.path === p)?.view.editor?.getValue() ?? "", path);
   s.cursorToEnd = (path) => page.evaluate((p) => {
