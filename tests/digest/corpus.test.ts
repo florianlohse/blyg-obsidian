@@ -3,7 +3,7 @@
 process.env.TZ = "Europe/Berlin";
 import { describe, expect, it, vi } from "vitest";
 import { clusterPosts } from "../../src/digest/cluster";
-import { SECTIONS_MAX_SINGLES } from "../../src/digest/sections";
+import { MAX_SECTIONS, MIN_SECTIONS, SECTIONS_MAX_SINGLES } from "../../src/digest/sections";
 import { contentLine } from "../../src/digest/singleLine";
 import { editionNames, loadEdition, postsOf, type CorpusEdition } from "./corpus";
 
@@ -76,7 +76,8 @@ describe.each(editionNames())("corpus edition %s", (name) => {
     const singles = ids.filter((i) => !storyPosts.has(i));
     expect(sorted(e.gold.sections.flatMap((s) => s.stories))).toEqual(sorted([...first] as string[]));
     expect(sorted(e.gold.sections.flatMap((s) => s.posts))).toEqual(sorted(singles));
-    expect(e.gold.sections.length).toBeGreaterThanOrEqual(3);
+    expect(e.gold.sections.length, "the pass makes 3 to 7 sections").toBeGreaterThanOrEqual(MIN_SECTIONS);
+    expect(e.gold.sections.length).toBeLessThanOrEqual(MAX_SECTIONS);
   });
 
   it("late posts, hostile posts and the batch boundary are labelled consistently", () => {

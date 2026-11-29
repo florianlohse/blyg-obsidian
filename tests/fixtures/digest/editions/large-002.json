@@ -545,52 +545,40 @@
     ]
    },
    {
-    "name": "City",
+    "name": "Town",
     "stories": [],
     "posts": [
      "s05",
-     "s13",
-     "s21",
-     "s29",
-     "s37",
-     "s45"
-    ]
-   },
-   {
-    "name": "Weather",
-    "stories": [],
-    "posts": [
      "s06",
+     "s13",
      "s14",
+     "s21",
      "s22",
+     "s29",
      "s30",
+     "s37",
      "s38",
+     "s45",
      "s46"
     ]
    },
    {
-    "name": "Music",
+    "name": "Home",
     "stories": [],
     "posts": [
      "s07",
-     "s15",
-     "s23",
-     "s31",
-     "s39"
-    ]
-   },
-   {
-    "name": "Garden",
-    "stories": [],
-    "posts": [
      "s08",
+     "s15",
      "s16",
+     "s23",
      "s24",
+     "s31",
      "s32",
      "greenhouse-1",
      "greenhouse-2",
      "greenhouse-3",
      "greenhouse-4",
+     "s39",
      "s40"
     ]
    }

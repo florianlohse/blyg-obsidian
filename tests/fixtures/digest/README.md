@@ -14,6 +14,10 @@ Hand-labelled, **invented** Daily editions. They exist for two jobs:
 - Labels are judgments by the author of the edition, not facts. `gold.sections` is *one* acceptable arrangement, not the only one. Say why in `notGrouped[].why`.
 - Singles that should be grouped must not be clustered into a story by the deterministic code (the test checks it); write related posts that way on purpose.
 
+## Scoring an answer
+
+`tests/digest/corpusScore.ts` grades an arrangement (sections with their stories and singles, plus the groups a pass proposed, all as post ids) against an edition's labels: is every post in exactly one section, how many proposed groups match a labelled group exactly (precision, recall), which tempting groupings happened (`trapsViolated`), are hostile posts sorted once, is the section count in the allowed range. Pure, no model. `goldArrangement(e)` is the labelled answer and scores perfectly; `corpusScore.test.ts` shows each kind of mistake being seen. A later run of the real section pass over the corpus feeds its answers through the same function.
+
 ## Format (`editions/<id>.json`)
 
 | Field | Meaning |
