@@ -29,9 +29,9 @@ describe("scorer mistakes on mixed-001", () => {
   const e = loadEdition("mixed-001");
   const g = goldArrangement(e);
   const withGroups = (groups: string[][]): Arrangement => ({ ...g, groups });
-  it("over-grouping by author (the heat pump post) is a violated trap and lowers precision", () => {
-    const s = scoreArrangement(e, withGroups([["gauge-1", "gauge-2", "gauge-3", "heatpump"], ["server-1", "server-2", "server-3"]]));
-    expect(s.trapsViolated.map((t) => t.kind)).toEqual(["same-author-different-thread"]);
+  it("a partial group (the heat pump post left out) is not the labelled group; no trap is violated", () => {
+    const s = scoreArrangement(e, withGroups([["gauge-1", "gauge-2", "gauge-3"], ["server-1", "server-2", "server-3"]]));
+    expect(s.trapsViolated).toEqual([]);
     expect(s.groups).toMatchObject({ found: 2, exact: 1, precision: 0.5, recall: 0.5 });
   });
   it("grouping across authors or across one shared name is a violated trap", () => {

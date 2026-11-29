@@ -81,9 +81,9 @@ export function withPostSections(rec: EditionRec, singles: readonly ReadingPost[
   for (const s of sections) {
     for (const g of s.groups ?? []) {
       for (const id of g.posts) if (here.has(id)) postGroups[id] = g.id;
-      groupLines[g.id] = g.line;
+      if (g.line) groupLines[g.id] = g.line;
     }
   }
   const { postSections: _old, postLines: _oldLines, sectionAbout: _oldAbout, postGroups: _oldGroups, groupLines: _oldGroupLines, ...rest } = rec;
-  return { ...rest, sections: sections.map((s) => s.name), ...(Object.keys(postSections).length ? { postSections } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postGroups).length ? { postGroups, groupLines } : {}) };
+  return { ...rest, sections: sections.map((s) => s.name), ...(Object.keys(postSections).length ? { postSections } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postGroups).length ? { postGroups, ...(Object.keys(groupLines).length ? { groupLines } : {}) } : {}) };
 }

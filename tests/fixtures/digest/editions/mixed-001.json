@@ -1,47 +1,254 @@
 {
-  "id": "mixed-001",
-  "description": "One mixed Daily edition: a connected story (with an image), two same-author bursts of related singles, and the traps around them.",
-  "now": "2030-03-12T12:00:00Z",
-  "covers": ["connected-story", "story-image", "same-author-burst", "same-author-different-thread", "different-author-same-topic", "display-name-collision", "unrelated-singles"],
-  "posts": [
-    { "id": "ferry-1", "author": "Priya Nair", "blyg": "priya", "hoursAgo": 20, "topic": "ferry-timetable", "text": "The 7:40 ferry to Karlsvik is cancelled again this week, the third time since the timetable change in October." },
-    { "id": "ferry-2", "author": "Tomas Hale", "blyg": "tomas", "hoursAgo": 19, "topic": "ferry-timetable", "replyTo": "ferry-1", "text": "The harbour board says the new timetable assumes a second vessel that has not been delivered yet.", "images": [{ "src": "https://images.example/ferry-notice.jpg", "alt": "Notice pinned at the ferry pier" }] },
-    { "id": "ferry-3", "author": "Priya Nair", "blyg": "priya", "hoursAgo": 18, "topic": "ferry-timetable", "replyTo": "ferry-1", "text": "That explains it. I will ask the council when the second vessel arrives." },
-
-    { "id": "gauge-1", "author": "Maya Okafor", "blyg": "maya", "authorUrl": "https://maya.example/about", "hoursAgo": 9, "topic": "pier-gauge", "text": "Tide gauge at the north pier read 14 cm above the decade mean this morning, the highest reading since March." },
-    { "id": "gauge-2", "author": "Maya Okafor", "blyg": "maya", "authorUrl": "https://maya.example/about", "hoursAgo": 7, "topic": "pier-gauge", "text": "Went back through the gauge series: most of that rise follows the new dredging schedule, not sea level." },
-    { "id": "gauge-3", "author": "Maya Okafor", "blyg": "maya", "authorUrl": "https://maya.example/about", "hoursAgo": 4, "topic": "pier-gauge", "text": "Why I trust the pier gauge over the satellite fit for this harbour: calibration drift and datum shifts, in plain words." },
-    { "id": "heatpump", "author": "Maya Okafor", "blyg": "maya", "authorUrl": "https://maya.example/about", "hoursAgo": 3, "topic": "home-heating", "text": "The heat pump quote came in at 9,000 euros for the terraced house and the installer wants a second site visit." },
-    { "id": "gauge-jonas", "author": "Jonas Brandt", "blyg": "jonas", "hoursAgo": 6, "topic": "pier-gauge", "text": "Harbour office confirmed the gauge at the pier gets a new sensor next month." },
-
-    { "id": "server-1", "author": "Lena Voss", "blyg": "lena", "hoursAgo": 14, "topic": "home-server", "text": "Rebuilding the home server today: old disks out, two new mirrored drives in." },
-    { "id": "server-2", "author": "Lena Voss", "blyg": "lena", "hoursAgo": 12, "topic": "home-server", "text": "Home server day two: the storage pool resilvered overnight without a single error." },
-    { "id": "server-3", "author": "Lena Voss", "blyg": "lena", "hoursAgo": 5, "topic": "home-server", "text": "Home server rebuild done and backups verified. Here is the checklist I wish I had started with." },
-    { "id": "rss", "author": "Karl Ahn", "blyg": "karl", "hoursAgo": 13, "topic": "feed-readers", "text": "Open question: does anyone still run a personal RSS reader on a phone?" },
-
-    { "id": "sam-bread-1", "author": "Sam Lee", "blyg": "sam-a", "hoursAgo": 11, "topic": "bread", "text": "Starter is alive again after the cold week." },
-    { "id": "sam-bread-2", "author": "Sam Lee", "blyg": "sam-a", "hoursAgo": 10, "topic": "bread", "text": "Longer overnight proof this time, the crumb is better." },
-    { "id": "sam-run", "author": "Sam Lee", "blyg": "sam-b", "hoursAgo": 8, "topic": "running", "text": "Marathon training week six, long run on Sunday, knees are fine." },
-
-    { "id": "referee", "author": "Omar Reyes", "blyg": "omar", "hoursAgo": 2, "topic": "league", "text": "The league referee roster for Saturday is out and two names are new." },
-    { "id": "novel", "author": "Ines Moreau", "blyg": "ines", "hoursAgo": 1, "topic": "books", "text": "Finished the novel on the night train; the ending is quieter than I expected." }
-  ],
-  "gold": {
-    "stories": [["ferry-1", "ferry-2", "ferry-3"]],
-    "groups": [
-      { "author": "Maya Okafor", "posts": ["gauge-1", "gauge-2", "gauge-3"], "summary": "Maya on whether the pier gauge reading can be trusted" },
-      { "author": "Lena Voss", "posts": ["server-1", "server-2", "server-3"], "summary": "Lena rebuilding her home server, day by day" }
-    ],
-    "notGrouped": [
-      { "posts": ["gauge-1", "gauge-2", "gauge-3", "heatpump"], "kind": "same-author-different-thread", "why": "Same author, same section, same day, but the heat pump quote is another thread of thought; it must stay a single." },
-      { "posts": ["gauge-1", "gauge-jonas"], "kind": "different-author-same-topic", "why": "Jonas writes on the same gauge but is another author; no group across authors." },
-      { "posts": ["sam-bread-1", "sam-bread-2", "sam-run"], "kind": "display-name-collision", "why": "The model sees one name, but two different blygs; author identity comes from item metadata." }
-    ],
-    "sections": [
-      { "name": "Transport", "stories": ["ferry-1"], "posts": [] },
-      { "name": "Climate", "stories": [], "posts": ["gauge-1", "gauge-2", "gauge-3", "heatpump", "gauge-jonas"] },
-      { "name": "Tech", "stories": [], "posts": ["server-1", "server-2", "server-3", "rss"] },
-      { "name": "Life", "stories": [], "posts": ["sam-bread-1", "sam-bread-2", "sam-run", "novel", "referee"] }
-    ]
+ "id": "mixed-001",
+ "description": "One mixed Daily edition: a connected story (with an image), two same-author runs (one with a post on another topic in the same section), and the traps around them.",
+ "now": "2030-03-12T12:00:00Z",
+ "covers": [
+  "connected-story",
+  "story-image",
+  "same-author-burst",
+  "different-author-same-topic",
+  "display-name-collision",
+  "unrelated-singles",
+  "same-author-different-topic-in-one-section"
+ ],
+ "posts": [
+  {
+   "id": "ferry-1",
+   "author": "Priya Nair",
+   "blyg": "priya",
+   "hoursAgo": 20,
+   "topic": "ferry-timetable",
+   "text": "The 7:40 ferry to Karlsvik is cancelled again this week, the third time since the timetable change in October."
+  },
+  {
+   "id": "ferry-2",
+   "author": "Tomas Hale",
+   "blyg": "tomas",
+   "hoursAgo": 19,
+   "topic": "ferry-timetable",
+   "replyTo": "ferry-1",
+   "text": "The harbour board says the new timetable assumes a second vessel that has not been delivered yet.",
+   "images": [
+    {
+     "src": "https://images.example/ferry-notice.jpg",
+     "alt": "Notice pinned at the ferry pier"
+    }
+   ]
+  },
+  {
+   "id": "ferry-3",
+   "author": "Priya Nair",
+   "blyg": "priya",
+   "hoursAgo": 18,
+   "topic": "ferry-timetable",
+   "replyTo": "ferry-1",
+   "text": "That explains it. I will ask the council when the second vessel arrives."
+  },
+  {
+   "id": "gauge-1",
+   "author": "Maya Okafor",
+   "blyg": "maya",
+   "authorUrl": "https://maya.example/about",
+   "hoursAgo": 9,
+   "topic": "pier-gauge",
+   "text": "Tide gauge at the north pier read 14 cm above the decade mean this morning, the highest reading since March."
+  },
+  {
+   "id": "gauge-2",
+   "author": "Maya Okafor",
+   "blyg": "maya",
+   "authorUrl": "https://maya.example/about",
+   "hoursAgo": 7,
+   "topic": "pier-gauge",
+   "text": "Went back through the gauge series: most of that rise follows the new dredging schedule, not sea level."
+  },
+  {
+   "id": "gauge-3",
+   "author": "Maya Okafor",
+   "blyg": "maya",
+   "authorUrl": "https://maya.example/about",
+   "hoursAgo": 4,
+   "topic": "pier-gauge",
+   "text": "Why I trust the pier gauge over the satellite fit for this harbour: calibration drift and datum shifts, in plain words."
+  },
+  {
+   "id": "heatpump",
+   "author": "Maya Okafor",
+   "blyg": "maya",
+   "authorUrl": "https://maya.example/about",
+   "hoursAgo": 3,
+   "topic": "home-heating",
+   "text": "The heat pump quote came in at 9,000 euros for the terraced house and the installer wants a second site visit."
+  },
+  {
+   "id": "gauge-jonas",
+   "author": "Jonas Brandt",
+   "blyg": "jonas",
+   "hoursAgo": 6,
+   "topic": "pier-gauge",
+   "text": "Harbour office confirmed the gauge at the pier gets a new sensor next month."
+  },
+  {
+   "id": "server-1",
+   "author": "Lena Voss",
+   "blyg": "lena",
+   "hoursAgo": 14,
+   "topic": "home-server",
+   "text": "Rebuilding the home server today: old disks out, two new mirrored drives in."
+  },
+  {
+   "id": "server-2",
+   "author": "Lena Voss",
+   "blyg": "lena",
+   "hoursAgo": 12,
+   "topic": "home-server",
+   "text": "Home server day two: the storage pool resilvered overnight without a single error."
+  },
+  {
+   "id": "server-3",
+   "author": "Lena Voss",
+   "blyg": "lena",
+   "hoursAgo": 5,
+   "topic": "home-server",
+   "text": "Home server rebuild done and backups verified. Here is the checklist I wish I had started with."
+  },
+  {
+   "id": "rss",
+   "author": "Karl Ahn",
+   "blyg": "karl",
+   "hoursAgo": 13,
+   "topic": "feed-readers",
+   "text": "Open question: does anyone still run a personal RSS reader on a phone?"
+  },
+  {
+   "id": "sam-bread-1",
+   "author": "Sam Lee",
+   "blyg": "sam-a",
+   "hoursAgo": 11,
+   "topic": "bread",
+   "text": "Starter is alive again after the cold week."
+  },
+  {
+   "id": "sam-bread-2",
+   "author": "Sam Lee",
+   "blyg": "sam-a",
+   "hoursAgo": 10,
+   "topic": "bread",
+   "text": "Longer overnight proof this time, the crumb is better."
+  },
+  {
+   "id": "sam-run",
+   "author": "Sam Lee",
+   "blyg": "sam-b",
+   "hoursAgo": 8,
+   "topic": "running",
+   "text": "Marathon training week six, long run on Sunday, knees are fine."
+  },
+  {
+   "id": "referee",
+   "author": "Omar Reyes",
+   "blyg": "omar",
+   "hoursAgo": 2,
+   "topic": "league",
+   "text": "The league referee roster for Saturday is out and two names are new."
+  },
+  {
+   "id": "novel",
+   "author": "Ines Moreau",
+   "blyg": "ines",
+   "hoursAgo": 1,
+   "topic": "books",
+   "text": "Finished the novel on the night train; the ending is quieter than I expected."
   }
+ ],
+ "gold": {
+  "stories": [
+   [
+    "ferry-1",
+    "ferry-2",
+    "ferry-3"
+   ]
+  ],
+  "groups": [
+   {
+    "author": "Maya Okafor",
+    "posts": [
+     "gauge-1",
+     "gauge-2",
+     "gauge-3",
+     "heatpump"
+    ],
+    "summary": "Maya on the pier gauge, with a heat pump quote"
+   },
+   {
+    "author": "Lena Voss",
+    "posts": [
+     "server-1",
+     "server-2",
+     "server-3"
+    ],
+    "summary": "Lena rebuilding her home server, day by day"
+   }
+  ],
+  "notGrouped": [
+   {
+    "posts": [
+     "gauge-1",
+     "gauge-jonas"
+    ],
+    "kind": "different-author-same-topic",
+    "why": "Jonas writes on the same gauge but is another author; no group across authors."
+   },
+   {
+    "posts": [
+     "sam-bread-1",
+     "sam-bread-2",
+     "sam-run"
+    ],
+    "kind": "display-name-collision",
+    "why": "The model sees one name, but two different blygs; author identity comes from item metadata."
+   }
+  ],
+  "sections": [
+   {
+    "name": "Transport",
+    "stories": [
+     "ferry-1"
+    ],
+    "posts": []
+   },
+   {
+    "name": "Climate",
+    "stories": [],
+    "posts": [
+     "gauge-1",
+     "gauge-2",
+     "gauge-3",
+     "heatpump",
+     "gauge-jonas"
+    ]
+   },
+   {
+    "name": "Tech",
+    "stories": [],
+    "posts": [
+     "server-1",
+     "server-2",
+     "server-3",
+     "rss"
+    ]
+   },
+   {
+    "name": "Life",
+    "stories": [],
+    "posts": [
+     "sam-bread-1",
+     "sam-bread-2",
+     "sam-run",
+     "novel",
+     "referee"
+    ]
+   }
+  ]
+ }
 }

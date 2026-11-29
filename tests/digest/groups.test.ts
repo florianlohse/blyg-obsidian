@@ -123,11 +123,8 @@ describe("reading groups from an answer (mixed-001)", () => {
     expect(out.find((p) => p.name === "Tech")?.singles).toContain((m[0] as number) - 1);
     expect(out.flatMap((p) => p.singles)).toHaveLength(singles.length);
   });
-  it("cannot tell a same-author post from another thread (the heat pump post): only the prompt and a measured run guard that", () => {
-    const g = groupsOf({ climate: [{ posts: pos(singles, [...gauge, "heatpump"]), line: "Maya's climate notes" }] });
-    expect(g).toHaveLength(1);
-    const labelled = scoreArrangement(e, { sections: e.gold.sections, groups: [[...gauge, "heatpump"]] });
-    expect(labelled.trapsViolated.map((t) => t.kind)).toEqual(["same-author-different-thread"]); // ...and the corpus scorer sees it
+  it("a line proposal that lists a post of another author is refused (one author identity per group)", () => {
+    expect(groupsOf({ climate: [{ posts: [...gauge.map((_, k) => pos(singles, gauge)[k]).slice(0, 2), ...pos(singles, ["gauge-jonas"])], line: "two authors" }] })).toEqual([]);
   });
 });
 
@@ -135,29 +132,30 @@ describe("the section pass with groups", () => {
   const ask = (sentRef: RawRequest[], answerFor: (content: string) => string) => async (r: RawRequest) => (sentRef.push(r), wrap(answerFor(contentOf(r))));
   const positions = (content: string, author: string): number[] => [...content.matchAll(new RegExp(`<post id="(\\d+)" author="${author}">`, "g"))].map((m) => Number(m[1]));
 
-  it("makes groups in the same single request (mixed-001), sends no identity, and scores perfectly against the labels", async () => {
+  it("makes the groups the rule asks for, from one request (mixed-001): the model's line is used, a missing line is not needed, no identity is sent, the score is perfect", async () => {
     const e = loadEdition("mixed-001");
     const i = inputs(e);
     const sent: RawRequest[] = [];
     const of = (ids: string[]): number[] => pos(i.singles, ids);
     const rest = i.singles.map((p) => p.remoteId).filter((x) => !["gauge-1", "gauge-2", "gauge-3", "heatpump", "gauge-jonas", "server-1", "server-2", "server-3", "rss"].includes(x));
+    // The model proposes a line for Maya's group only (and, like a real answer, lists the group's posts only under groups for Lena): the Tech group still forms, without a line.
     const gold = (): string => JSON.stringify({ sections: [
       { name: "Transport", stories: [1], posts: [] },
-      { name: "Climate", stories: [], posts: of(["gauge-1", "gauge-2", "gauge-3", "heatpump", "gauge-jonas"]), groups: [{ posts: of(["gauge-1", "gauge-2", "gauge-3"]), line: "Maya on whether the pier gauge reading can be trusted" }] },
-      { name: "Tech", stories: [], posts: of(["server-1", "server-2", "server-3", "rss"]), groups: [{ posts: of(["server-1", "server-2", "server-3"]), line: "Lena rebuilding her home server, day by day" }] },
+      { name: "Climate", stories: [], posts: of(["gauge-1", "gauge-2", "gauge-3", "heatpump", "gauge-jonas"]), groups: [{ posts: of(["gauge-1", "gauge-2", "gauge-3", "heatpump"]), line: "Maya on the pier gauge and a heat pump quote" }] },
+      { name: "Tech", stories: [], posts: of(["server-1", "server-2", "server-3", "rss"]) },
       { name: "Life", stories: [], posts: of(rest) },
     ] });
     const res = await runSectionPass({ transport: ask(sent, gold), now: () => NOW }, settings, "k", emptyStore(), "claude-haiku-5-5", i.written, { singles: i.singles.map(singleOf), existing: null, resort: false });
     expect(sent).toHaveLength(1); // no extra request for groups
     expect(res.note).toBe("");
     const body = res.bodies[0] ?? "";
-    expect(body).toContain("SAME author");
+    expect(body).toContain("ONE author");
     expect(body).not.toContain("maya.example"); // the identity key stays on the device
     for (const id of ["gauge-1", "server-2", "sam-run", "heatpump"]) expect(body).not.toContain(id); // no post id leaves the device: the numbers are positions
     const secs = res.sections ?? [];
     const groups = secs.flatMap((s) => s.groups ?? []);
-    expect(groups.map((g) => g.posts.length)).toEqual([3, 3]);
-    expect(groups[0]?.id).toBe("gauge-1"); // the smallest member id: every device names it alike
+    expect(groups.map((g) => [g.id, g.posts.length, g.line])).toEqual([["gauge-1", 4, "Maya on the pier gauge and a heat pump quote"], ["server-1", 3, ""]]);
+    expect(res.log.join("\n")).toMatch(/groups: Climate: Maya Okafor, 4 posts, with a line; Tech: Lena Voss, 3 posts, no line/);
     const arrangement: Arrangement = {
       sections: secs.map((s) => ({ name: s.name, stories: s.ids.map((k) => (i.stories[k]?.posts[0] as ReadingPost).remoteId), posts: s.posts ?? [] })),
       groups: groups.map((g) => g.posts),
@@ -167,19 +165,36 @@ describe("the section pass with groups", () => {
     expect(score.groups).toMatchObject({ precision: 1, recall: 1 });
   });
 
+  it("an author with two posts, or a display name shared by two blygs, or no group at all in Other: no group", async () => {
+    const e = loadEdition("mixed-001");
+    const i = inputs(e);
+    const of = (ids: string[]): number[] => pos(i.singles, ids);
+    // Everything of Maya, Lena and Sam in Other: no group there; Sam's three posts are two identities anyway.
+    const text = JSON.stringify({ sections: [
+      { name: "Transport", stories: [1], posts: [] },
+      { name: "Life", stories: [], posts: of(["sam-bread-1", "sam-bread-2", "sam-run", "novel", "referee"]) },
+      { name: "Tech", stories: [], posts: of(["rss", "gauge-jonas"]) },
+      { name: "Other", stories: [], posts: of(["gauge-1", "gauge-2", "gauge-3", "heatpump", "server-1", "server-2", "server-3"]) },
+    ] });
+    const res = await runSectionPass({ transport: async () => wrap(text), now: () => NOW }, settings, "k", emptyStore(), "claude-haiku-5-5", i.written, { singles: i.singles.map(singleOf), existing: null, resort: false });
+    expect((res.sections ?? []).flatMap((s) => s.groups ?? [])).toEqual([]);
+    expect(res.log.join("\n")).toMatch(/groups: none/);
+  });
+
   it("the prompts carry the group rules, in a first request and in a later one", () => {
     for (const p of [SECTIONS_SYSTEM_PROMPT, SECTIONS_ASSIGN_PROMPT]) {
-      expect(p).toMatch(/three or more single posts by the SAME author/);
-      expect(p).toMatch(/Never group posts only because the author is the same/);
+      expect(p).toMatch(/ONE author .* has three or more single posts there, give one group for that author/);
+      expect(p).toMatch(/section other than Other/);
+      expect(p).toMatch(/Never put posts by different authors in one group/);
       expect(p).toMatch(/Only single posts of this request can be grouped/);
     }
   });
 
-  it("a burst that straddles the 40-single request limit stays single (large-002)", async () => {
+  it("a run that straddles the 40-single request limit is still one group, made over the whole run (large-002); no request holds enough to give it a line", async () => {
     const e = loadEdition("large-002");
     const i = inputs(e);
     const sent: RawRequest[] = [];
-    // A model that groups whatever it receives of the burst, in each request.
+    // A model that proposes a line for whatever it receives of the run, in each request.
     const answer = (c: string): string => {
       const nadia = positions(c, "Nadia Weiss");
       const stories = [...c.matchAll(/<story id="(\d+)"/g)].map((m) => Number(m[1]));
@@ -194,13 +209,14 @@ describe("the section pass with groups", () => {
     expect(sent).toHaveLength(2); // 40 singles, then 10
     expect(positions(contentOf(sent[0] as RawRequest), "Nadia Weiss")).toHaveLength(2);
     expect(positions(contentOf(sent[1] as RawRequest), "Nadia Weiss")).toHaveLength(2);
-    expect((res.sections ?? []).flatMap((s) => s.groups ?? [])).toEqual([]);
+    const groups = (res.sections ?? []).flatMap((s) => s.groups ?? []);
+    expect(groups.map((g) => [g.id, g.posts.length, g.line])).toEqual([["greenhouse-1", 4, ""]]); // one group of four; each request proposed only two members, too few for a line
     const placed = (res.sections ?? []).flatMap((s) => s.posts ?? []);
     expect(new Set(placed).size).toBe(placed.length);
     expect(placed).toHaveLength(i.singles.length); // every single is in exactly one section
   });
 
-  it("a late post leaves the existing group as it was, is sent without the old posts, and stays single (late-003)", async () => {
+  it("a late post by the group's author joins the existing group, which keeps its id and line; the old posts are not sent again (late-003)", async () => {
     const e = loadEdition("late-003");
     const first = inputs(e, 1);
     const sent: RawRequest[] = [];
@@ -236,8 +252,9 @@ describe("the section pass with groups", () => {
     expect(positions(sentText, "Dara Quinn")).toHaveLength(1); // only the late dara post
     expect((sentText.match(/<post /g) ?? []).length).toBe(late.length);
     const g2 = (r2.sections ?? []).flatMap((s) => s.groups ?? []);
-    expect(g2).toEqual(g1);
-    expect([...(g2[0]?.posts ?? [])].sort()).toEqual(["dara-1", "dara-2", "dara-3"]); // and dara-4 is not in it
+    expect(g2).toHaveLength(1);
+    expect([g2[0]?.id, g2[0]?.line]).toEqual([g1[0]?.id, g1[0]?.line]); // the group keeps its id and its line
+    expect([...(g2[0]?.posts ?? [])].sort()).toEqual(["dara-1", "dara-2", "dara-3", "dara-4"]); // and the late post joined it
   });
 });
 
@@ -257,10 +274,13 @@ describe("groups in the edition record and across devices", () => {
     expect(back?.find((s) => s.name === "Climate")?.groups).toEqual([{ id: "a1", posts: ["a1", "a2", "a3"], line: "Ann on the gauge" }]);
     expect(existingSections(rec, [], singles)).toMatchObject({ groups: rec.postGroups, groupLines: rec.groupLines });
   });
-  it("a group with fewer than three members left, or no line, is not a group", () => {
+  it("a group with fewer than three members left is not a group; a group without a line is one", () => {
     const rec = withPostSections(base(), singles, sections);
     expect(recordSections({ ...rec, postGroups: { a1: "a1", a2: "a1" } }, [], singles)?.find((s) => s.name === "Climate")?.groups).toBeUndefined();
-    expect(recordSections({ ...rec, groupLines: {} }, [], singles)?.find((s) => s.name === "Climate")?.groups).toBeUndefined();
+    expect(recordSections({ ...rec, groupLines: {} }, [], singles)?.find((s) => s.name === "Climate")?.groups).toEqual([{ id: "a1", posts: ["a1", "a2", "a3"], line: "" }]);
+    const noLine = withPostSections(base(), singles, [{ ...sections[0], groups: [{ id: "a1", posts: ["a1", "a2", "a3"], line: "" }] } as Section, sections[1] as Section]);
+    expect(noLine.postGroups).toEqual({ a1: "a1", a2: "a1", a3: "a1" });
+    expect(noLine.groupLines).toBeUndefined();
   });
   it("a re-sort that dissolves a group leaves none in the record", () => {
     const rec = withPostSections(base(), singles, sections);
@@ -275,6 +295,9 @@ describe("groups in the edition record and across devices", () => {
     expect(got?.postGroups).toEqual({ a1: "a1", a3: "a1" });
     expect(got?.groupLines?.a1).toHaveLength(90);
     expect(parseEditions({ editions: [{ ...rec, postGroups: "nope", groupLines: 3 }] }).editions[0]?.postGroups).toBeUndefined();
+    // a string or an array is no map (it would read as one entry per character or index), for the older fields too
+    const odd = parseEditions({ editions: [{ ...rec, postLines: "abc", sectionAbout: ["x"], postGroups: ["a1"] }] }).editions[0];
+    expect([odd?.postLines, odd?.sectionAbout, odd?.postGroups]).toEqual([undefined, undefined, undefined]);
   });
   it("the cached arrangement keeps groups, and a stored one with a foreign member loses it", () => {
     const ok = parseSectionsCache({ k: { at: 1, sections } });

@@ -1,6 +1,6 @@
 {
  "id": "late-003",
- "description": "An edition that grows after its first write: five posts arrive later (wave 2). One continues a same-author burst, one is a second post by an author with one earlier post, one touches an existing story's topic. Used to judge stability: what a late post may change.",
+ "description": "An edition that grows after its first write: five posts arrive later (wave 2). One joins a same-author group, one is a second post by an author with one earlier post, one touches an existing story's topic. Used to judge stability: what a late post may change.",
  "now": "2030-03-12T12:00:00Z",
  "covers": [
   "late-arrival",
@@ -148,9 +148,10 @@
     "posts": [
      "dara-1",
      "dara-2",
-     "dara-3"
+     "dara-3",
+     "dara-4"
     ],
-    "summary": "Dara keeping bees on her balcony, first days"
+    "summary": "Dara keeping bees on her balcony"
    }
   ],
   "notGrouped": [],
@@ -199,7 +200,7 @@
    {
     "post": "dara-4",
     "section": "Nature",
-    "note": "Open product decision: joins the existing three-post group, or stays a single line under it. Either way no existing entry moves."
+    "note": "Same author and section as the group: joins it (the group keeps its id and line)."
    },
    {
     "post": "late-tea",

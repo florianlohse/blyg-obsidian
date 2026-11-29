@@ -9,7 +9,7 @@ import { redact } from "../platform/redact";
 import { buildFillRequest, FILL_MAX_REQUESTS, FILL_MAX_SINGLES, FILL_SYSTEM_PROMPT, readFill } from "./sectionFill";
 import { answerText, CutOffError, LlmError, logClock, mapFailure, usageOf, type DigestAiSettings, type LlmDeps, type LlmStore } from "./llm";
 import {
-  buildSectionsRequest, estimateSections, EST_CHARS_PER_STORY, groupIdOf, groupsOf, MIN_STORIES_FOR_SECTIONS, OTHER_NAME, readPlacement, SECTIONS_ASSIGN_PROMPT, SECTIONS_MAX_ITEMS, SECTIONS_MAX_SINGLES, SECTIONS_SYSTEM_PROMPT, sectionsCacheKey, sectionsFit,
+  buildSectionsRequest, estimateSections, EST_CHARS_PER_STORY, groupIdOf, groupsOf, MIN_GROUP, MIN_STORIES_FOR_SECTIONS, OTHER_NAME, readPlacement, SECTIONS_ASSIGN_PROMPT, SECTIONS_MAX_ITEMS, SECTIONS_MAX_SINGLES, SECTIONS_SYSTEM_PROMPT, sectionsCacheKey, sectionsFit,
   singleBlock, stopReasonOf, storiesForSections, storyBlock, trimSectionsCache, type Section, type SectionSingle, type SectionStory,
 } from "./sections";
 
@@ -100,7 +100,7 @@ const stepsFor = (stories: ReadonlyArray<SectionStory | null>, spec: PassSpec): 
     ? []
     : planSteps(stories.map((s) => (s ? storyBlock(s, 0).length : EST_CHARS_PER_STORY)), spec.singles.map((p) => ({ id: p.id, chars: singleBlock(p, 0).length })), spec);
 
-interface Acc {
+export interface Acc {
   order: string[];
   story: Map<number, string>;
   post: Map<string, string>;
@@ -108,10 +108,12 @@ interface Acc {
   line: Map<string, string>;
   group: Map<string, string>;
   groupLine: Map<string, string>;
+  /** The model's group lines of this run, by section name and author identity (see `completeGroups`). */
+  lineFor: Map<string, string>;
 }
 
 function accOf(spec: PassSpec): Acc {
-  const acc: Acc = { order: [], story: new Map(), post: new Map(), about: new Map(), line: new Map(), group: new Map(), groupLine: new Map() };
+  const acc: Acc = { order: [], story: new Map(), post: new Map(), about: new Map(), line: new Map(), group: new Map(), groupLine: new Map(), lineFor: new Map() };
   if (isFull(spec) || !spec.existing) return acc;
   acc.order = [...spec.existing.names];
   for (const [k, v] of Object.entries(spec.existing.about ?? {})) acc.about.set(k, v);
@@ -185,6 +187,35 @@ export function estimatePass(steps: readonly Step[], written: ReadonlyArray<Sect
     out.outputTokens += e.outputTokens;
     out.singles += s.singles.length;
   }
+  return out;
+}
+
+/**
+ * The groups of a finished run, decided by the plugin and not by the model: in every section except Other, the single posts of ONE author identity (blyg, name and author page from item
+ * metadata; a shared display name is not enough, a post that names no author is never grouped) form a group when there are MIN_GROUP or more. It is computed over everything the section
+ * holds (earlier writes and every batch of this run), so a burst split over two requests is still one group and a later post joins the group. A group keeps its id and its line once it
+ * has them; a new group takes the model's line for that author in that section when the model gave one, else it has none. A group that falls below MIN_GROUP is dissolved.
+ */
+export function completeGroups(acc: Acc, singles: readonly SectionSingle[]): string[] {
+  const out: string[] = [];
+  const nextGroup = new Map<string, string>();
+  const nextLines = new Map<string, string>();
+  for (const name of acc.order) {
+    if (name === OTHER_NAME) continue;
+    const by = new Map<string, string[]>();
+    for (const p of singles) if (p.key && acc.post.get(p.id) === name) (by.get(p.key) ?? by.set(p.key, []).get(p.key) ?? []).push(p.id);
+    for (const [key, ids] of by) {
+      if (ids.length < MIN_GROUP) continue;
+      const had = ids.map((id) => acc.group.get(id)).filter((g): g is string => !!g).sort();
+      const gid = had[0] ?? groupIdOf(ids);
+      const line = acc.groupLine.get(gid) ?? acc.lineFor.get(`${name}\u0000${key}`) ?? "";
+      ids.forEach((id) => nextGroup.set(id, gid));
+      if (line) nextLines.set(gid, line);
+      out.push(`${brief(name, 24)}: ${brief(singles.find((p) => p.id === ids[0])?.author ?? "", 40)}, ${ids.length} posts${had.length ? " (group kept, joined by " + (ids.length - ids.filter((id) => acc.group.get(id) === gid).length) + ")" : ""}, ${line ? "with a line" : "no line"}`);
+    }
+  }
+  acc.group = nextGroup;
+  acc.groupLine = nextLines;
   return out;
 }
 
@@ -309,9 +340,9 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
     const raw = redact(answerText(text), [key]);
     lg(`answer${raw.length > LOG_ANSWER_CHARS ? ` (first ${LOG_ANSWER_CHARS} of ${raw.length} characters)` : ""}: ${raw.slice(0, LOG_ANSWER_CHARS)}`);
     const placed = readPlacement(text, ss.length, ps.length, assign ? acc.order : undefined, ps.map((x) => x.author), ps.map((x) => x.key), (v) =>
-      lg(`group proposed (${v.listed} listed, posts ${v.positions.join(",") || "none"}${v.section ? `, section ${v.section}` : ""}${v.added ? `, ${v.added} not listed under the section's posts and added to it` : ""}): ${v.verdict}${v.line ? ` · "${brief(v.line, 90)}"` : ""}`),
+      lg(`group line proposed (${v.listed} listed, posts ${v.positions.join(",") || "none"}${v.section ? `, section ${v.section}` : ""}${v.added ? `, ${v.added} not listed under the section's posts and added to it` : ""}): ${v.verdict}${v.line ? ` · "${brief(v.line, 90)}"` : ""}`),
     );
-    lg(`sections read: ${placed.map((p) => `${brief(p.name, 24)} (${p.stories.length} stories, ${p.singles.length} singles${p.groups?.length ? `, ${p.groups.length} group${p.groups.length === 1 ? "" : "s"}` : ""})`).join("; ")}`);
+    lg(`sections read: ${placed.map((p) => `${brief(p.name, 24)} (${p.stories.length} stories, ${p.singles.length} singles${p.groups?.length ? `, ${p.groups.length} group line${p.groups.length === 1 ? "" : "s"}` : ""})`).join("; ")}`);
     if (!/"groups"\s*:/.test(raw)) lg("the answer holds no groups key at all");
     for (const p of placed) {
       if (!acc.order.includes(p.name)) acc.order.push(p.name);
@@ -319,13 +350,10 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
       for (const [i, line] of Object.entries(p.lines ?? {})) acc.line.set((spec.singles[step.singles[Number(i)] as number] as SectionSingle).id, line);
       for (const i of p.stories) acc.story.set(step.stories[i] as number, p.name);
       for (const i of p.singles) acc.post.set((spec.singles[step.singles[i] as number] as SectionSingle).id, p.name);
-      // A group is made once, from the posts of this request, and kept as it is: a post that already has a group is never moved into another (the request holds only new posts).
+      // The model's line for one author's group in this section; who is in the group is decided afterwards, over the whole run (completeGroups).
       for (const g of p.groups ?? []) {
-        const ids = g.singles.map((i) => (spec.singles[step.singles[i] as number] as SectionSingle).id);
-        if (ids.some((id) => acc.group.has(id))) continue;
-        const gid = groupIdOf(ids);
-        ids.forEach((id) => acc.group.set(id, gid));
-        acc.groupLine.set(gid, g.line);
+        const who = spec.singles[step.singles[g.singles[0] as number] as number]?.key;
+        if (who && !acc.lineFor.has(`${p.name}\u0000${who}`)) acc.lineFor.set(`${p.name}\u0000${who}`, g.line);
       }
     }
   };
@@ -364,6 +392,8 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
   const reason = stopped ? stopped.message : bad instanceof CutOffError ? "The answer was cut off again, even in smaller batches." : bad ? bad.message : "";
   const why = redact(reason, [key]);
   const tried = `Tried ${plural(requests, "request")}${retried ? `, ${retried === 1 ? "one" : retried} retried in smaller batches` : ""}.`;
+  const made = completeGroups(acc, spec.singles);
+  lg(`groups: ${made.length === 0 ? "none (no author has three or more single posts in one section other than Other)" : made.join("; ")}`);
   res.sections = sectionsOf(acc, stories.length, spec.singles);
   lg(`result: ${res.sections?.length ?? 0} sections, ${(res.sections ?? []).reduce((k, x) => k + (x.groups?.length ?? 0), 0)} groups after ${plural(requests, "request")}`);
   const lostFirst = full && !acc.order.length;

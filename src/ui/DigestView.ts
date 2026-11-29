@@ -563,7 +563,7 @@ export class BlygDailyView extends ItemView {
   private drawGroup(into: HTMLElement, g: Drawn["groups"][number], lines: Readonly<Record<string, string>>): void {
     const box = into.createDiv({ cls: "blyg-story-group" });
     box.createDiv({ cls: "blyg-group-head", text: `${authorOf(g.posts[0] as ReadingPost)} \u00b7 ${plural(g.posts.length, "post", "posts")}` });
-    box.createDiv({ cls: "blyg-group-line", text: g.line });
+    if (g.line) box.createDiv({ cls: "blyg-group-line", text: g.line });
     for (const p of g.posts) this.drawSingle(box, p, lines[p.remoteId], true);
   }
 
