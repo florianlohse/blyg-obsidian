@@ -3,9 +3,9 @@
 // right end of the line by the style sheet, out of the flow: it takes no new line and no height. Shared by today's page and past editions.
 
 /** Put the marker at the right end of a story's meta line and return `paint(open)`, which sets the open look (a class on the story, the marker, aria-expanded on the controls). `toggle` folds or unfolds the story. */
-export function addStoryMark(story: HTMLElement, meta: HTMLElement, controls: readonly HTMLElement[], toggle: () => void): (open: boolean) => void {
+export function addStoryMark(story: HTMLElement, meta: HTMLElement, controls: readonly HTMLElement[], toggle: () => void, noun = "story"): (open: boolean) => void {
   meta.addClass("blyg-story-metaline");
-  const mark = meta.createEl("button", { cls: "blyg-story-more", text: "+", attr: { "aria-label": "Show the posts of this story", "aria-expanded": "false" } });
+  const mark = meta.createEl("button", { cls: "blyg-story-more", text: "+", attr: { "aria-label": `Show the posts of this ${noun}`, "aria-expanded": "false" } });
   mark.addEventListener("click", (e) => {
     e?.stopPropagation?.();
     toggle();
@@ -13,7 +13,7 @@ export function addStoryMark(story: HTMLElement, meta: HTMLElement, controls: re
   return (open: boolean): void => {
     story.toggleClass("is-open", open);
     mark.textContent = open ? "−" : "+";
-    mark.setAttr("aria-label", open ? "Hide the posts of this story" : "Show the posts of this story");
+    mark.setAttr("aria-label", open ? `Hide the posts of this ${noun}` : `Show the posts of this ${noun}`);
     mark.setAttr("aria-expanded", String(open));
     for (const c of controls) c.setAttr("aria-expanded", String(open));
   };

@@ -98,11 +98,11 @@ export function postEntries(p: ReadingPost, o: PostOpts = {}): QuickEntry[] {
 }
 
 /** The menu of a story card: open its first post, mark the whole story read (or, when every post is read, unread again). */
-export function storyEntries(posts: readonly ReadingPost[], o: { canMark?: boolean } = {}): QuickEntry[] {
+export function storyEntries(posts: readonly ReadingPost[], o: { canMark?: boolean; noun?: string } = {}): QuickEntry[] {
   const out: QuickEntry[] = posts.length > 0 ? [{ id: "open", title: "Open first post", icon: "book-open" }] : [];
   if (o.canMark !== false) {
-    if (markable(posts).length > 0) out.push({ id: "read", title: "Mark story read", icon: "circle-check" });
-    else if (unmarkable(posts).length > 0) out.push({ id: "unread", title: "Mark story unread", icon: "circle" });
+    if (markable(posts).length > 0) out.push({ id: "read", title: `Mark ${o.noun ?? "story"} read`, icon: "circle-check" });
+    else if (unmarkable(posts).length > 0) out.push({ id: "unread", title: `Mark ${o.noun ?? "story"} unread`, icon: "circle" });
   }
   return out;
 }

@@ -557,14 +557,43 @@ export class BlygDailyView extends ItemView {
   }
 
   /**
-   * A same-author group of single posts: a quiet heading ("<Author> · 3 posts", from the posts' own metadata, never from the AI), the AI's one line, then the members as the ordinary rows
-   * (each opens, marks and saves on its own). It says nothing about replies: it is an editorial grouping only.
+   * A same-author group of single posts, drawn like a small story (layout C): the model's one line as a bold heading a little smaller than a story's (the author's name when it gave
+   * none), a meta line "N posts by <Author> · K unread" with the story "+" marker, folded until tapped; unfolded, the members are the ordinary rows (each opens, marks and saves on its
+   * own) and "Mark group read" ends the list, as with stories. The group has the read look of a story, the long-press menu of one, and its fold state is remembered the same way.
+   * It says nothing about replies: an editorial grouping only.
    */
   private drawGroup(into: HTMLElement, g: Drawn["groups"][number], lines: Readonly<Record<string, string>>): void {
-    const box = into.createDiv({ cls: "blyg-story-group" });
-    box.createDiv({ cls: "blyg-group-head", text: `${authorOf(g.posts[0] as ReadingPost)} \u00b7 ${plural(g.posts.length, "post", "posts")}` });
-    if (g.line) box.createDiv({ cls: "blyg-group-line", text: g.line });
-    for (const p of g.posts) this.drawSingle(box, p, lines[p.remoteId], true);
+    const card = into.createDiv({ cls: "blyg-daily-cluster blyg-story blyg-story-group" });
+    const author = authorOf(g.posts[0] as ReadingPost);
+    const title = card.createEl("button", { cls: `blyg-daily-link blyg-daily-headline blyg-story-headline blyg-group-headline blyg-story-font-${this.host.font()}`, text: g.line || author });
+    const meta = card.createDiv({ cls: "blyg-daily-meta" });
+    const metaText = meta.createSpan({ text: "" });
+    const fresh = g.posts.filter((p) => this.added.has(p.remoteId)).length;
+    const paintMeta = (): void => {
+      const unread = g.posts.filter(isUnread).length;
+      metaText.textContent = [g.line ? `${plural(g.posts.length, "post", "posts")} by ${author}` : plural(g.posts.length, "post", "posts"), unread > 0 ? `${unread} unread` : "read", fresh > 0 ? `+${fresh} new` : ""].filter(Boolean).join(" \u00b7 ");
+    };
+    paintMeta();
+    this.readPainters.push(paintMeta);
+    storyReadLook(card, g.posts, this.readPainters);
+    for (const p of g.posts) this.seen(p); // folded or not, the group's posts are on the page
+    const list = card.createDiv({ cls: "blyg-daily-members" });
+    const key = scrollKey(this.viewing ?? this.edition);
+    const id = `group:${g.id}`;
+    const sq = this.queue();
+    quickStory(card, g.posts, { open: () => g.posts[0] && this.openEntry(g.posts[0]), noun: "group", ...(sq ? { mark: (read: boolean) => void (read ? sq.enqueue(g.posts) : sq.enqueueUnread(g.posts)) } : {}) });
+    let open = storyUnfolded(key, id);
+    const paintOpen = addStoryMark(card, meta, [title], () => toggle((open = !open)), "group");
+    const toggle = (now: boolean): void => {
+      list.empty();
+      paintOpen(now);
+      setStoryUnfolded(key, id, now);
+      if (!now) return;
+      for (const p of g.posts) this.drawSingle(list, p, lines[p.remoteId], true);
+      drawStoryMark(list, g.posts, sq, this.host.markUnread !== undefined, this.readPainters, "group");
+    };
+    toggle(open);
+    title.addEventListener("click", () => toggle((open = !open)));
   }
 
   /** The quick menu (long press or right click) of a post's row; marks go through the same queue as the read symbol. */

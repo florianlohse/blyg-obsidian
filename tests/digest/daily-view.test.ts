@@ -8,6 +8,12 @@ vi.mock("obsidian", () => {
     children: FakeEl[] = [];
     handlers: Array<() => void> = [];
     constructor(public tag = "div") {}
+    get textContent(): string {
+      return this.text;
+    }
+    set textContent(v: string) {
+      this.text = v;
+    }
     addClass(c: string) {
       this.cls.add(c);
     }
@@ -59,6 +65,7 @@ vi.mock("obsidian", () => {
 });
 
 import { BlygDailyView, type DigestHost } from "../../src/ui/DigestView";
+import { resetMarks } from "../../src/digest/markQueue";
 import { clearScrolls } from "../../src/digest/scrollMemory";
 
 beforeEach(() => clearScrolls());
@@ -73,7 +80,7 @@ const p = (over: Partial<ReadingPost>): ReadingPost => ({
 });
 type El = { text: string; tag: string; click(): void; all(): El[]; contentEl?: unknown };
 
-async function mount(list: Awaited<ReturnType<DigestHost["loadList"]>>, ai?: DigestHost["ai"]) {
+async function mount(list: Awaited<ReturnType<DigestHost["loadList"]>>, ai?: DigestHost["ai"], extra: Partial<DigestHost> = {}) {
   const opened: string[] = [];
   const leaves: unknown[] = [];
   const host: DigestHost = {
@@ -84,6 +91,7 @@ async function mount(list: Awaited<ReturnType<DigestHost["loadList"]>>, ai?: Dig
     showFeed: () => Promise.resolve(),
     openPost: (post, leaf) => Promise.resolve(void (opened.push(post.remoteId), leaves.push(leaf))),
     openWeb: () => undefined,
+    ...extra,
   };
   const leaf = { id: "leaf" };
   const view = new BlygDailyView(leaf as never, host);
@@ -261,8 +269,9 @@ describe("the Daily view with sections that hold single posts", () => {
   });
 });
 
-describe("the Daily view with a same-author group in a section", () => {
+describe("the Daily view with a same-author group in a section (layout C)", () => {
   const cls = (e: unknown): Set<string> => (e as { cls: Set<string> }).cls;
+  const has = (e: unknown, c: string): boolean => cls(e).has(c);
   const words = ["alpha", "beta", "gamma", "delta"];
   const storyPosts = words.flatMap((w, i) => {
     const a = p({ remoteId: `a${i}`.padEnd(26, "x"), contentHtml: `<p>Wholly distinct ${w} subject only here.</p>`, authorName: "Ann" });
@@ -272,51 +281,85 @@ describe("the Daily view with a same-author group in a section", () => {
   const gia = [["g1", "Seedlings went into the kitchen garden today.", 5], ["g2", "The first bean shoots are up already.", 4], ["g3", "Netting went over the bean rows against pigeons.", 3], ["g4", "A recipe for plum cake from the old book.", 2]].map(([k, text, h]) =>
     p({ remoteId: id(k as string), contentHtml: `<p>${text}</p>`, authorName: "Gia", observedAt: new Date(NOW - (h as number) * 3600_000).toISOString() }));
   const hal = p({ remoteId: id("h1"), contentHtml: "<p>Trains between cities were delayed again.</p>", authorName: "Hal" });
-  const list = { posts: [...storyPosts, ...gia, hal], mentions: [], savedAt: NOW };
+  const list = () => ({ posts: [...storyPosts, ...gia.map((g) => ({ ...g })), hal], mentions: [], savedAt: NOW });
   const written = (i: number): Written => ({ headline: `Story ${i}`, summary: `Summary ${i}.`, model: "m", posts: 2 });
-  const ai = (members: string[]): DigestHost["ai"] => ({
+  const ai = (members: string[], line = "Gia on her kitchen garden"): DigestHost["ai"] => ({
     enabled: () => true,
     cached: async (c) => c.map((_, i) => written(i)),
     cachedSections: async () => [
-      { name: "Garden", ids: [2], posts: [id("g1"), id("g2"), id("g3"), id("g4")], groups: [{ id: id("g1"), posts: members, line: "Gia on her kitchen garden" }] },
+      { name: "Garden", ids: [2], posts: [id("g1"), id("g2"), id("g3"), id("g4")], groups: [{ id: id("g1"), posts: members, line }] },
       { name: "Town", ids: [0, 1, 3], posts: [id("h1")] },
     ],
     write: async () => ({ written: [], status: "ok" }),
   });
+  const card = (root: El): El => root.all().find((e) => has(e, "blyg-story-group")) as El;
+  const marking = { markRead: () => Promise.resolve({ ok: true }), markUnread: () => Promise.resolve({ ok: true }) } as Partial<DigestHost>;
+  beforeEach(() => {
+    vi.stubGlobal("window", { setTimeout: (f: () => void, ms: number) => setTimeout(f, ms) }); // the mark queue's pause between two marks
+    resetMarks();
+  });
+  const members3 = [id("g1"), id("g2"), id("g3")];
+  const button = (root: El, label: string): El | undefined => root.all().find((e) => e.tag === "button" && (e.text === label || (e as unknown as { attrs: Record<string, string> }).attrs["aria-label"] === label));
 
-  it("draws a quiet heading and the one line, then the members as ordinary rows without 'by'; an ungrouped post of the same author keeps its 'by'", async () => {
-    const { root, opened } = await mount(list, ai([id("g1"), id("g2"), id("g3")]));
-    const all = root.all();
-    const texts = all.map((e) => e.text);
-    const head = texts.indexOf("Gia · 3 posts");
-    expect(head).toBeGreaterThan(-1);
-    expect(texts[head + 1]).toBe("Gia on her kitchen garden");
-    expect(all.filter((e) => cls(e).has("blyg-group-head"))).toHaveLength(1);
-    const group = all.find((e) => cls(e).has("blyg-story-group")) as unknown as El;
-    const rows = group.all().filter((e) => cls(e).has("blyg-story-mixed"));
+  it("draws a story-like card, folded: the model's line as the heading, 'N posts by Author · K unread', no member rows; an ungrouped post of the same author keeps its 'by'", async () => {
+    const { root } = await mount(list(), ai(members3));
+    const g = card(root);
+    expect(g).toBeDefined();
+    const title = g.all().find((e) => has(e, "blyg-group-headline")) as El;
+    expect(title.text).toBe("Gia on her kitchen garden");
+    expect(title.tag).toBe("button");
+    expect(g.all().map((e) => e.text)).toContain("3 posts by Gia \u00b7 3 unread");
+    expect(g.all().some((e) => has(e, "blyg-story-more") && e.text === "+")).toBe(true);
+    expect(g.all().filter((e) => has(e, "blyg-story-mixed"))).toHaveLength(0); // folded
+    expect(root.all().filter((e) => e.text === "by Gia")).toHaveLength(1); // the fourth post, an ordinary row
+  });
+  it("a group with no line is headed by the author's name", async () => {
+    const { root } = await mount(list(), ai(members3, ""));
+    const g = card(root);
+    expect((g.all().find((e) => has(e, "blyg-group-headline")) as El).text).toBe("Gia");
+    expect(g.all().map((e) => e.text)).toContain("3 posts \u00b7 3 unread");
+  });
+  it("unfolds on a tap on the heading or the +: the members are the ordinary rows without 'by', each opens on its own, and Mark group read ends the list", async () => {
+    const { root, opened } = await mount(list(), ai(members3), marking);
+    (card(root).all().find((e) => has(e, "blyg-group-headline")) as El).click();
+    const g = card(root);
+    const rows = g.all().filter((e) => has(e, "blyg-story-mixed"));
     expect(rows).toHaveLength(3);
-    expect(group.all().map((e) => e.text).filter((t) => t === "by Gia")).toEqual([]); // the author is in the heading
-    // the fourth Gia post is not in the group: an ordinary row with its own 'by Gia'. It is the newest of the section's posts, so it comes first; the group stands where its newest member would.
-    expect(texts.filter((t) => t === "by Gia")).toHaveLength(1);
-    expect(texts.indexOf("by Gia")).toBeLessThan(head);
-    // each member opens on its own
-    group.all().filter((e) => cls(e).has("blyg-story-line"))[0]?.click();
+    expect(g.all().map((e) => e.text).filter((t) => t === "by Gia")).toEqual([]); // the author is in the meta line
+    const list3 = g.all().find((e) => has(e, "blyg-daily-members")) as unknown as { children: El[] };
+    expect(list3.children.at(-1)!.all().some((e) => e.text === "Mark group read")).toBe(true);
+    g.all().filter((e) => has(e, "blyg-story-line"))[0]?.click();
     expect(opened).toHaveLength(1);
-    expect([id("g1"), id("g2"), id("g3")]).toContain(opened[0]);
-    // every post is drawn exactly once on the page
-    const lines = all.filter((e) => cls(e).has("blyg-story-line")).map((e) => e.text);
-    expect(new Set(lines).size).toBe(lines.length);
+    expect(members3).toContain(opened[0]);
+    // the + folds it again
+    g.all().find((e) => has(e, "blyg-story-more"))!.click();
+    expect(card(root).all().filter((e) => has(e, "blyg-story-mixed"))).toHaveLength(0);
+  });
+  it("Mark group read marks every unread member (one request each) and the group takes the read look; the meta line and the button follow", async () => {
+    const marked: string[] = [];
+    const { root } = await mount(list(), ai(members3), { markRead: (post) => (marked.push(post.remoteId), Promise.resolve({ ok: true })), markUnread: () => Promise.resolve({ ok: true }) });
+    (card(root).all().find((e) => has(e, "blyg-story-more")) as El).click();
+    button(root, "Mark group read")!.click();
+    await vi.waitFor(() => expect(marked).toEqual([id("g3"), id("g2"), id("g1")]), { timeout: 4000 }); // one request each, 400 ms apart, in the order the rows are drawn (newest first)
+    expect(has(card(root), "blyg-is-read")).toBe(true);
+    expect(card(root).all().map((e) => e.text)).toContain("3 posts by Gia \u00b7 read");
+    expect(button(root, "Mark group unread")).toBeDefined();
+    expect(button(root, "Mark group read")).toBeUndefined();
+  });
+  it("remembers that it was unfolded when the page is drawn again (Back from a post)", async () => {
+    const first = await mount(list(), ai(members3));
+    (card(first.root).all().find((e) => has(e, "blyg-story-more")) as El).click();
+    const again = await mount(list(), ai(members3));
+    expect(card(again.root).all().filter((e) => has(e, "blyg-story-mixed"))).toHaveLength(3);
   });
   it("a group that lost members (fewer than three of them on the page) is drawn as ordinary rows", async () => {
-    const { root } = await mount(list, ai([id("g1"), id("g2"), id("gone")]));
-    const texts = root.all().map((e) => e.text);
-    expect(texts.some((t) => t.startsWith("Gia ·"))).toBe(false);
-    expect(texts.filter((t) => t === "by Gia")).toHaveLength(4);
+    const { root } = await mount(list(), ai([id("g1"), id("g2"), id("gone")]));
+    expect(root.all().some((e) => has(e, "blyg-story-group"))).toBe(false);
+    expect(root.all().filter((e) => e.text === "by Gia")).toHaveLength(4);
   });
   it("with the AI off no group is drawn: the same posts are single rows in the Mixed bag", async () => {
-    const { root } = await mount(list);
-    const all = root.all();
-    expect(all.some((e) => cls(e).has("blyg-story-group"))).toBe(false);
-    expect(all.map((e) => e.text).filter((t) => t === "by Gia")).toHaveLength(4);
+    const { root } = await mount(list());
+    expect(root.all().some((e) => has(e, "blyg-story-group"))).toBe(false);
+    expect(root.all().filter((e) => e.text === "by Gia")).toHaveLength(4);
   });
 });
