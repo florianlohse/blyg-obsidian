@@ -90,6 +90,10 @@ increment.
 6. **Device walkthrough** (the maintainer, iPad): per increment, written as a numbered checklist in the plan. Always on the
    `preview` channel first, then once on production where the increment touches publishing.
 
+## The digest corpus
+
+`tests/fixtures/digest/` holds hand-labelled, invented Daily editions (format and rules: its `README.md`). `tests/digest/corpus.test.ts` checks every edition file against the deterministic digest code, so a change to the clustering or the AI-off page that moves a label fails there. The same labels are the reference for tuning the section pass later; no test calls a model.
+
 ## When the real-Obsidian job fails
 
 The job `obsidian-ui` (runner `tests/e2e/obsidian/run-scenarios.mjs`, scenarios in `tests/e2e/obsidian/scenarios/`) is the slowest gate and was opaque when red. What it gives you now:
