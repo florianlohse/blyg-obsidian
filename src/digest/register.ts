@@ -283,7 +283,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     plugin.addCommand({ id: "write-digest", name: "Write the digest", callback: () => void dailyView()?.writeFromCommand(false) });
     plugin.addCommand({ id: "resort-digest", name: "Re-sort digest sections", callback: () => void dailyView()?.writeFromCommand(true) });
   }
-  const showSent = (): void => void loadStore().then((st) => new TextModal(plugin.app, "What the digest sent", "Time, model, host, tokens and a rough cost for each run, and the text of the last three requests, kept on this device only. No key is kept here.", trailText(st), (ok) => new Notice(ok ? "Copied." : "Copy is blocked here; the text is selected.")).open());
+  const showSent = (): void => void loadStore().then((st) => new TextModal(plugin.app, "What the digest sent", "Time, model, host, tokens and a rough cost for each run and, for the last three, an event log (what the model answered and what was made of it) and the text of the requests, kept on this device only. No key is kept here. Copy it to report a problem.", `Blyg ${plugin.manifest.version}\n\n${trailText(st)}`, (ok) => new Notice(ok ? "Copied." : "Copy is blocked here; the text is selected.")).open());
   if (llm) plugin.addCommand({ id: "show-digest-sent", name: "Show what the digest sent", callback: showSent });
   plugin.addCommand({
     id: "clear-digest-requests",

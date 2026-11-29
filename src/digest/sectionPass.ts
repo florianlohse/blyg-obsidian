@@ -7,10 +7,10 @@
 // section NAMES and ids in the edition record.
 import { redact } from "../platform/redact";
 import { buildFillRequest, FILL_MAX_REQUESTS, FILL_MAX_SINGLES, FILL_SYSTEM_PROMPT, readFill } from "./sectionFill";
-import { CutOffError, LlmError, mapFailure, usageOf, type DigestAiSettings, type LlmDeps, type LlmStore } from "./llm";
+import { answerText, CutOffError, LlmError, logClock, mapFailure, usageOf, type DigestAiSettings, type LlmDeps, type LlmStore } from "./llm";
 import {
   buildSectionsRequest, estimateSections, EST_CHARS_PER_STORY, groupIdOf, groupsOf, MIN_STORIES_FOR_SECTIONS, OTHER_NAME, readPlacement, SECTIONS_ASSIGN_PROMPT, SECTIONS_MAX_ITEMS, SECTIONS_MAX_SINGLES, SECTIONS_SYSTEM_PROMPT, sectionsCacheKey, sectionsFit,
-  singleBlock, storiesForSections, storyBlock, trimSectionsCache, type Section, type SectionSingle, type SectionStory,
+  singleBlock, stopReasonOf, storiesForSections, storyBlock, trimSectionsCache, type Section, type SectionSingle, type SectionStory,
 } from "./sections";
 
 /** A sections request is cut here so it stays reliable on a phone network (the stories always travel together; single posts fill the rest, then the next request). */
@@ -198,7 +198,13 @@ export interface PassResult {
   sentSingles: string[];
   /** "" when all went well. */
   note: string;
+  /** The event log of the run, one line each: the plan, every request and what came back, the author identities, what became of every proposed group. Plain text, never the key, no post text. */
+  log: string[];
 }
+
+/** How much of one answer the log keeps. */
+export const LOG_ANSWER_CHARS = 6000;
+const brief = (t: string, n: number): string => (t.length <= n ? t : `${t.slice(0, n - 1)}…`);
 
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -227,18 +233,25 @@ function halves(st: Step): [Step, Step] | null {
  * sections: a re-sort keeps the old placement, a first write shows the front page. The note says what was tried.
  */
 export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, settings: DigestAiSettings, key: string, store: LlmStore, model: string, stories: readonly SectionStory[], spec: PassSpec): Promise<PassResult> {
-  const res: PassResult = { sections: null, bodies: [], chars: 0, tokens: 0, sentSingles: [], note: "" };
+  const res: PassResult = { sections: null, bodies: [], chars: 0, tokens: 0, sentSingles: [], note: "", log: [] };
+  const lg = (line: string): void => void res.log.push(`${logClock(deps.now())} ${line}`);
   const steps = stepsFor(stories, spec);
   const acc = accOf(spec);
   if (steps.length === 0) {
+    lg(`sections: no request needed (${stories.length + spec.singles.length} items; fewer than ${MIN_STORIES_FOR_SECTIONS}, or nothing new)`);
     res.sections = sectionsOf(acc, stories.length, spec.singles);
     return res;
   }
+  lg(`sections: ${spec.resort ? "re-sort of everything" : spec.existing ? "later write (only new items are sent)" : "first write"}; ${stories.length} stories, ${spec.singles.length} single posts; sections already kept: ${spec.existing?.names.length ?? 0}`);
+  lg(`plan: ${steps.length} request${steps.length === 1 ? "" : "s"}: ${steps.map((st) => `${st.mode} (${st.stories.length} stories, ${st.singles.length} singles${st.names?.length ? `, ${st.names.length} bylines` : ""})`).join("; ")}`);
   const full = steps[0]?.mode === "full";
   const cacheKey = sectionsCacheKey(stories, model, spec.singles);
   if (full && !spec.resort) {
     const hit = cachedPass(store, stories, spec.singles, model);
-    if (hit) return { ...res, sections: hit };
+    if (hit) {
+      lg("answered from the cache: no request was made (a re-sort always asks again)");
+      return { ...res, sections: hit };
+    }
   }
   const oldPlacement = (): Section[] | null => (spec.resort && spec.existing ? sectionsOf(accOf({ ...spec, resort: false }), stories.length, spec.singles) : null);
   let requests = 0;
@@ -256,8 +269,14 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
     } catch {
       throw new LlmError("offline", "The provider could not be reached. Are you offline?");
     }
-    if (r.status < 200 || r.status >= 300) throw mapFailure(r.status, r.headers, key);
-    res.tokens += usageOf(r.text) ?? Math.ceil((system.length + req.chars) / 4) + outTokens;
+    if (r.status < 200 || r.status >= 300) {
+      const f = mapFailure(r.status, r.headers, key);
+      lg(`request ${requests}: HTTP ${r.status}, refused: ${redact(f.message, [key])}`);
+      throw f;
+    }
+    const used = usageOf(r.text);
+    res.tokens += used ?? Math.ceil((system.length + req.chars) / 4) + outTokens;
+    lg(`request ${requests}: HTTP ${r.status}, ${used === null ? "tokens estimated" : `${used} tokens`}, stop reason "${stopReasonOf(r.text) || "?"}"`);
     return r.text;
   };
   const send = async (step: Step): Promise<void> => {
@@ -277,7 +296,24 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
     const assign = step.mode === "assign";
     const req = buildSectionsRequest(ss, settings, key, ps, assign ? acc.order : undefined, assign ? Object.fromEntries(acc.about) : {});
     const text = await post(req, assign ? SECTIONS_ASSIGN_PROMPT : SECTIONS_SYSTEM_PROMPT, estimateSections(ss.length + ps.length).outputTokens);
-    for (const p of readPlacement(text, ss.length, ps.length, assign ? acc.order : undefined, ps.map((x) => x.author), ps.map((x) => x.key))) {
+    // The log: who the posts of this request are (a group needs three posts of ONE author identity), then the answer as it came, then what was made of it.
+    const who = new Map<string, { n: number; noKey: number; keys: Set<string> }>();
+    for (const x of ps) {
+      const w = who.get(x.author) ?? who.set(x.author, { n: 0, noKey: 0, keys: new Set() }).get(x.author) ?? { n: 0, noKey: 0, keys: new Set<string>() };
+      w.n++;
+      if (x.key) w.keys.add(x.key);
+      else w.noKey++;
+    }
+    const many = [...who].filter(([, w]) => w.n >= 2).slice(0, 15);
+    lg(`authors with two or more single posts in this request: ${many.length === 0 ? "none" : many.map(([a, w]) => `${brief(a, 40)}: ${w.n} posts, ${w.noKey} without an author name, ${w.keys.size} identit${w.keys.size === 1 ? "y" : "ies"}`).join("; ")}`);
+    const raw = redact(answerText(text), [key]);
+    lg(`answer${raw.length > LOG_ANSWER_CHARS ? ` (first ${LOG_ANSWER_CHARS} of ${raw.length} characters)` : ""}: ${raw.slice(0, LOG_ANSWER_CHARS)}`);
+    const placed = readPlacement(text, ss.length, ps.length, assign ? acc.order : undefined, ps.map((x) => x.author), ps.map((x) => x.key), (v) =>
+      lg(`group proposed (${v.listed} listed, posts ${v.positions.join(",") || "none"}${v.section ? `, section ${v.section}` : ""}): ${v.verdict}${v.line ? ` · "${brief(v.line, 90)}"` : ""}`),
+    );
+    lg(`sections read: ${placed.map((p) => `${brief(p.name, 24)} (${p.stories.length} stories, ${p.singles.length} singles${p.groups?.length ? `, ${p.groups.length} group${p.groups.length === 1 ? "" : "s"}` : ""})`).join("; ")}`);
+    if (!/"groups"\s*:/.test(raw)) lg("the answer holds no groups key at all");
+    for (const p of placed) {
       if (!acc.order.includes(p.name)) acc.order.push(p.name);
       if (p.about && !acc.about.has(p.name) && p.name !== OTHER_NAME) acc.about.set(p.name, p.about);
       for (const [i, line] of Object.entries(p.lines ?? {})) acc.line.set((spec.singles[step.singles[Number(i)] as number] as SectionSingle).id, line);
@@ -303,6 +339,7 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
       firstBad ??= e;
       if (e instanceof CutOffError) cut++;
       const h = retry ? halves(step) : null;
+      lg(`the answer could not be used (${redact(e.message, [key])}); ${h ? "trying again in two smaller batches" : "this batch is skipped"}`);
       if (!h) return false;
       retried++;
       const a = await attempt(h[0], false);
@@ -328,6 +365,7 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
   const why = redact(reason, [key]);
   const tried = `Tried ${plural(requests, "request")}${retried ? `, ${retried === 1 ? "one" : retried} retried in smaller batches` : ""}.`;
   res.sections = sectionsOf(acc, stories.length, spec.singles);
+  lg(`result: ${res.sections?.length ?? 0} sections, ${(res.sections ?? []).reduce((k, x) => k + (x.groups?.length ?? 0), 0)} groups after ${plural(requests, "request")}`);
   const lostFirst = full && !acc.order.length;
   if (stopped || failed > 0) {
     const keep = lostFirst ? oldPlacement() : res.sections;
