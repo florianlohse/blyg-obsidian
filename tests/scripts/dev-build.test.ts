@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import yaml from "js-yaml";
+import * as yaml from "yaml";
 import { describe, expect, it } from "vitest";
 import { BUILD_INPUTS, devBuildChanges } from "../../scripts/dev-gate.mjs";
 
@@ -32,7 +32,7 @@ describe("dev-build.yml: the token stays in the publish job", () => {
   const code = yml.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
   type Step = { name?: string; run?: string; uses?: string; env?: Record<string, string> };
   type Job = { needs?: string | string[]; if?: string; environment?: string; permissions?: unknown; env?: Record<string, string>; steps: Step[] };
-  const wf = yaml.load(yml) as { on: Record<string, unknown>; permissions: Record<string, string>; concurrency: { group: string; "cancel-in-progress": boolean }; jobs: Record<string, Job> };
+  const wf = yaml.parse(yml) as { on: Record<string, unknown>; permissions: Record<string, string>; concurrency: { group: string; "cancel-in-progress": boolean }; jobs: Record<string, Job> };
   const jobText = (j: Job) => JSON.stringify(j);
 
   it("runs on a push to main or by hand, read-only by default, and queues instead of cancelling", () => {

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import yaml from "js-yaml";
+import * as yaml from "yaml";
 import { describe, expect, it } from "vitest";
 import { NEWEST_JOB, REQUIRED_JOBS, releaseGate, type CheckRun, type GateInput } from "../../scripts/release-gate.mjs";
 
@@ -121,7 +121,7 @@ describe("release gate: dry run on a pull request", () => {
 
 describe("the workflows actually enforce the gate", () => {
   type Job = { needs?: string | string[]; if?: string; "continue-on-error"?: boolean; steps?: { name?: string; run?: string; uses?: string; if?: string; "continue-on-error"?: boolean }[]; permissions?: Record<string, string> };
-  const load = (f: string) => yaml.load(readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8")) as { on: { workflow_dispatch?: { inputs: Record<string, { required?: boolean }> } }; jobs: Record<string, Job> };
+  const load = (f: string) => yaml.parse(readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8")) as { on: { workflow_dispatch?: { inputs: Record<string, { required?: boolean }> } }; jobs: Record<string, Job> };
   const release = load("release.yml");
   const ci = load("ci.yml");
   const onMerge = load("release-on-merge.yml");
@@ -136,6 +136,30 @@ describe("the workflows actually enforce the gate", () => {
     expect(steps[gate]!["continue-on-error"]).toBeUndefined();
     expect(steps[gate]!.if).toContain("workflow_dispatch");
     expect(release.jobs.verify!["continue-on-error"]).toBeUndefined();
+  });
+  it("provenance: an isolated attest job signs the verified files before they are published, and publish needs it", () => {
+    const attest = release.jobs.attest!;
+    expect(attest.needs).toBe("verify");
+    expect(attest.if).toBe(release.jobs.publish!.if); // the same switch: dispatch, main, PUBLIC_RELEASE_ENABLED
+    expect(attest.permissions).toEqual({ contents: "read", "id-token": "write", attestations: "write" });
+    expect([release.jobs.publish!.needs].flat()).toEqual(["verify", "attest"]);
+    const steps = attest.steps ?? [];
+    // nothing from the repository runs here: no checkout, no install, no build, no script
+    expect(steps.some((s) => s.uses?.startsWith("actions/checkout"))).toBe(false);
+    expect(steps.map((s) => s.run ?? "").join("\n")).not.toMatch(/\bnpm\b|\bnpx\b|\bnode\b|git clone|curl/);
+    const action = steps.find((s) => s.uses?.startsWith("actions/attest-build-provenance"));
+    expect(action?.uses).toMatch(/^actions\/attest-build-provenance@[0-9a-f]{40}\s*$/); // pinned by commit
+    const text = readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
+    expect(text).toMatch(/attest-build-provenance@[0-9a-f]{40}\s+# v\d/);
+    // the subjects are exactly the three release files from the verify job's artifact
+    const subjects = (action as { with?: { "subject-path"?: string } }).with?.["subject-path"] ?? "";
+    expect(subjects.split("\n").map((l) => l.trim()).filter(Boolean)).toEqual(["assets/main.js", "assets/manifest.json", "assets/styles.css"]);
+    expect(steps.find((s) => s.uses?.startsWith("actions/download-artifact"))).toBeDefined();
+    // publish ships only what was attested: it compares the digest the attest job computed
+    const publishText = (release.jobs.publish!.steps ?? []).map((s) => s.run ?? "").join("\n");
+    expect(publishText).toContain("The files to ship are not the files that were attested");
+    // no other job holds the OIDC or attestation permission
+    for (const [name, j] of Object.entries(release.jobs)) if (name !== "attest") expect(JSON.stringify(j.permissions ?? {}), name).not.toMatch(/id-token|attestations/);
   });
   it("only the publish job can write; the verify job reads", () => {
     expect(release.jobs.verify!.permissions).toEqual({ contents: "read", "pull-requests": "read", issues: "read", checks: "read" });

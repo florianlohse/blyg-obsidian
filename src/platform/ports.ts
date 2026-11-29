@@ -37,7 +37,7 @@ export interface SiteReader {
 }
 
 export interface Yaml {
-  /** Obsidian's parseYaml in the plugin; js-yaml in tests. Throws on invalid YAML. */
+  /** Obsidian's parseYaml in the plugin; the yaml package in tests. Throws on invalid YAML. */
   parse(text: string): unknown;
   stringify(value: unknown): string;
 }

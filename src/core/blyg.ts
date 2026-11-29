@@ -58,7 +58,7 @@ export type CommittedReadResult = { ok: true; committed: CommittedBlyg } | { ok:
 
 /**
  * An ISO timestamp as a string. Obsidian's YAML writer leaves timestamps unquoted (`blyg_created: 2026-10-01T10:32:16.835Z`),
- * and a YAML 1.1 parser (js-yaml) reads those back as Date objects, a YAML 1.2 parser as strings. Accept both.
+ * and a YAML 1.1 parser (as in Obsidian) reads those back as Date objects, a YAML 1.2 parser as strings. Accept both.
  */
 function timestampText(value: unknown): string | undefined {
   if (typeof value === "string") return value;

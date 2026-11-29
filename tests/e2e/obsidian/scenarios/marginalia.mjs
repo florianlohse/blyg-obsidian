@@ -99,9 +99,17 @@ await runScenario({ data }, async (s) => {
   check(live.some((m) => /Jo replied to this/.test(m.label) && /First paragraph/.test(m.line)), `Jo's reply, which quotes the first paragraph, has its marker there: a reply is a \`stub\`, not a \`transclusion\` (${JSON.stringify(live)})`);
   check(live.some((m) => /Lia quoted this/.test(m.label) && /Third paragraph/.test(m.line)), `Lia's passage, of a blyg the owner does not follow (read from the peek's HTML), has its marker at the end of the third paragraph (${JSON.stringify(live)})`);
   check(live.length === 4, `exactly four marks (${live.length})`);
-  const under = await page.evaluate(() => [...document.querySelectorAll(".workspace-leaf.mod-active .blyg-marginalia-mark")].map((e) => [e.textContent, getComputedStyle(e).textDecorationLine, getComputedStyle(e).textDecorationStyle]));
-  console.log("OBSERVED underlines:", JSON.stringify(under));
-  check(under.some((u) => u[0] === "ants leave traces for others" && /underline/.test(u[1]) && u[2] === "dotted") && under.some((u) => u[0] === "First paragraph of the note"), `the quoted words found as written are underlined (dotted) (${JSON.stringify(under)})`);
+  // The mark is a dotted 1 px line in the accent colour under the quoted words (a bottom border, not a styled text-decoration: the scanner flags that); `accent` is the colour as the page resolves it.
+  const under = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--text-accent)";
+    document.body.appendChild(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    return [...document.querySelectorAll(".workspace-leaf.mod-active .blyg-marginalia-mark")].map((e) => { const cs = getComputedStyle(e); return [e.textContent, cs.borderBottomStyle, cs.borderBottomWidth, cs.borderBottomColor === accent]; });
+  });
+  console.log("OBSERVED marks:", JSON.stringify(under));
+  check(under.some((u) => u[0] === "ants leave traces for others" && u[1] === "dotted" && u[2] === "1px" && u[3] === true) && under.some((u) => u[0] === "First paragraph of the note"), `the quoted words found as written are underlined (a dotted accent line) (${JSON.stringify(under)})`);
   check(live.filter((m) => /Mo quoted this/.test(m.label)).length === 1 && !under.some((u) => /SECOND/i.test(u[0] ?? "") && u[0] !== "ants leave traces for others"), "Mo's quote, which matches only with the case relaxed, has a count at the paragraph end and no underline");
   const tapSize = await page.evaluate(() => { const e = document.querySelector(".workspace-leaf.mod-active .blyg-marginalia-marker"); const a = getComputedStyle(e, "::after"); return { w: parseFloat(a.width), h: parseFloat(a.height) }; });
   check(tapSize.w >= 40 && tapSize.h >= 40, `a mark has a touch target of about 44 px (${JSON.stringify(tapSize)})`);

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import yaml from "js-yaml";
+import * as yaml from "yaml";
 import { describe, expect, it } from "vitest";
 import { checkRelease } from "../../scripts/release-check.mjs";
 
@@ -80,7 +80,7 @@ describe("the release workflows keep their locks", () => {
 
   it("release-on-merge.yml only plans on a push to main, dispatches release.yml and nothing else, and honours the off-switch", () => {
     const yml = read("release-on-merge.yml");
-    const wf = yaml.load(yml) as Wf;
+    const wf = yaml.parse(yml) as Wf;
     expect(wf.on).toEqual({ push: { branches: ["main"] } });
     expect(wf.permissions).toEqual({ contents: "read", "pull-requests": "read", actions: "write" });
     expect(wf.concurrency).toEqual({ group: "release-on-merge", "cancel-in-progress": false });
@@ -98,19 +98,19 @@ describe("the release workflows keep their locks", () => {
   });
 
   it("release.yml: a pull request or a dispatch with two inputs (version, sha); read-only by default; the only write permission is in the publish job", () => {
-    const wf = yaml.load(read("release.yml")) as Wf;
+    const wf = yaml.parse(read("release.yml")) as Wf;
     expect(Object.keys(wf.on).sort()).toEqual(["pull_request", "workflow_dispatch"]);
     expect(Object.keys((wf.on["workflow_dispatch"] as { inputs: object }).inputs)).toEqual(["version", "sha"]);
     expect(wf.permissions).toEqual({ contents: "read" });
-    expect(Object.keys(wf.jobs).sort()).toEqual(["publish", "verify"]);
+    expect(Object.keys(wf.jobs).sort()).toEqual(["attest", "publish", "verify"]);
     expect(wf.jobs["verify"]?.permissions).toEqual({ contents: "read", "pull-requests": "read", issues: "read", checks: "read" }); // read only: the release gate reads the pull request and its checks
     expect(wf.jobs["publish"]?.permissions).toEqual({ contents: "write" });
-    expect(wf.jobs["publish"]?.needs).toBe("verify");
+    expect(wf.jobs["publish"]?.needs).toEqual(["verify", "attest"]); // no release without the attestation of the verified files
   });
 
   it("release.yml: publishing needs the variable, a dispatch, main and the environment; it builds nothing and tags the verified commit", () => {
     const yml = read("release.yml");
-    const wf = yaml.load(yml) as Wf;
+    const wf = yaml.parse(yml) as Wf;
     const publish = wf.jobs["publish"]!;
     expect(publish.if).toContain("vars.PUBLIC_RELEASE_ENABLED == 'true'");
     expect(publish.if).toContain("github.event_name == 'workflow_dispatch'");

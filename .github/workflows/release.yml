@@ -6,6 +6,9 @@ name: Release
 #   * workflow_dispatch  -> the RELEASE, normally started by release-on-merge.yml when the maintainer merges the pull request "Release x.y.z" (do not start it by hand).
 #                           Same checks, strict, plus lint and tests. Then, ONLY IF the publish job is enabled, a draft release with the three files is created at the
 #                           verified commit and published.
+# PROVENANCE: the `attest` job signs the verified main.js, manifest.json and styles.css (GitHub's artifact attestation, the official pinned action) BEFORE they are published;
+# `publish` needs it and re-checks that the bytes it ships are the ones attested. The job runs no repository code and installs nothing: it only downloads the verify job's artifact
+# and holds the OIDC and attestation permissions, which no other job has. Check a release afterwards: docs/RELEASING.md.
 # THE PUBLISH IS OFF UNLESS the repository variable PUBLIC_RELEASE_ENABLED is exactly "true" (anything else is the emergency off-switch), the run is on main, and the
 # environment `public-release` (restricted to main) allows it. The only write permission in this file is in the publish job. No secret is needed to publish: the
 # release is made with the run's own token. The leak scan reads the secret PRIVATE_NEEDLES (a fork pull request has none and is scanned with the generic list only).
@@ -125,12 +128,49 @@ jobs:
           path: dist/blyg
           retention-days: 7
 
+  attest:
+    # The same switch as publish. It runs nothing from the repository (no checkout, no npm): it downloads the files the verify job built and verified, checks they are the
+    # three release files, and has GitHub attest exactly those bytes (SLSA build provenance, signed through the run's OIDC identity, stored with the repository).
+    # The only job with `id-token` and `attestations` write; it cannot create a release.
+    if: ${{ vars.PUBLIC_RELEASE_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.files.outputs.digest }}
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        with:
+          name: release-assets
+          path: assets
+      - name: Check that these are the verified release files
+        id: files
+        run: |
+          for f in main.js manifest.json styles.css; do [ -s "assets/$f" ] || { echo "assets/$f is missing: the verify job's build did not reach this job." >&2; exit 1; }; done
+          [ "$(jq -r .version assets/manifest.json)" = "$VERSION" ] || { echo "The built manifest does not say $VERSION." >&2; exit 1; }
+          [ "$(jq -r .id assets/manifest.json)" = "blyg" ] || { echo "The built manifest's id is not blyg." >&2; exit 1; }
+          [ "$(ls assets | wc -l)" = "3" ] || { echo "assets holds more than the three release files." >&2; exit 1; }
+          echo "digest=$(cd assets && sha256sum main.js manifest.json styles.css | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Attest the release files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8   # v4.2.2
+        with:
+          subject-path: |
+            assets/main.js
+            assets/manifest.json
+            assets/styles.css
+
   publish:
     # OFF unless PUBLIC_RELEASE_ENABLED is exactly "true". This job builds nothing: it ships the files the job above verified, and runs no npm step, so the write
     # token never sits in the environment of code from a dependency. Order: a DRAFT release with the files (fails early on a duplicate), then it is published
     # (only then does the tag appear, at the verified commit).
     if: ${{ vars.PUBLIC_RELEASE_ENABLED == 'true' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: verify
+    needs: [verify, attest]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: public-release   # restricted to main in the repository settings
@@ -149,7 +189,10 @@ jobs:
           name: release-assets
           path: assets
       - name: Check that the verified files are what is about to ship
+        env:
+          ATTESTED: ${{ needs.attest.outputs.digest }}
         run: |
+          [ "$(cd assets && sha256sum main.js manifest.json styles.css | sha256sum | cut -d' ' -f1)" = "$ATTESTED" ] || { echo "The files to ship are not the files that were attested." >&2; exit 1; }
           for f in main.js manifest.json styles.css; do [ -s "assets/$f" ] || { echo "assets/$f is missing: the verify job's build did not reach this job." >&2; exit 1; }; done
           [ "$(jq -r .version assets/manifest.json)" = "$VERSION" ] || { echo "The built manifest does not say $VERSION." >&2; exit 1; }
           [ "$(jq -r .id assets/manifest.json)" = "blyg" ] || { echo "The built manifest's id is not blyg." >&2; exit 1; }

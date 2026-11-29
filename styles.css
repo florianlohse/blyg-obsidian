@@ -615,9 +615,9 @@
 .blyg-reader-header.is-busy .blyg-reader-refresh { opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) { .blyg-reader-status.is-busy::before { animation: none; border-right-color: currentColor; } }
 /* the owner's font for a post's content in the text view (the interface keeps Obsidian's); the same stacks as ui/readerFonts.ts, which a test keeps in step */
-.blyg-reader.is-font-serif .blyg-reader-body { font-family: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
-.blyg-reader.is-font-sans .blyg-reader-body { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-.blyg-reader.is-font-mono .blyg-reader-body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.blyg-reader.is-font-serif .blyg-reader-body { font-family: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
+.blyg-reader.is-font-sans .blyg-reader-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.blyg-reader.is-font-mono .blyg-reader-body { font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
 .blyg-reader-ownitem { margin-top: var(--size-2-2); font-style: italic; }
 .blyg-reader-ownitem.is-empty { display: none; }
 
@@ -796,8 +796,8 @@
 .blyg-reader-olderrow { text-align: center; padding: var(--size-4-3) 0; }
 /* "Blygs I follow" (HK7) */
 /* A text link that is a real button (keyboard, screen reader): no box, no fill, small and muted, like the status line next to it. */
-body button.blyg-linkbtn { background: transparent; border: 0; box-shadow: none; height: auto; min-height: 0; padding: 0; margin: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: var(--font-normal); text-decoration: underline; text-decoration-color: var(--background-modifier-border); text-underline-offset: 2px; cursor: pointer; }
-body button.blyg-linkbtn:hover, body button.blyg-linkbtn:focus-visible { color: var(--text-normal); background: transparent; box-shadow: none; text-decoration-color: currentColor; }
+body button.blyg-linkbtn { background: transparent; border: 0; box-shadow: none; height: auto; min-height: 0; padding: 0; margin: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: var(--font-normal); text-decoration: underline; cursor: pointer; }
+body button.blyg-linkbtn:hover, body button.blyg-linkbtn:focus-visible { color: var(--text-normal); background: transparent; box-shadow: none; }
 body button.blyg-linkbtn:disabled { opacity: 0.5; cursor: default; }
 .blyg-reader-statusend { grid-column: 3; grid-row: 1; justify-self: end; display: flex; align-items: baseline; gap: var(--size-4-2); min-width: 0; white-space: nowrap; }
 /* Under a post of a blyg that is not followed: one small muted line, cut at its end when the screen is narrow; the link stays. */
@@ -841,9 +841,9 @@ button.blyg-daily-headline { font-weight: var(--font-semibold); font-size: var(-
 
 /* The digest as a newspaper (src/ui/DigestView.ts). New class names only; the type follows the reader's font setting like ui/readerFonts.ts. */
 .blyg-daily { --blyg-paper-rule: color-mix(in srgb, var(--text-normal) 30%, var(--background-primary)); }
-.blyg-daily.is-font-serif { font-family: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
-.blyg-daily.is-font-sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-.blyg-daily.is-font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.blyg-daily.is-font-serif { font-family: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
+.blyg-daily.is-font-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.blyg-daily.is-font-mono { font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
 .blyg-daily-masthead { text-align: center; border-top: 4px double var(--blyg-paper-rule); border-bottom: 1px solid var(--blyg-paper-rule); padding: var(--size-4-3) 0 var(--size-4-2); margin-bottom: var(--size-4-2); }
 .blyg-daily-masthead h1.blyg-daily-date { font-size: calc(var(--font-text-size, 16px) * 1.7); line-height: 1.2; margin: 0; }
 .blyg-daily-kicker { color: var(--text-muted); font-size: var(--font-ui-smaller); letter-spacing: 0.12em; text-transform: uppercase; margin-top: var(--size-2-2); }
@@ -861,9 +861,9 @@ button.blyg-daily-link.blyg-daily-who { font-weight: var(--font-semibold); font-
 .blyg-daily-how summary { color: var(--text-muted); font-size: var(--font-ui-smaller); cursor: pointer; }
 /* The digest, second pass (src/ui/DigestView.ts): stories, Mixed bag, spinner. New class names only (a stale stylesheet must not fight them). Headlines are buttons, which do not inherit the font by themselves. */
 button.blyg-story-headline { font-family: inherit; font-size: calc(var(--font-text-size, 16px) * 1.5); line-height: 1.2; font-weight: var(--font-bold); letter-spacing: -0.005em; }
-button.blyg-story-headline.blyg-story-font-serif { font-family: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
-button.blyg-story-headline.blyg-story-font-sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-button.blyg-story-headline.blyg-story-font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+button.blyg-story-headline.blyg-story-font-serif { font-family: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
+button.blyg-story-headline.blyg-story-font-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+button.blyg-story-headline.blyg-story-font-mono { font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
 .blyg-story-summary { margin-top: var(--size-2-2); font-size: calc(var(--font-text-size, 16px) * 0.9); line-height: 1.5; color: color-mix(in srgb, var(--text-normal) 82%, var(--background-primary)); }
 .blyg-story-credit { margin-top: var(--size-4-2); font-style: italic; }
 .blyg-story-mixed { border-top: 1px solid var(--background-modifier-border); }
@@ -921,7 +921,7 @@ button.blyg-daily-link.blyg-story-line { display: block; font-weight: var(--font
 button.blyg-daily-link.blyg-toc-row { display: flex; align-items: baseline; gap: var(--size-2-2); width: 100%; padding: var(--size-2-1) 0; font-weight: var(--font-semibold); font-size: var(--font-ui-small); }
 .blyg-toc-name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .blyg-toc-leader { flex: 1 1 1.5em; min-width: 1.5em; border-bottom: 2px dotted var(--text-faint); transform: translateY(-0.2em); }
-.blyg-toc-count { flex: none; white-space: nowrap; font-size: var(--font-ui-smaller); text-align: right; color: var(--text-muted); font-weight: var(--font-normal); font-variant-numeric: tabular-nums; font-family: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
+.blyg-toc-count { flex: none; white-space: nowrap; font-size: var(--font-ui-smaller); text-align: right; color: var(--text-muted); font-weight: var(--font-normal); font-variant-numeric: tabular-nums; font-family: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
 .blyg-toc-summary { color: var(--text-muted); font-size: var(--font-ui-smaller); cursor: pointer; }
 .blyg-reader-digestchip { white-space: normal; overflow-wrap: anywhere; }
 
@@ -976,8 +976,7 @@ body { --blyg-read-text: var(--text-muted); }
 button.blyg-mark.is-read svg { fill: var(--interactive-accent); stroke: var(--text-on-accent); }
 /* DG19: a story never takes the accent colour, open or pressed. A press is shown in type only: underlined, in lighter text; no tap highlight. */
 .blyg-story button { -webkit-tap-highlight-color: transparent; }
-.blyg-story > button.blyg-story-headline:active, .blyg-story > button.blyg-story-summary:active,
-.blyg-story:has(> button.blyg-story-summary:active) > button.blyg-story-headline { color: var(--text-muted); text-decoration: underline; }
+.blyg-story > button.blyg-story-headline:active, .blyg-story > button.blyg-story-summary:active { color: var(--text-muted); text-decoration: underline; }
 button.blyg-daily-link:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 2px; border-radius: 0; }
 /* the posts of an unfolded story: light rows indented under the headline with a left hairline (a thin vertical rule, not a box) */
 .blyg-story .blyg-daily-members { margin: var(--blyg-sp-2) 0 0 var(--blyg-sp-1); padding-left: var(--blyg-sp-3); border-left: var(--blyg-hair); }
@@ -1113,7 +1112,7 @@ body button.blyg-menurow[disabled] { opacity: 0.6; cursor: default; }
 .blyg-passage-modal .blyg-passage-back { align-self: flex-start; background: transparent; box-shadow: none; padding: 0 var(--size-4-2); height: 32px; border-radius: var(--radius-s); color: var(--text-accent); }
 .blyg-passage-empty { padding: var(--size-4-4) 0; color: var(--text-muted); }
 .blyg-passage-toast-open { margin-left: var(--size-4-2); }
-.blyg-marginalia-mark { text-decoration: underline dotted var(--text-accent); text-underline-offset: 3px; }
+.blyg-marginalia-mark { border-bottom: 1px dotted var(--text-accent); }
 .blyg-marginalia-marker.is-count { margin-left: 1px; padding: 0 var(--size-2-2); min-width: 0; background: none; border-radius: 0; position: relative; }
 .blyg-marginalia-marker { position: relative; }
 .blyg-marginalia-marker::after { content: ""; position: absolute; inset: -12px -16px; } /* a 44 px touch target around the small mark */
@@ -1140,7 +1139,7 @@ body:not(.is-mobile) .blyg-passage-dock-send { flex: 0 0 auto; padding-inline: c
 
 /* The date is the control for older editions: a button that looks like the date, with a small ▾ at the end of its last line; the list opens under the bar. */
 .blyg-daily-bar { position: sticky; }
-button.blyg-daily-datebtn { all: unset; cursor: pointer; display: inline; color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; }
+button.blyg-daily-datebtn { appearance: none; -webkit-appearance: none; background: none; border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; width: auto; min-width: 0; height: auto; min-height: 0; display: inline; align-items: normal; justify-content: normal; vertical-align: baseline; text-align: inherit; text-transform: none; text-decoration: none; text-rendering: inherit; white-space: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; font: inherit; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
 button.blyg-daily-datebtn:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 .blyg-daily-datemark { color: var(--text-muted); font-family: var(--font-interface); font-size: 0.7em; font-weight: 400; margin-left: 0.3em; vertical-align: 0.12em; }
 .blyg-daily-editions { display: none; position: absolute; top: 100%; left: 0; right: 0; max-width: min(24rem, 100%); max-height: 60vh; overflow-x: hidden; overflow-y: auto; z-index: 6; box-sizing: border-box; margin-top: var(--size-4-1); padding: var(--size-4-1) var(--size-4-3); font-family: var(--font-interface); background: var(--background-primary); border: 1px solid var(--background-modifier-border-hover); box-shadow: var(--shadow-s); }

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import yaml from "js-yaml";
+import * as yaml from "yaml";
 import { describe, expect, it } from "vitest";
 import { prBodyProblems, sectionText } from "../../scripts/check-pr-body.mjs";
 import { buildRelease, bumpVersion, classifyPr, insertChangelogSection, renderPrBody, TICKS, unticked } from "../../scripts/release-notes.mjs";
@@ -14,7 +14,7 @@ describe("issue forms and the security policy (public repo intake, issues only)"
   const vanilla = ["bug", "documentation", "duplicate", "enhancement", "good first issue", "help wanted", "invalid", "question", "wontfix", "accessibility"];
   type Field = { type: string; id?: string; attributes?: Record<string, unknown>; validations?: { required?: boolean } };
   type Form = { name: string; description: string; labels?: string[]; body: Field[] };
-  const forms = ["bug_report.yml", "feature_request.yml"].map((f) => ({ f, form: yaml.load(read(`.github/ISSUE_TEMPLATE/${f}`)) as Form }));
+  const forms = ["bug_report.yml", "feature_request.yml"].map((f) => ({ f, form: yaml.parse(read(`.github/ISSUE_TEMPLATE/${f}`)) as Form }));
 
   it("each form has a name, a description, vanilla labels and fields with unique ids", () => {
     for (const { f, form } of forms) {
@@ -36,7 +36,7 @@ describe("issue forms and the security policy (public repo intake, issues only)"
     expect(options.every((o) => o.required === true)).toBe(true);
   });
   it("blank issues stay possible (questions), and the policy says how to report privately and where tokens live", () => {
-    expect((yaml.load(read(".github/ISSUE_TEMPLATE/config.yml")) as { blank_issues_enabled: boolean }).blank_issues_enabled).toBe(true);
+    expect((yaml.parse(read(".github/ISSUE_TEMPLATE/config.yml")) as { blank_issues_enabled: boolean }).blank_issues_enabled).toBe(true);
     const policy = read("SECURITY.md");
     expect(policy).toContain("Report a vulnerability");
     expect(policy).toContain("keychain");
@@ -71,7 +71,7 @@ describe("every pull request declares a user-facing note and device steps (M2 P4
     const tpl = readFileSync(new URL("../../.github/pull_request_template.md", import.meta.url), "utf8");
     expect(tpl).toContain("## User-facing note");
     expect(tpl).toContain("## Device steps");
-    const wf = yaml.load(readFileSync(new URL("../../.github/workflows/pr-declares.yml", import.meta.url), "utf8")) as { on: { pull_request: { branches: string[]; types: string[] } }; permissions: Record<string, string> };
+    const wf = yaml.parse(readFileSync(new URL("../../.github/workflows/pr-declares.yml", import.meta.url), "utf8")) as { on: { pull_request: { branches: string[]; types: string[] } }; permissions: Record<string, string> };
     expect(wf.on.pull_request.branches).toEqual(["main"]);
     expect(wf.on.pull_request.types).toContain("edited");
     expect(wf.permissions).toEqual({ contents: "read" });
@@ -146,7 +146,7 @@ describe("preparing a release from the merged pull requests (M2 P3)", () => {
   });
 
   it("the tick-check workflow runs on pull requests into main and re-runs when the body is edited", () => {
-    const wf = yaml.load(readFileSync(new URL("../../.github/workflows/release-pr-ticked.yml", import.meta.url), "utf8")) as { on: { pull_request: { branches: string[]; types: string[] } }; permissions: Record<string, string> };
+    const wf = yaml.parse(readFileSync(new URL("../../.github/workflows/release-pr-ticked.yml", import.meta.url), "utf8")) as { on: { pull_request: { branches: string[]; types: string[] } }; permissions: Record<string, string> };
     expect(wf.on.pull_request.branches).toEqual(["main"]);
     expect(wf.on.pull_request.types).toContain("edited");
     expect(wf.permissions).toEqual({ contents: "read" });

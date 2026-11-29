@@ -248,6 +248,8 @@ Publishing needs an explicit tap and shows a preview. If something cannot be che
 cap, ambiguous ids, a link to a private note), the send is refused before any network call. Published ids are permanent:
 withdrawing an item leaves an end note and never deletes the address.
 
+Where the plugin looks through your vault's notes and when it touches the clipboard (always a button or a command of yours, never in the background) is listed in [docs/DATA-ACCESS.md](docs/DATA-ACCESS.md).
+
 ## Help, issues
 
 Open an issue on this repository. Please leave tokens out of anything you paste; the plugin's messages never contain one.
