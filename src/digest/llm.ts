@@ -88,14 +88,24 @@ export interface TrailRecord {
   cost?: number | null;
   /** The request bodies exactly as sent (never the key: it is only in a header), kept for the last BODIES_KEPT runs so they can be read afterwards. Plugin storage only. */
   bodies?: string[];
+  /** The run's event log (what was planned, sent and answered, what became of every proposed group), one line each, kept like `bodies`. No key, no post text; the answers are the model's own words. */
+  log?: string[];
 }
+
+/** A line of the event log, at most this long (an answer is kept up to 6000 characters); at most LOG_LINES_MAX lines per run. */
+export const LOG_LINE_MAX = 7000;
+export const LOG_LINES_MAX = 200;
+export const logClock = (t: number): string => new Date(t).toLocaleTimeString([], { hour12: false });
 
 /** How many runs keep the text of what they sent. */
 export const BODIES_KEPT = 3;
 
-/** Remove every stored request body ("Clear stored requests"). */
+/** Remove every stored request body and event log ("Clear stored requests"). */
 export function clearBodies(store: LlmStore): void {
-  for (const t of store.trail) delete t.bodies;
+  for (const t of store.trail) {
+    delete t.bodies;
+    delete t.log;
+  }
 }
 
 /** What the person agreed to: where the posts go. Plugin storage only. */
@@ -148,6 +158,7 @@ export function parseStore(raw: unknown): LlmStore {
           ...(typeof x.tokens === "number" ? { tokens: x.tokens } : {}),
           ...(typeof x.cost === "number" || x.cost === null ? { cost: x.cost } : {}),
           ...(Array.isArray(x.bodies) ? { bodies: x.bodies.filter((b): b is string => typeof b === "string") } : {}),
+          ...(Array.isArray(x.log) ? { log: x.log.filter((l): l is string => typeof l === "string").slice(0, LOG_LINES_MAX).map((l) => l.slice(0, LOG_LINE_MAX)) } : {}),
         });
       }
     }
@@ -519,10 +530,17 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
   if (missing.length === 0 && !needSections) return { written, sections: pre.cached, status: plan.length === 0 && pre.cached === null ? "nothing-to-send" : "ok" };
 
   const key = (deps.getKey() ?? "").trim();
+  // The run's event log (shown in "Show what the digest sent"): plain lines, no key, no post text.
+  const log: string[] = [];
+  const ev = (line: string): void => void log.push(`${logClock(deps.now())} ${line}`);
+  ev(`${opts.resort ? "re-sort" : "write"}${opts.confirm === false ? " (automatic)" : ""}: ${clusters.length} stories, ${spec.singles.length} single posts; stories still to write: ${missing.length}; sections request needed: ${needSections ? "yes" : "no"}; model ${model}`);
   const trail = (rec: Omit<TrailRecord, "at" | "model" | "host">, host: string): void => {
     store.trail = [{ at: deps.now(), model, host, ...rec }, ...store.trail].slice(0, TRAIL_MAX);
     store.trail.forEach((t, i) => {
-      if (i >= BODIES_KEPT) delete t.bodies;
+      if (i >= BODIES_KEPT) {
+        delete t.bodies;
+        delete t.log;
+      }
     });
   };
   const fail = async (e: LlmError, host: string, reqs: readonly BuiltRequest[] = []): Promise<Outcome> => {
@@ -544,7 +562,8 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
   const postIds = reqs.flatMap((r) => r.items.flatMap((i) => i.postIds));
   const stats = { postIds, clusters: est.stories, chars: reqs.reduce((k, r) => k + r.chars, 0), requests: est.requests + est.sectionRequests };
   const cancelled = async (): Promise<Outcome> => {
-    trail({ status: "cancelled", ...stats }, est.host);
+    ev("cancelled before anything was sent");
+    trail({ status: "cancelled", ...stats, log }, est.host);
     await deps.save(store).catch(() => undefined);
     return { written, status: "cancelled", note: "Nothing was sent." };
   };
@@ -560,6 +579,7 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
     await deps.save(store).catch(() => undefined);
   }
   if (opts.confirm !== false && !(await deps.confirm(est))) return cancelled();
+  ev(`sending: ${est.requests + est.sectionRequests} request${est.requests + est.sectionRequests === 1 ? "" : "s"} planned (${est.requests} for story texts, ${est.sectionRequests} for sections)`);
 
   let usedTokens = 0;
   let firstError: LlmError | null = null;
@@ -600,6 +620,7 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
       sections = r.sections;
       sectionsNote = r.note;
       sentBodies.push(...r.bodies);
+      log.push(...r.log);
       stats.chars += r.chars;
       stats.postIds.push(...r.sentSingles);
       stats.requests = reqs.length + r.bodies.length;
@@ -613,11 +634,13 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
   const cost = usedTokens > 0 ? estimateCost(model, usedTokens * (est.inputTokens / est.tokens), usedTokens * (est.outputTokens / est.tokens)) : est.cost;
   if (answered === 0 && firstError) {
     const note = redact(firstError.message, [key]);
-    trail({ status: "failed", ...stats, note, tokens, cost, ...(sentBodies.length ? { bodies: sentBodies } : {}) }, est.host);
+    ev(`failed: ${note}`);
+    trail({ status: "failed", ...stats, note, tokens, cost, log, ...(sentBodies.length ? { bodies: sentBodies } : {}) }, est.host);
     await deps.save(store).catch(() => undefined);
     return { written, status: "failed", note };
   }
-  trail({ status: "sent", ...stats, tokens, cost, bodies: sentBodies, ...(firstError ? { note: redact(firstError.message, [key]) } : {}) }, est.host);
+  ev(`done: ${tokens} tokens${firstError ? `; stopped early: ${redact(firstError.message, [key])}` : ""}${sectionsNote ? `; ${sectionsNote}` : ""}`);
+  trail({ status: "sent", ...stats, tokens, cost, bodies: sentBodies, log, ...(firstError ? { note: redact(firstError.message, [key]) } : {}) }, est.host);
   await deps.save(store).catch(() => undefined);
   const left = est.stories - answered;
   const storyNote = firstError ? `${left} of ${est.stories} stories could not be written: ${redact(firstError.message, [key])}` : left > 0 ? `${left} of ${est.stories} stories came back without a headline.` : undefined;

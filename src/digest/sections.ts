@@ -223,6 +223,15 @@ export function plainLine(raw: unknown, author: string): string {
   return t.length <= MAX_LINE_CHARS ? t : cutWords(t, MAX_LINE_CHARS);
 }
 
+/** What became of one group the answer proposed, for the event log. `positions` are 1-based as in the request; `verdict` is "accepted" or the reason it was refused. */
+export interface GroupVerdict {
+  listed: number;
+  positions: number[];
+  section?: string;
+  line: string;
+  verdict: string;
+}
+
 /** One section as read from an answer: the items in it as 0-based positions among the stories and the single posts of THAT request. */
 export interface Placement {
   name: string;
@@ -254,7 +263,7 @@ const asIds = (v: unknown, count: number, seen: Set<number>): number[] => {
  * a new name is taken only while there is room for it. Unknown numbers are dropped, a number in two sections stays in the first, a forgotten item goes to
  * "Other", names are plain text and capped.
  */
-export function readPlacement(text: string, nStories: number, nSingles: number, known?: readonly string[], authors: readonly string[] = [], keys: ReadonlyArray<string | null | undefined> = []): Placement[] {
+export function readPlacement(text: string, nStories: number, nSingles: number, known?: readonly string[], authors: readonly string[] = [], keys: ReadonlyArray<string | null | undefined> = [], onGroup?: (v: GroupVerdict) => void): Placement[] {
   if (stopReasonOf(text) === "max_tokens") throw new CutOffError();
   const answer = answerText(text);
   const parsed = jsonObjectIn(answer);
@@ -268,11 +277,11 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
   const hasOther = (known ?? []).some((k) => lower(k) === lower(OTHER_NAME));
   const room = known ? MAX_SECTIONS - known.length - (hasOther ? 0 : 1) : Infinity;
   let added = 0;
-  const rawGroups: Array<{ pos: number[]; line: string }> = [];
+  const rawGroups: Array<{ pos: number[]; line: string; listed: number }> = [];
   for (const e of list as Array<{ name?: unknown; about?: unknown; stories?: unknown; posts?: unknown; groups?: unknown }>) {
     for (const g of Array.isArray(e?.groups) ? (e.groups as Array<{ posts?: unknown; line?: unknown }>) : []) {
       const pos = [...new Set((Array.isArray(g?.posts) ? (g.posts as unknown[]) : []).flatMap((x) => (typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= nSingles ? [x - 1] : [])))];
-      rawGroups.push({ pos, line: plainAbout(g?.line) });
+      rawGroups.push({ pos, line: plainAbout(g?.line), listed: Array.isArray(g?.posts) ? (g.posts as unknown[]).length : 0 });
     }
     const stories = asIds(e?.stories, nStories, seenS);
     // A single post is a number, or {"id": number, "line": text}; the line is kept only when it passes plainLine for that post's author.
@@ -330,7 +339,16 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
   for (const g of rawGroups) {
     const home = out.find((s) => g.pos.length > 0 && g.pos.every((i) => s.singles.includes(i)));
     const who = new Set(g.pos.map((i) => keys[i] ?? null));
-    if (home && g.pos.length >= MIN_GROUP && g.pos.every((i) => !grouped.has(i)) && who.size === 1 && !who.has(null) && g.line !== "") {
+    const why =
+      g.pos.length < MIN_GROUP ? `only ${g.pos.length} usable post number${g.pos.length === 1 ? "" : "s"} (at least ${MIN_GROUP} needed)`
+      : !home ? "the members are not all in one section"
+      : g.pos.some((i) => grouped.has(i)) ? "a member is already in another group"
+      : who.has(null) ? "a member has no author name from its blyg"
+      : who.size !== 1 ? "the members are not all by one author identity (blyg, name and author page)"
+      : g.line === "" ? "no usable line"
+      : "";
+    onGroup?.({ listed: g.listed, positions: g.pos.map((i) => i + 1), ...(home ? { section: home.name } : {}), line: g.line, verdict: why === "" ? "accepted" : why });
+    if (why === "" && home) {
       g.pos.forEach((i) => grouped.add(i));
       (home.groups ??= []).push({ singles: [...g.pos].sort(asc), line: g.line });
     }
