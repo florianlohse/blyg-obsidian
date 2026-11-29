@@ -102,10 +102,10 @@ describe("the release workflows keep their locks", () => {
     expect(Object.keys(wf.on).sort()).toEqual(["pull_request", "workflow_dispatch"]);
     expect(Object.keys((wf.on["workflow_dispatch"] as { inputs: object }).inputs)).toEqual(["version", "sha"]);
     expect(wf.permissions).toEqual({ contents: "read" });
-    expect(Object.keys(wf.jobs).sort()).toEqual(["publish", "verify"]);
+    expect(Object.keys(wf.jobs).sort()).toEqual(["attest", "publish", "verify"]);
     expect(wf.jobs["verify"]?.permissions).toEqual({ contents: "read", "pull-requests": "read", issues: "read", checks: "read" }); // read only: the release gate reads the pull request and its checks
     expect(wf.jobs["publish"]?.permissions).toEqual({ contents: "write" });
-    expect(wf.jobs["publish"]?.needs).toBe("verify");
+    expect(wf.jobs["publish"]?.needs).toEqual(["verify", "attest"]); // no release without the attestation of the verified files
   });
 
   it("release.yml: publishing needs the variable, a dispatch, main and the environment; it builds nothing and tags the verified commit", () => {

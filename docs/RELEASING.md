@@ -66,6 +66,19 @@ On the release pull request the same checks run as warnings (the "Release gate" 
 
 Not covered by the gate, by design: whether the preview you confirmed is true (it is your statement, bound to a SHA and tree), and released-asset attestations (a preview cannot show them).
 
+## Provenance of a release (attestations)
+
+Every release's `main.js`, `manifest.json` and `styles.css` are attested by GitHub (build provenance, signed through the workflow run's identity) **before** they are published. The `attest` job of `release.yml` does only that: it downloads the files the `verify` job built and checked, confirms they are exactly the three release files, and attests them with the official action (pinned by commit). It runs no repository code and installs nothing, and it is the only job with the OIDC and attestation permissions. `publish` needs it and re-checks that the bytes it ships are the attested ones; a failed attestation means no release. Nothing is rebuilt after verification.
+
+Check a release by hand after it is out (`<owner>/<repo>` is this repository, `x.y.z` the version):
+
+```bash
+gh release download x.y.z --repo <owner>/<repo> --dir release-check
+for f in main.js manifest.json styles.css; do gh attestation verify "release-check/$f" --repo <owner>/<repo> --signer-workflow <owner>/<repo>/.github/workflows/release.yml; done
+```
+
+Each line must end with the verification succeeded, naming the `release.yml` workflow. A preview scan of a branch cannot show this: only a published release carries attestations. Releases before the first attested one (up to 1.1.1) have none.
+
 ## Guards on every push
 
 This repository is public, so every push is a publication. `public-guard.yml` scans the files, the pull request title and body, commit messages and what each commit added, against the generic list in `.github/release/public-needles.txt` and a private list held as a repository secret, and runs gitleaks (pinned, checksummed). A red scan is fixed at its cause, never by editing the scan. Before pushing, run the same scan locally (`AGENTS.md`).
