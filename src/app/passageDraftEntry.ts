@@ -3,11 +3,12 @@
 // opened for editing and nothing is published. A selection with a captured quote becomes a thread with the quote intact; a fragment cannot hold one, and a quote that
 // the selection cuts is never half taken: the writer is asked first (planSelection/decideDraft). Where the draft came from is kept in the plugin's storage, never in the
 // draft, so no private path or position can reach a published item.
-import { MarkdownView, moment, normalizePath, Notice, type App, type Editor, type Plugin, type TFile } from "obsidian";
+import { MarkdownView, normalizePath, Notice, type App, type Editor, type Plugin, type TFile } from "obsidian";
 import { newItemRoute } from "../core/routes";
 import type { BlygSettings } from "../settings/schema";
 import { askBeforeDrafting, type AskOption } from "../ui/PassageAskModal";
 import { expandTemplate, newItemText, templatePath, type ItemKind } from "./itemTemplate";
+import { templateClock } from "./momentFormat";
 import { decideDraft, planSelection, readOrigins, withOrigin, wordsHash, type DraftOption, type DraftOrigin } from "./passageDraft";
 import { PM } from "./passageMessages";
 import { newItemName } from "./threadCommands";
@@ -131,8 +132,7 @@ export async function createDraft(app: App, settings: BlygSettings, sourcePath: 
     if (tpath !== null) {
       const file = vault.getFileByPath(tpath) ?? app.metadataCache.getFirstLinkpathDest(tpath, "");
       if (!file || file.extension !== "md") return refuse(PM.draftTemplateMissing(setting));
-      const m = moment(now);
-      template = expandTemplate(await vault.read(file), { title: name, date: (f) => m.format(f ?? "YYYY-MM-DD"), time: (f) => m.format(f ?? "HH:mm") });
+      template = expandTemplate(await vault.read(file), { title: name, ...templateClock(now) });
     }
     const composed = newItemText({ kind, template, body });
     if (!composed.ok) return refuse(PM.draftTemplateProblem);

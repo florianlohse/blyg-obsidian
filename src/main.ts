@@ -1,4 +1,4 @@
-import { debounce, MarkdownView, moment, normalizePath, Notice, Plugin, type Editor, type TAbstractFile, type TFile, type WorkspaceLeaf } from "obsidian";
+import { debounce, MarkdownView, normalizePath, Notice, Plugin, type Editor, type TAbstractFile, type TFile, type WorkspaceLeaf } from "obsidian";
 import { activeBranch, activeChannel, describeTarget } from "./app/publishSettings";
 import { buildImportDeps, runStudioLookup, runStudioReplyTarget, runStudioHoppers, runTakeHoppers, runDeleteDraft, runFetchQuotable, runPublish, runPull, runRepost, runStudioFacts, runStudioQuotable, runStudioSearch, runStudioWarnings, runWithdraw, type AppEnv, buildStudio } from "./app/run";
 import { watchCommit } from "./app/deploy";
@@ -9,6 +9,7 @@ import { createDataWatch } from "./app/dataWatch";
 import { createDeployMemory } from "./app/deployMemory";
 import { TM } from "./app/threadMessages";
 import { expandTemplate, newItemText, templatePath, type ItemKind, type TemplateProblem } from "./app/itemTemplate";
+import { templateClock } from "./app/momentFormat";
 import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, newItemName, pickerCandidates, quoteBlock, quoteBlockOf, renamedForThread, passageFromSelection, replyBody, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
 import { localKind } from "./core/blyg";
 import { isBlygId } from "./core/ids";
@@ -1185,12 +1186,7 @@ export default class BlygPlugin extends Plugin {
       return null;
     }
     try {
-      const m = moment(now);
-      const text = expandTemplate(await vault.read(file), {
-        title,
-        date: (fmt) => m.format(fmt ?? "YYYY-MM-DD"),
-        time: (fmt) => m.format(fmt ?? "HH:mm"),
-      });
+      const text = expandTemplate(await vault.read(file), { title, ...templateClock(now) });
       return { text };
     } catch (err) {
       this.logger().warn(`reading the template failed: ${err instanceof Error ? err.message : String(err)}`);
