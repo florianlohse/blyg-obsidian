@@ -8,6 +8,21 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ## [Unreleased]
 
+## [1.1.2] — 2026-11-29
+
+A quality release: nothing new to use, a few small look changes, and a trust improvement.
+
+### Changed
+
+- **Fonts.** On Apple devices the Serif option now uses Iowan Old Style or Georgia where it used the system serif, and the Monospace option uses SF Mono or Menlo. The choice of font in the reader and the Daily is unchanged, and no font is downloaded.
+- **Small touches.** Link buttons are underlined in the muted text colour. In the Daily, pressing a story's summary now underlines the summary itself (it no longer also dims the headline). The dotted line under words others quoted is drawn as a thin border.
+- **Dates in templates.** The dates and times a template fills in (`{{date}}`, `{{time}}`, with your own moment.js format) go through one checked code path; nothing changes for you.
+
+### Trust
+
+- **Build provenance.** The three files of a release (`main.js`, `manifest.json`, `styles.css`) are now attested by GitHub before they are published, so you can check that a download comes from this repository's release workflow: `gh attestation verify main.js --repo <owner>/<repo>`.
+- **What the plugin reads.** A new page lists where the plugin looks through your vault's notes and when it touches the clipboard (always a button or a command of yours): `docs/DATA-ACCESS.md`.
+
 ## [1.1.1] — 2026-11-28
 
 ### Fixed
