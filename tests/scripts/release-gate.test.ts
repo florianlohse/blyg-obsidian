@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import yaml from "js-yaml";
+import * as yaml from "yaml";
 import { describe, expect, it } from "vitest";
 import { NEWEST_JOB, REQUIRED_JOBS, releaseGate, type CheckRun, type GateInput } from "../../scripts/release-gate.mjs";
 
@@ -121,7 +121,7 @@ describe("release gate: dry run on a pull request", () => {
 
 describe("the workflows actually enforce the gate", () => {
   type Job = { needs?: string | string[]; if?: string; "continue-on-error"?: boolean; steps?: { name?: string; run?: string; uses?: string; if?: string; "continue-on-error"?: boolean }[]; permissions?: Record<string, string> };
-  const load = (f: string) => yaml.load(readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8")) as { on: { workflow_dispatch?: { inputs: Record<string, { required?: boolean }> } }; jobs: Record<string, Job> };
+  const load = (f: string) => yaml.parse(readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8")) as { on: { workflow_dispatch?: { inputs: Record<string, { required?: boolean }> } }; jobs: Record<string, Job> };
   const release = load("release.yml");
   const ci = load("ci.yml");
   const onMerge = load("release-on-merge.yml");

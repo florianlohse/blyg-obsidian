@@ -1,6 +1,7 @@
 // R3 core: snapshots and links as committed YAML, the bump rule, labels, the closure walk, and the committed-kind rules.
 import { readFileSync } from "node:fs";
-import yaml from "js-yaml";
+import * as yaml from "yaml";
+import { OBSIDIAN_YAML } from "../world";
 import { describe, expect, it } from "vitest";
 import { decideBlygPublish, decideWithdraw, readCommittedBlyg, type CommittedBlyg } from "../../src/core/blyg";
 import { buildBlygFileText, extractFrontmatterBlock } from "../../src/core/frontmatter";
@@ -34,7 +35,7 @@ const source = (over: Partial<SourceEntry> = {}): SourceEntry => ({
   ...over,
 });
 
-const parseBlock = (yamlText: string): Record<string, unknown> => yaml.load(yamlText) as Record<string, unknown>;
+const parseBlock = (yamlText: string): Record<string, unknown> => yaml.parse(yamlText, OBSIDIAN_YAML) as Record<string, unknown>;
 
 describe("yamlQuote", () => {
   const nasty = [

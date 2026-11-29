@@ -2,7 +2,10 @@
 // and a deterministic clock and random source. GitHub is reached through the plugin's real http adapter and contents
 // client, so those are exercised too. Mirrors the fakes in reference/legacy-macro/test-obsidian-macro.mjs.
 import { createHash } from "node:crypto";
-import yaml from "js-yaml";
+import * as yaml from "yaml";
+
+/** Obsidian's YAML reader leaves unquoted timestamps as Date objects (the behaviour js-yaml 4 had by default): the core schema plus the timestamp tag. */
+export const OBSIDIAN_YAML: yaml.SchemaOptions = { customTags: ["timestamp"] };
 import { createContentsClient } from "../src/github/contents";
 import { createGithubHttp, type GithubHttp, type RawRequest, type RawResponse } from "../src/platform/http";
 import type { NoteRef, SiteReader, VaultPort, Yaml } from "../src/platform/ports";
@@ -15,8 +18,8 @@ export const b64 = (text: string): string => Buffer.from(text, "utf8").toString(
 export const fromB64 = (s: string): string => Buffer.from(s, "base64").toString("utf8");
 
 export const jsYaml: Yaml = {
-  parse: (s) => yaml.load(s),
-  stringify: (o) => yaml.dump(o, { lineWidth: -1 }),
+  parse: (s) => yaml.parse(s, OBSIDIAN_YAML) as unknown,
+  stringify: (o) => yaml.stringify(o, { ...OBSIDIAN_YAML, lineWidth: 0 }),
 };
 
 /** The route table of the legacy macro, as plugin settings (test data; a user's real values live in their settings). */
@@ -158,11 +161,11 @@ export function makeWorld(init: { vault?: Record<string, string>; repo?: Record<
     read: (note) => Promise.resolve(world.local.get(note.path) ?? ""),
     blygId: (note) => {
       const block = extractBlock(world.local.get(note.path) ?? "");
-      return block ? (yaml.load(block) as { blyg_id?: unknown } | undefined)?.blyg_id : undefined;
+      return block ? (yaml.parse(block, OBSIDIAN_YAML) as { blyg_id?: unknown } | undefined)?.blyg_id : undefined;
     },
     frontmatterValue: (note, key) => {
       const block = extractBlock(world.local.get(note.path) ?? "");
-      return block ? (yaml.load(block) as Record<string, unknown> | undefined)?.[key] : undefined;
+      return block ? (yaml.parse(block, OBSIDIAN_YAML) as Record<string, unknown> | undefined)?.[key] : undefined;
     },
     // Obsidian resolves a link name to a note by its file name (with or without ".md"), anywhere in the vault.
     resolveLink: (target) => {
@@ -180,10 +183,10 @@ export function makeWorld(init: { vault?: Record<string, string>; repo?: Record<
       if (world.failStamp) return Promise.reject(new Error("disk full"));
       const text = world.local.get(note.path) ?? "";
       const block = extractBlock(text);
-      const fm = (block ? yaml.load(block) : {}) as Record<string, unknown>;
+      const fm = (block ? yaml.parse(block, OBSIDIAN_YAML) : {}) as Record<string, unknown>;
       const body = block === null ? text : text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
       fn(fm);
-      world.local.set(note.path, `---\n${yaml.dump(fm, { lineWidth: -1 })}---\n${body}`);
+      world.local.set(note.path, `---\n${yaml.stringify(fm, { ...OBSIDIAN_YAML, lineWidth: 0 })}---\n${body}`);
       return Promise.resolve();
     },
   };
@@ -237,7 +240,7 @@ export async function tapWithdraw(world: World, path: string): Promise<Outcome> 
 export const repoText = (world: World, path: string): string | undefined => world.repo.get(path)?.text;
 export const has = (notices: string[], re: RegExp): boolean => notices.some((n) => re.test(n));
 export const frontmatterOf = (text: string): Record<string, unknown> =>
-  yaml.load(/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "") as Record<string, unknown>;
+  yaml.parse(/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "", OBSIDIAN_YAML) as Record<string, unknown>;
 
 /** Serve an item document for `id` on the site, the way the site's own build would (version and kind from the committed file). */
 export function deploy(world: World, id: string, html: string, over: Record<string, unknown> = {}): void {
