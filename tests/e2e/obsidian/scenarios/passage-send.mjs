@@ -56,10 +56,11 @@ await runScenario({ data }, async (s) => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [c] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await wait(400);
+    await s.settleModals(); // a window the tap closed slides out first (250 ms in Obsidian 1.14, 413 ms in 1.15): act only when it is gone
     return true;
   };
   const noticeText = () => pg.evaluate(() => [...activeDocument.querySelectorAll(".notice")].map((n) => n.textContent ?? ""));
-  const modal = () => pg.evaluate(() => { const m = activeDocument.querySelector(".blyg-passage-modal"); return m ? { text: m.textContent ?? "", rows: [...m.querySelectorAll(".blyg-passage-row .blyg-passage-name")].map((e) => e.textContent), groups: [...m.querySelectorAll(".blyg-passage-group")].map((e) => e.textContent), chips: [...m.querySelectorAll(".blyg-passage-chip")].map((e) => e.textContent), confirm: m.querySelector(".blyg-passage-confirm")?.textContent ?? null, confirmDisabled: m.querySelector(".blyg-passage-confirm")?.disabled ?? null, wide: m.scrollWidth > m.clientWidth + 1 } : null; });
+  const modal = () => pg.evaluate(() => { const m = [...activeDocument.querySelectorAll(".blyg-passage-modal")].at(-1); return m ? { text: m.textContent ?? "", rows: [...m.querySelectorAll(".blyg-passage-row .blyg-passage-name")].map((e) => e.textContent), groups: [...m.querySelectorAll(".blyg-passage-group")].map((e) => e.textContent), chips: [...m.querySelectorAll(".blyg-passage-chip")].map((e) => e.textContent), confirm: m.querySelector(".blyg-passage-confirm")?.textContent ?? null, confirmDisabled: m.querySelector(".blyg-passage-confirm")?.disabled ?? null, wide: m.scrollWidth > m.clientWidth + 1 } : null; });
   const selectPassage = (words) => pg.evaluate((w) => {
     const body = document.querySelector(".blyg-reader-surface .blyg-reader-body");
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
@@ -176,7 +177,7 @@ await runScenario({ data }, async (s) => {
   // ---- an unpublished fragment cannot hold a quote: asked before writing; converting is offered
   await pg.evaluate(() => { window.app.plugins.plugins.blyg.settings.passages.folders = "Reading\nIdeas\nBlyg"; });
   await pg.keyboard.press("Escape");
-  await wait(300);
+  await s.settleModals();
   await selectPassage(SENT);
   await eventually(() => pg.evaluate(() => document.querySelector(".blyg-passage-dock-send")));
   await tap(".blyg-passage-dock-send");
