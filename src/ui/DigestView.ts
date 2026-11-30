@@ -88,6 +88,10 @@ const FETCHING = "Fetching new posts…";
 const WRITING = "Writing the texts…";
 const AI_OFF = "AI off: grouped, texts not written";
 const COULD_NOT_CHECK = "Could not check your blygs.";
+/** An edition page with none of the day's posts on this device: before any Refresh it says what to do (the Refresh does everything else), while one runs it says it is loading. */
+const EMPTY_PROMPT = "None of today's posts are on this device yet. Tap Refresh to load them.";
+const EMPTY_LOADING = "Loading today's posts…";
+const EMPTY_NOTHING = "Nothing new in this edition yet.";
 const stamp = (t: number): string => new Date(t).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
 const timeOnly = (t: number): string => new Date(t).toLocaleTimeString(undefined, { timeStyle: "short" });
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -140,6 +144,10 @@ export class BlygDailyView extends ItemView {
   /** True while the edition is not made yet because another device may still be delivering it: no automatic write then. */
   private checking = false;
   private unwatchSync: (() => void) | null = null;
+  /** True once a Refresh (or a read of the saved list by it) has answered on this page: an empty edition then says "Nothing new", before that it asks for a Refresh. */
+  private refreshed = false;
+  /** The note of an edition page with no posts, kept so a Refresh can change what it says in place. */
+  private emptyEl: HTMLElement | null = null;
   constructor(leaf: WorkspaceLeaf, private readonly host: DigestHost) {
     super(leaf);
   }
@@ -242,11 +250,13 @@ export class BlygDailyView extends ItemView {
     const run = ++this.runs;
     this.setWorking(true);
     this.setLine(FETCHING, true);
+    this.paintEmpty(EMPTY_LOADING);
     try {
       if (!this.host.refresh) return void (await this.refreshSaved(run));
       const got = await this.host.refresh({ held: this.list, alive: () => run === this.runs && this.contentEl.isConnected, status: (t) => this.setLine(t.replace(/^Checking blygs/, "Fetching new posts"), true) });
       if (run !== this.runs || (!got.ok && got.cancelled)) return;
       if (!got.ok) return this.setLine(got.message || COULD_NOT_CHECK);
+      this.refreshed = true;
       const { model } = await this.makeModel(got.list, Date.now(), true);
       if (run !== this.runs) return;
       const n = this.added.size;
@@ -258,8 +268,18 @@ export class BlygDailyView extends ItemView {
     } catch {
       if (run === this.runs) this.setLine(COULD_NOT_CHECK);
     } finally {
-      if (run === this.runs) this.setWorking(false);
+      if (run === this.runs) {
+        this.setWorking(false);
+        this.paintEmpty(this.refreshed ? EMPTY_NOTHING : EMPTY_PROMPT); // a Refresh that did not answer leaves the page as it was
+      }
     }
+  }
+  /** Change what the empty page says, in place (no redraw). */
+  private paintEmpty(text: string): void {
+    const el = this.emptyEl;
+    if (!el || el.isConnected === false) return;
+    el.empty();
+    el.createSpan({ text });
   }
   /** The command palette's "Write the digest" and "Re-sort digest sections" (the header has one update action, the refresh icon). The AI layer's consent and ceiling rules apply as before. */
   async writeFromCommand(resort: boolean): Promise<void> {
@@ -314,6 +334,7 @@ export class BlygDailyView extends ItemView {
   private async refreshSaved(run: number): Promise<void> {
     const list = await this.host.loadList();
     if (run !== this.runs || !list) return this.setLine("There is no saved list to read yet.");
+    this.refreshed = true;
     const { model } = await this.makeModel(list, list.savedAt, true);
     this.setLine(this.fetched(undefined, this.added.size));
     if (run === this.runs) this.render(model);
@@ -430,6 +451,7 @@ export class BlygDailyView extends ItemView {
     this.savedPainters = [];
     this.order = [];
     this.refreshBtns = [];
+    this.emptyEl = null;
     publishPlacement(undefined, null); // set again by a page with sections
     root.empty();
     for (const f of ["default", "serif", "sans", "mono"] as const) root.toggleClass(`is-font-${f}`, f === this.host.font());
@@ -467,7 +489,8 @@ export class BlygDailyView extends ItemView {
 
   private draw(root: HTMLElement, m: DailyModel): void {
     if (m.postCount === 0 && m.letters.length === 0 && m.corrections.length === 0 && m.retractions.length === 0) {
-      root.createDiv({ cls: "blyg-daily-empty", text: "Nothing new in this edition yet." });
+      this.emptyEl = root.createDiv({ cls: "blyg-daily-empty" });
+      this.emptyEl.createSpan({ text: this.refreshed ? EMPTY_NOTHING : EMPTY_PROMPT });
       return;
     }
     const sections = this.usableSections(m);
