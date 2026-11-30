@@ -525,6 +525,7 @@ await runScenario({ data }, async (s) => {
   await page.evaluate(() => window.app.commands.executeCommandById("app:reload")).catch(() => {});
   await wait(2500);
   await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins.plugins.blyg, undefined, { timeout: 90000 });
+  await wait(3000);
   await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-daily"));
   await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-reader"));
   await visible(".blyg-reader-header .blyg-modeswitch");
