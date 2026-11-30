@@ -107,18 +107,18 @@
     "bus-2"
    ]
   ],
-  "groups": [],
-  "notGrouped": [
+  "groups": [
    {
+    "author": null,
     "posts": [
      "note-1",
      "note-2",
      "note-3"
     ],
-    "kind": "no-author",
-    "why": "Three short notes from one blyg that read like a series, but none names an author; a group needs an author from metadata, so they stay singles."
+    "summary": "Three short notes from one blyg that names no author"
    }
   ],
+  "notGrouped": [],
   "sections": [
    {
     "name": "Local",

@@ -35,7 +35,8 @@ export interface CorpusEdition {
     /** Each connected story as the ids of its posts. */
     stories: string[][];
     /** Same-author related singles that SHOULD read as one group, with one acceptable summary line. */
-    groups: Array<{ author: string; posts: string[]; summary: string }>;
+    /** author null: the posts name none, so the blyg stands in as the author. */
+    groups: Array<{ author: string | null; posts: string[]; summary: string }>;
     /** Tempting groupings that must NOT happen. `kind` names the trap. */
     notGrouped: Array<{ posts: string[]; kind: string; why: string }>;
     /** One acceptable arrangement into sections (not the only one): stories by the id of their first post, singles by id. */
@@ -70,7 +71,7 @@ export function postsOf(e: CorpusEdition, opts: { images?: boolean; upTo?: 1 | 2
   });
 }
 
-/** The groups the rule makes from an edition's reference sections: in every section except Other, one author (one blyg and name) with three or more single posts. Each as a sorted list of ids. */
+/** The groups the rule makes from an edition's reference sections: in every section except Other, one author (one blyg and name; a post that names none is by its blyg) with three or more single posts. Each as a sorted list of ids. */
 export function groupsByRule(e: CorpusEdition): string[][] {
   const by = new Map<string, CorpusPost>(e.posts.map((p) => [p.id, p]));
   const out: string[][] = [];
@@ -79,8 +80,7 @@ export function groupsByRule(e: CorpusEdition): string[][] {
     const buckets = new Map<string, string[]>();
     for (const id of s.posts) {
       const p = by.get(id) as CorpusPost;
-      if (p.author === null) continue;
-      const k = `${p.blyg}|${p.author}`;
+      const k = `${p.blyg}|${p.author ?? ""}`;
       buckets.set(k, [...(buckets.get(k) ?? []), id]);
     }
     for (const ids of buckets.values()) if (ids.length >= 3) out.push([...ids].sort());

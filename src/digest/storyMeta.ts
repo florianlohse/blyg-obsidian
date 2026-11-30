@@ -9,11 +9,13 @@ export const authorOf = (p: ReadingPost): string => (p.authorName ?? "").trim() 
 
 /**
  * Who wrote a post, as identity rather than as a name: the blyg it comes from, the author's name and the author's own page. Two people can share a display name, so a
- * name alone never decides that two posts have one author. null when the post names no author (the blyg's title is not an author): such a post is never grouped.
+ * name alone never decides that two posts have one author. A post that names no author is by the blyg itself: the page already shows the blyg's title as its author, and a blyg
+ * whose posts carry no author name (a one-person blyg that never set one) must still group. null only when the post says neither who wrote it nor which blyg it came from.
  */
-export const authorKey = (p: ReadingPost): string | null =>
-  (p.authorName ?? "").trim() === "" ? null : [p.origin ?? p.subscriptionId, (p.authorName ?? "").trim().toLowerCase(), p.authorUrl ?? ""].join("|");
-
+export const authorKey = (p: ReadingPost): string | null => {
+  const blyg = p.origin || p.subscriptionId;
+  return blyg ? [blyg, (p.authorName ?? "").trim().toLowerCase(), p.authorUrl ?? ""].join("|") : null;
+};
 /** A term worth showing: not a number, not an address, not a lone character. */
 const isKeyword = (t: string): boolean => t.length >= 3 && !/\d/.test(t) && !/^(https?|www)\b|[./:@]/i.test(t);
 

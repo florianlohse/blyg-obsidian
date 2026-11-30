@@ -64,11 +64,13 @@ export interface SectionSingle {
   id: string;
   author: string;
   excerpt: string;
-  /** The author's identity from item metadata (authorKey); never sent. Absent or null: the post is never grouped. */
+  /** The author's identity from item metadata (authorKey: the blyg stands in when no author is named); never sent. Absent or null: the post is never grouped. */
   key?: string | null;
+  /** The post names no author (the blyg's title stands in for it on the page, and the blyg for its identity). Only for the event log. */
+  unnamed?: boolean;
 }
 
-export const singleOf = (p: ReadingPost): SectionSingle => ({ id: p.remoteId, author: authorOf(p), excerpt: ownWords(p), key: authorKey(p) });
+export const singleOf = (p: ReadingPost): SectionSingle => ({ id: p.remoteId, author: authorOf(p), excerpt: ownWords(p), key: authorKey(p), unnamed: (p.authorName ?? "").trim() === "" });
 
 /** A section: a plain name, the stories in it as 0-based positions in the stories that were sent, and the single posts in it as post ids (absent: none). */
 export interface Section {
@@ -365,7 +367,7 @@ export function readPlacement(text: string, nStories: number, nSingles: number, 
       g.pos.length < MIN_GROUP ? `only ${g.pos.length} usable post number${g.pos.length === 1 ? "" : "s"} (at least ${MIN_GROUP} needed)`
       : !home ? "the members are not all in one section"
       : g.pos.some((i) => grouped.has(i)) ? "a member is already in another group"
-      : who.has(null) ? "a member has no author name from its blyg"
+      : who.has(null) ? "a member says neither who wrote it nor which blyg it came from"
       : who.size !== 1 ? "the members are not all by one author identity (blyg, name and author page)"
       : g.line === "" ? "no usable line"
       : "";
