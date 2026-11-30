@@ -489,12 +489,15 @@ await runScenario({ data }, async (s) => {
     read: document.querySelectorAll(".blyg-daily .blyg-is-read").length,
     editions: [...new Set((await window.app.vault.adapter.list(d)).files.map((f) => /\/ed-(\d+)\./.exec(f)?.[1]).filter(Boolean))].sort(),
   }), dir);
+  // (after a restart the workspace can hold an older, hidden reader leaf too: only the visible switch counts)
+  const visible = (sel) => page.waitForFunction((q) => [...document.querySelectorAll(q)].some((e) => e.offsetParent !== null), sel, { timeout: 20000 });
+  const pressVisible = (sel, label) => page.evaluate(([q, l]) => [...document.querySelectorAll(q)].filter((b) => b.offsetParent !== null).find((b) => b.textContent === l)?.click(), [sel, label]);
   const tripToFeed = async () => {
-    await page.evaluate(() => [...document.querySelectorAll(".blyg-daily .blyg-modebtn")].find((b) => b.textContent === "Feed").click());
-    await page.waitForSelector(".blyg-reader-header .blyg-modeswitch", { timeout: 20000 });
+    await pressVisible(".blyg-daily .blyg-modebtn", "Feed");
+    await visible(".blyg-reader-header .blyg-modeswitch");
     await wait(2500);
-    await page.evaluate(() => [...document.querySelectorAll(".blyg-reader-header .blyg-modebtn")].find((b) => b.textContent === "Digest").click());
-    await page.waitForSelector(".blyg-daily .blyg-modeswitch", { timeout: 20000 });
+    await pressVisible(".blyg-reader-header .blyg-modebtn", "Digest");
+    await visible(".blyg-daily .blyg-modeswitch");
     await wait(2500);
   };
   const rfCold = await pageNow();
