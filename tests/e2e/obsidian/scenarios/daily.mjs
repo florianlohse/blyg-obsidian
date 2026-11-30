@@ -511,7 +511,7 @@ await runScenario({ data }, async (s) => {
   check(rfRead.read === rfBack.read + 1, `a post marked read shows its read mark (${rfBack.read} then ${rfRead.read})`);
   await tripToFeed();
   const rfAfter = await pageNow();
-  check(rfAfter.heads.includes(EDITED) && JSON.stringify(rfAfter.heads) === JSON.stringify(rfRead.heads) && rfAfter.read === rfRead.read && JSON.stringify(rfAfter.editions) === JSON.stringify(rfRead.editions), `rfAfter reading first: Feed and back keeps the edited headline, the read mark and the edition (${JSON.stringify([rfAfter, rfRead])})`);
+  check(rfAfter.heads.includes(EDITED) && JSON.stringify(rfAfter.heads) === JSON.stringify(rfRead.heads) && rfAfter.read === rfRead.read && JSON.stringify(rfAfter.editions) === JSON.stringify(rfRead.editions), `after reading first: Feed and back keeps the edited headline, the read mark and the edition (${JSON.stringify([rfAfter, rfRead])})`);
   // Put everything back (the edition file, the AI setting) so the steps below measure the page they always measured; the reader is open, as they found it.
   await page.evaluate(([f, text]) => window.app.vault.adapter.write(f, text), [own, ownText]);
   await page.evaluate((d) => { window.app.plugins.plugins.blyg.settings.digest = d; }, digestBefore);
