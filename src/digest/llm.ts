@@ -16,6 +16,7 @@ import { addTokens, parseTally, type TokenTally } from "./budget";
 import { estimateCost, formatCost } from "./prices";
 import { authorOf } from "./storyMeta";
 import { cutAtBoundary } from "./truncate";
+import { sendWithOneRetry } from "./transportRetry";
 import { buildSectionsRequest, parseSectionsCache, singleOf, type Section, type SectionsEntry } from "./sections";
 import { NEUTRAL, VOICE_VERSION, voiceId, voiceLine } from "./editors";
 import { cachedPass, estimatePass, runSectionPass, sectionsPrecheck, type ExistingSections, type PassEstimate, type PassSpec } from "./sectionPass";
@@ -449,6 +450,8 @@ export interface LlmDeps {
   load: () => Promise<LlmStore>;
   save: (store: LlmStore) => Promise<void>;
   now: () => number;
+  /** Waits before the one retry of a request that got no answer (tests pass an instant one). Absent: a real wait (RETRY_DELAY_MS). */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface Outcome {
@@ -590,9 +593,9 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
       sentBodies.push(req.body);
       let res;
       try {
-        res = await deps.transport({ url: req.url, method: "POST", headers: req.headers, body: req.body, contentType: "application/json" });
+        res = await sendWithOneRetry(deps.transport, { url: req.url, method: "POST", headers: req.headers, body: req.body, contentType: "application/json" }, { key, note: (t) => ev(`story request ${sentBodies.length}: ${t}`), ...(deps.sleep ? { sleep: deps.sleep } : {}) });
       } catch {
-        throw new LlmError("offline", "The provider could not be reached. Are you offline?");
+        throw new LlmError("offline", "The provider could not be reached, also on a second try. Are you offline?");
       }
       if (res.status < 200 || res.status >= 300) throw mapFailure(res.status, res.headers, key);
       usedTokens += usageOf(res.text) ?? Math.ceil(((req.system ?? SYSTEM_PROMPT).length + req.chars) / 4) + req.items.length * OUT_TOKENS_PER_GROUP;

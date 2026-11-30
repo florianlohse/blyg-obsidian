@@ -94,6 +94,78 @@ describe("the section pass's event log", () => {
     expect(r.log.join("\n")).toMatch(/group line proposed \(3 listed, posts [\d,]+, section Home\): accepted · "Notes to self"/);
     expect(r.log.join("\n")).toMatch(/groups: Home: The notes blyg, 3 posts, with a line/);
   });
+  describe("a request that gets no answer (dropped connection, network change)", () => {
+    const flaky = (script: Array<string | { status: number }>) => { // the string "drop" stands for a rejected request, any other string is the model's answer
+      const calls: RawRequest[] = [];
+      const waits: number[] = [];
+      const transport = async (r: RawRequest) => {
+        calls.push(r);
+        const next = script.shift();
+        if (next === undefined) throw new Error("script ran out");
+        if (next === "drop") throw new Error(`socket hang up (${KEY})`);
+        return typeof next === "string" ? wrap(next) : { status: next.status, headers: {}, text: "{}" };
+      };
+      const go = (inp: ReturnType<typeof inputs>) => runSectionPass({ transport, now: () => NOW, sleep: async (ms) => { waits.push(ms); } }, settings, KEY, emptyStore(), "claude-haiku-5-5", inp.written, { singles: inp.singles.map(singleOf), existing: null, resort: false });
+      return { calls, waits, go };
+    };
+
+    it("is sent once more after a wait; the answer of the second try is used, the log says what happened, and the request is listed once", async () => {
+      const f = flaky(["drop", answer(i)]);
+      const r = await f.go(i);
+      expect(f.calls).toHaveLength(2);
+      expect(f.calls[1]?.body).toBe(f.calls[0]?.body);
+      expect(f.waits).toEqual([4000]);
+      expect(r.bodies).toHaveLength(1); // "show what the digest sent" does not list the same request twice
+      expect(r.sections?.length).toBeGreaterThanOrEqual(3);
+      expect(r.note).toBe(""); // a retry that worked is not an error
+      const t = r.log.join("\n");
+      expect(t).toMatch(/request 1: no answer \(socket hang up \(.*\)\); trying once more in 4 s/);
+      expect(t).toMatch(/request 1: HTTP 200/);
+      expect(t).not.toContain(KEY);
+      expect(t).toMatch(/result: 4 sections/);
+    });
+
+    it("fails as offline after the second try too, says so, and keeps the old placement or the front page", async () => {
+      const f = flaky(["drop", "drop"]);
+      const r = await f.go(i);
+      expect(f.calls).toHaveLength(2);
+      expect(r.sections).toBeNull();
+      expect(r.note).toMatch(/Sections could not be made: The provider could not be reached, also on a second try\. Are you offline\? Tried 1 request; a request that got no answer was sent a second time\. Showing the front page\./);
+      expect(r.log.join("\n")).toMatch(/no answer the second time either/);
+    });
+
+    it.each([401, 429, 500, 529])("an answer with status %i is not sent again", async (status) => {
+      const f = flaky([{ status }, answer(i)]);
+      const r = await f.go(i);
+      expect(f.calls).toHaveLength(1);
+      expect(f.waits).toEqual([]);
+      expect(r.note).not.toMatch(/second time/);
+    });
+
+    it("a later batch that drops once is retried on its own; earlier batches are not sent again", async () => {
+      const big = inputs("large-002");
+      const calls: RawRequest[] = []; // request 1 answers, request 2 drops once and then answers
+      const answerFor = (c: string): string => {
+        const ids = [...c.matchAll(/<post id="(\d+)"/g)].map((m) => Number(m[1]));
+        const stories = [...c.matchAll(/<story id="(\d+)"/g)].map((m) => Number(m[1]));
+        return JSON.stringify({ sections: [{ name: "A", stories, posts: ids.filter((_, k) => k % 3 === 0) }, { name: "B", stories: [], posts: ids.filter((_, k) => k % 3 === 1) }, { name: "C", stories: [], posts: ids.filter((_, k) => k % 3 === 2) }] });
+      };
+      let n = 0;
+      const transport = async (r: RawRequest) => {
+        calls.push(r);
+        n++;
+        if (n === 2) throw new Error("network changed"); // the second request's first try
+        return wrap(answerFor((JSON.parse(r.body ?? "{}") as { messages: Array<{ content: string }> }).messages[0]?.content ?? ""));
+      };
+      const r = await runSectionPass({ transport, now: () => NOW, sleep: async () => undefined }, settings, KEY, emptyStore(), "claude-haiku-5-5", big.written, { singles: big.singles.map(singleOf), existing: null, resort: false });
+      expect(calls).toHaveLength(3); // request 1, request 2 (dropped), request 2 again
+      expect(r.bodies).toHaveLength(2);
+      const placed = (r.sections ?? []).flatMap((s) => s.posts ?? []);
+      expect(new Set(placed).size).toBe(big.singles.length); // every single is placed once
+      expect(r.log.join("\n")).toMatch(/request 2: no answer \(network changed\); trying once more/);
+    });
+  });
+
   it("records an unusable answer and a refused request", async () => {
     expect((await run(i, "not json at all")).log.join("\n")).toMatch(/the answer could not be used \(.*\); (trying again|this batch is skipped)/);
     const refused = await runSectionPass({ transport: async () => ({ status: 429, headers: {}, text: "{}" }), now: () => NOW }, settings, KEY, emptyStore(), "claude-haiku-5-5", i.written, { singles: i.singles.map(singleOf), existing: null, resort: false });
