@@ -50,7 +50,11 @@ export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () 
   if (m.report && o.page) {
     const report = m.report;
     const page = o.page;
-    drawMenuRow(panel, { label: "Copy a report", opens: true, cls: "blyg-menu-report", title: "What the digest knows and shows, as text to paste when something looks wrong (counts and ids, no post text)", run: () => (o.fold(), report(page())) });
+    drawMenuRow(panel, { label: "Copy a report", opens: true, cls: "blyg-menu-report", title: "What the digest knows and shows, as text to paste when something looks wrong (counts and ids, no post text)", run: () => {
+      const facts = page(); // read before the menu folds: folding repaints the page, which must not hide an unpainted change from the report
+      o.fold();
+      report(facts);
+    } });
   }
   if (m.settings) {
     const open = m.settings;

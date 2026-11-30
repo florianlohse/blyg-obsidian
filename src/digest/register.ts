@@ -34,6 +34,8 @@ import { sharedStore, writeShared } from "./sync/aiWrite";
 import { deviceId } from "./sync/device";
 import { checkLines, syncLines } from "./sync/line";
 import { digestReport, type HostFacts, type PageFacts } from "./report";
+import { recordFactsOf } from "./reportFacts";
+import { MAX_KEY_BYTES } from "./sync/dataKey";
 import { seedSaved } from "../ui/readerStart";
 import { type EventRef } from "obsidian";
 import type { ShelfFacade } from "../app/shelfService";
@@ -293,12 +295,12 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     const s = llmSettings();
     return {
       version: plugin.manifest.version,
+      offsetMinutes: -new Date().getTimezoneOffset(),
+      key: { bytes: sync.ownKeyBytes(), cap: MAX_KEY_BYTES },
       deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes()),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,
-      record: rec
-        ? { id: rec.id, createdAt: rec.createdAt, stories: rec.stories.map((x) => ({ id: x.id, posts: x.posts, ...(x.textKey ? { textKey: x.textKey } : {}), ...(x.textPosts ? { textPosts: x.textPosts } : {}), ...(x.section ? { section: x.section } : {}) })), singles: rec.mixed.length, singlesSectioned: Object.keys(rec.postSections ?? {}).length, singlesLined: Object.keys(rec.postLines ?? {}).length, order: rec.sections ?? [], ...(rec.auto ? { auto: rec.auto.note ?? "" } : {}), ...(rec.editor ? { editor: rec.editor } : {}), ...(rec.usage ? { usage: rec.usage } : {}) }
-        : null,
+      record: recordFactsOf(rec),
       runs: st.trail.map((t) => ({ at: t.at, status: t.status, model: t.model, stories: t.clusters, posts: t.postIds.length, ...(t.requests !== undefined ? { requests: t.requests } : {}), ...(t.tokens !== undefined ? { tokens: t.tokens } : {}), ...(t.cost !== undefined ? { cost: t.cost } : {}), ...(t.note ? { note: t.note } : {}) })),
     };
   };

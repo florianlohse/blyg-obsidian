@@ -1,0 +1,84 @@
+// The invariant checks of the digest report (docs: the stability spike's "report v2"). Pure: the same function the tests run and the phone runs in "Copy a report".
+// Each check says ok, fail or n/a (an observation, or not computable) and a detail made of ids and counts only: never a post's text, an author's name or a key.
+import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
+
+export type Verdict = "ok" | "fail" | "n/a";
+export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "W-runs";
+export interface CheckLine {
+  id: CheckId;
+  verdict: Verdict;
+  detail: string;
+}
+
+/** The most sections a page may draw (the section vocabulary). */
+export const MAX_SECTIONS = 7;
+const SHOWN_IDS = 5;
+
+const ids = (xs: readonly string[]): string => xs.slice(0, SHOWN_IDS).join(",") + (xs.length > SHOWN_IDS ? ",…" : "");
+const withIds = (head: string, xs: readonly string[]): string => (xs.length ? `${head} ids=${ids(xs)}` : head);
+const utc = (t: number): string => `${new Date(t).toISOString().slice(0, 16).replace("T", " ")}Z`;
+const line = (id: CheckId, verdict: Verdict, detail: string): CheckLine => ({ id, verdict, detail });
+
+/** `page`: what the view drew; `record`: the edition as this device reads it; `list`: what this device holds; `host`: the runs. */
+export function digestChecks(page: PageFacts, record: RecordFacts | null, list: ListFacts | null, host: HostFacts): CheckLine[] {
+  const held = new Set(list?.ids ?? []);
+  const drawn = new Map(page.stories.map((s) => [s.id, s]));
+  const out: CheckLine[] = [];
+
+  // I1: saved text stays visible. A recorded story with text and at least one held member must be drawn as a story, with its saved text.
+  const withText = (record?.stories ?? []).filter((s) => s.textKey && s.posts.some((p) => held.has(p)));
+  if (!record || !list) {
+    out.push(line("I1-held", "n/a", record ? "no list on this device" : "no record"), line("I1-cap", "n/a", record ? "no list on this device" : "no record"));
+  } else {
+    const shown = withText.filter((s) => drawn.has(s.id));
+    const plain = shown.filter((s) => !drawn.get(s.id)?.written).map((s) => s.id);
+    out.push(line("I1-held", plain.length ? "fail" : "ok", withIds(`checked=${shown.length} bad=${plain.length}`, plain)));
+    const beyond = withText.filter((s) => !drawn.has(s.id)).map((s) => s.id);
+    out.push(line("I1-cap", beyond.length ? "fail" : "ok", withIds(`beyond=${beyond.length}`, beyond)));
+  }
+  if (!record || !list) out.push(line("I1-lines", "n/a", record ? "no list on this device" : "no record"));
+  else {
+    const drawnLines = new Set(page.drawnLines);
+    const singles = new Set(record.singleIds);
+    const need = record.linedIds.filter((p) => singles.has(p) && held.has(p));
+    const missing = need.filter((p) => !drawnLines.has(p));
+    out.push(line("I1-lines", missing.length ? "fail" : "ok", withIds(`checked=${need.length} missing=${missing.length}`, missing)));
+  }
+
+  // I4: the section vocabulary. The names drawn come from the record's order, and there are at most seven.
+  if (!page.sections || !record) out.push(line("I4-vocab", "n/a", page.sections ? "no record" : "plain page"));
+  else {
+    const order = new Set(record.order);
+    const outside = page.sections.filter((s) => !order.has(s.name)).length;
+    out.push(line("I4-vocab", outside > 0 || page.sections.length > MAX_SECTIONS ? "fail" : "ok", `drawn=${page.sections.length} limit=${MAX_SECTIONS} outside=${outside}`));
+  }
+
+  // I3: groups are an observation until the group increment: whole groups that are not drawn, and members this device does not hold.
+  if (!record) out.push(line("I3-groups", "n/a", "no record"));
+  else {
+    const drawnGroups = new Set((page.sections ?? []).flatMap((s) => s.groupIds));
+    const whole = record.groups.filter((g) => g.posts.every((p) => held.has(p)));
+    const undrawn = whole.filter((g) => !drawnGroups.has(g.id)).length;
+    const lost = record.groups.reduce((n, g) => n + g.posts.filter((p) => !held.has(p)).length, 0);
+    out.push(line("I3-groups", "n/a", `groups=${record.groups.length} all_held_not_drawn=${undrawn} members_not_held=${lost}`));
+  }
+
+  // I5: the inputs. Every recorded post is held, and the list reaches back to the edition's start.
+  if (!record || !list) out.push(line("I5-inputs", "n/a", record ? "no list on this device" : "no record"));
+  else {
+    const recorded = new Set([...record.stories.flatMap((s) => s.posts), ...record.singleIds]);
+    const missing = [...recorded].filter((p) => !held.has(p));
+    const reach = list.oldestObservedAt === null ? "oldest_minus_since_h=none" : `oldest_minus_since_h=${Math.round(((list.oldestObservedAt - page.since) / 3600_000) * 10) / 10}`;
+    out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap ? "yes" : "no"} ${reach}`));
+  }
+
+  // I6: a change of another device seen after the last paint was never drawn.
+  const { changeSeen, painted } = page.sync;
+  const stale = changeSeen !== null && (painted === null || changeSeen > painted);
+  out.push(line("I6-sync", stale ? "fail" : "ok", `change_seen=${changeSeen === null ? "none" : utc(changeSeen)} painted=${painted === null ? "none" : utc(painted)}`));
+
+  // W: the runs since the edition was made (an observation).
+  const since = record ? host.runs.filter((r) => r.at >= record.createdAt) : [];
+  out.push(line("W-runs", "n/a", `since_edition=${since.length} requests=${since.reduce((n, r) => n + (r.requests ?? 0), 0)} story_runs=${since.filter((r) => r.stories > 0).length}`));
+  return out;
+}

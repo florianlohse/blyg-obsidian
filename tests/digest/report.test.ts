@@ -74,16 +74,19 @@ const page = (over: Partial<PageFacts> = {}): PageFacts => ({
     { id: "s1abc", held: 2, heldIds: ["p2", "p3"], fresh: 0, written: true, headline: "Harbour lanterns lit early", section: "Garden" },
     { id: "s2def", held: 3, heldIds: ["q1", "q2", "q3"], fresh: 1, written: false, headline: "", section: "" },
   ],
-  sections: [{ name: "Garden", stories: 1, singles: 12, withLine: 10, groups: 1 }],
+  sections: [{ name: "Garden", stories: 1, singles: 12, withLine: 10, groups: 1, groupIds: ["g1"] }],
+  list: { ids: ["p2", "p3", "q1", "q2", "q3"], count: 180, cap: 200, oldestObservedAt: T - 20 * 3600_000, savedAt: T - 600_000, bytes: 150_000 },
+  drawnLines: [], sync: { changeSeen: null, painted: T },
+  posts: { inWindow: 180, v1: 170, v2: 8, more: 2, read: 40, revisedOlderThanSince: 5, backlog: [{ blyg: "a1b2c3", older: 7 }] },
   ...over,
 });
 const host = (over: Partial<HostFacts> = {}): HostFacts => ({
-  version: "1.2.3-dev.9",
+  version: "1.2.3-dev.9", offsetMinutes: 120, key: { bytes: 51_200, cap: 200_000 },
   deviceLines: ["This device · via digest folder · newest edition 2030-03-10 · file 2030-03-10 11:59", "Another device a1b2 · via settings file · newest edition 2030-03-10 · file 2030-03-10 11:30"],
   settings: { useAi: true, autoWrite: true, time: "07:00", model: "test-model", host: "api.example.com" },
   consentAt: T - 86_400_000,
   record: {
-    id: T - 5 * 3600_000, createdAt: T - 5 * 3600_000 + 60_000, singles: 113, singlesSectioned: 113, singlesLined: 100, order: ["Garden", "Other"], auto: "", editor: "plain",
+    id: T - 5 * 3600_000, createdAt: T - 5 * 3600_000 + 60_000, singles: 113, singlesSectioned: 113, singlesLined: 100, singleIds: [], linedIds: [], groups: [], order: ["Garden", "Other"], auto: "", editor: "plain",
     stories: [
       { id: "s1abc", posts: ["p1", "p2", "p3"], textKey: "0123456789abcdefghij|4|test-model", textPosts: ["p1", "p2", "p3"], section: "Garden" },
       { id: "s2def", posts: ["q1", "q2", "q3"] },
@@ -127,6 +130,43 @@ describe("the digest report text", () => {
   });
   it("holds no post text, author name or key (only what the facts carry)", () => {
     expect(text).not.toMatch(/sk-|<post|author/i);
+  });
+});
+
+const block = (t: string): string => t.slice(t.indexOf("Machine block"));
+
+describe("the checks in the report", () => {
+  const text = digestReport(page(), host(), T);
+  it("prints a check line per invariant, readable and in the machine block", () => {
+    expect(text).toContain("Checks");
+    expect(text).toMatch(/^check I1-held (ok|fail) /m);
+    expect(text).toMatch(/^check I1-cap /m);
+    expect(text).toMatch(/^check I5-inputs fail missing=/m);
+    expect(text).toMatch(/^check I6-sync ok /m);
+  });
+  it("prints the facts in key=value form: versions, backlog by hash, key size, list size, one time format", () => {
+    const b = block(text);
+    expect(b).toContain("facts: versions_v1=170");
+    expect(b).toContain("facts: versions_v2=8");
+    expect(b).toContain("facts: versions_more=2");
+    expect(b).toContain("facts: versions_revised_older_than_since=5");
+    expect(b).toContain("facts: backlog_a1b2c3=7");
+    expect(b).toContain("facts: key_bytes=51200");
+    expect(b).toContain("facts: key_cap=200000");
+    expect(b).toContain("facts: list_bytes=150000");
+    expect(b).toContain("facts: list_saved=2030-03-10 11:50Z");
+    expect(text.split("\n")[0]).toContain("UTC+02:00");
+  });
+  it("5. two reports of the same state are byte-identical in the machine block, apart from the clock", () => {
+    const later = digestReport(page(), host(), T + 90 * 60_000);
+    expect(later.split("\n")[0]).not.toBe(text.split("\n")[0]);
+    expect(block(later)).toBe(block(text));
+  });
+  it("6. a page with author names and post text in its sources carries neither into the report", () => {
+    const p = page({ stories: [{ id: "s1abc", held: 1, heldIds: ["p2"], fresh: 0, written: true, headline: "Harbour lanterns lit early", section: "Garden" }] });
+    const t = digestReport(p, host(), T);
+    for (const secret of ["Ann", "Writer", "Harbour tide lantern festival", "https://one.example.com"]) expect(t).not.toContain(secret);
+    expect(t).not.toContain("sub-");
   });
 });
 

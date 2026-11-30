@@ -6,12 +6,12 @@ const w = (fresh?: string[]): Written => ({ headline: "h", summary: "s", model: 
 
 describe("the note after a Write that had nothing to send", () => {
   it("no stories with several posts: says so and counts the single posts", () => {
-    expect(nothingToWriteNote({ status: "nothing-to-send" }, [], 0, 3)).toBe("Nothing to write. 3 single posts are in the Mixed bag; they get no AI text.");
+    expect(nothingToWriteNote({ status: "nothing-to-send" }, [], 0, 3)).toBe("Nothing to write. 3 single posts are not part of a story, so no story text is written for them.");
     expect(nothingToWriteNote({ status: "nothing-to-send" }, [], 0, 0)).toBe("Nothing to write. There are no stories with several posts yet.");
   });
   it("everything cached: says it is written, and mentions singles added since", () => {
     expect(nothingToWriteNote({ status: "ok" }, [w(), w([])], 2, 0)).toBe("Everything is already written.");
-    expect(nothingToWriteNote({ status: "ok" }, [w()], 1, 1)).toBe("Everything is already written. 1 single post is in the Mixed bag; it gets no AI text.");
+    expect(nothingToWriteNote({ status: "ok" }, [w()], 1, 1)).toBe("Everything is already written. 1 single post is not part of a story, so no story text is written for it.");
   });
   it("says nothing when a run really wrote something, or has its own note", () => {
     expect(nothingToWriteNote({ status: "ok" }, [w(), null], 2, 0)).toBe("");
