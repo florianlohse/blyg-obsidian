@@ -467,7 +467,9 @@ await runScenario({ data }, async (s) => {
   // ---- Record-first page (#335): one edited headline, a read mark and the edition survive a trip to the Feed and back, with and without reading first. The saved text is put in the
   // edition's record (the AI layer is on, no key and no request: a saved text is shown, never written here); every check compares the page before and rfAfter the trip.
   const own = (await page.evaluate(async (d) => (await window.app.vault.adapter.list(d)).files.find((f) => /\/ed-\d+\./.test(f)) ?? "", dir));
-  const rec2 = JSON.parse(await page.evaluate((f) => window.app.vault.adapter.read(f), own));
+  const ownText = await page.evaluate((f) => window.app.vault.adapter.read(f), own); // kept to put the file back when this block is done
+  const digestBefore = await page.evaluate(() => structuredClone(window.app.plugins.plugins.blyg.settings.digest));
+  const rec2 = JSON.parse(ownText);
   const reg2 = (v) => ({ c: rec2.clock + 1, d: rec2.device, v });
   const sid0 = Object.keys(rec2.regs).find((k) => k.startsWith("story/"))?.slice(6) ?? "";
   const memberIds = Object.keys(rec2.posts).filter((pid) => rec2.regs[`place/${pid}`]?.v === sid0);
@@ -514,7 +516,17 @@ await runScenario({ data }, async (s) => {
   await tripToFeed();
   const rfAfter = await pageNow();
   check(rfAfter.heads.includes(EDITED) && JSON.stringify(rfAfter.heads) === JSON.stringify(rfRead.heads) && rfAfter.read === rfRead.read && JSON.stringify(rfAfter.editions) === JSON.stringify(rfRead.editions), `rfAfter reading first: Feed and back keeps the edited headline, the read mark and the edition (${JSON.stringify([rfAfter, rfRead])})`);
-  await pressVisible(".blyg-daily .blyg-modebtn", "Feed"); // leave it as the steps below found it before this block: in the Feed
+  // Put everything back (the edition file, the AI setting) so the steps below measure the page they always measured, then a restart and the reader open, as they found it.
+  await page.evaluate(([f, text]) => window.app.vault.adapter.write(f, text), [own, ownText]);
+  await page.evaluate((d) => { window.app.plugins.plugins.blyg.settings.digest = d; return window.app.plugins.plugins.blyg.saveSettings(); }, digestBefore);
+  await wait(1500);
+  await page.evaluate(() => window.app.workspace.requestSaveLayout());
+  await wait(1500);
+  await page.evaluate(() => window.app.commands.executeCommandById("app:reload")).catch(() => {});
+  await wait(2500);
+  await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins.plugins.blyg, undefined, { timeout: 90000 });
+  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-daily"));
+  await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-reader"));
   await visible(".blyg-reader-header .blyg-modeswitch");
   await wait(2500);
 
