@@ -6,7 +6,7 @@ import type { ReadingPost } from "../studio/reading";
 import { clusterPosts, docSimilarity, finishCluster, postTime, prepareDocs, SIMILARITY_THRESHOLD, type Cluster } from "./cluster";
 import { quotedIdsOf } from "./quotes";
 import type { EditionRec, StoryRec } from "./edition";
-import { bySize, byNewestPost } from "./order";
+import { bySizeOf, byNewestPost } from "./order";
 import { storyIdFor } from "./sync/state";
 
 const touched = (p: ReadingPost): string[] => [p.remoteId, ...(p.stubTarget ? [p.stubTarget.id] : []), ...quotedIdsOf(p)];
@@ -65,20 +65,33 @@ export function assignPosts(rec: EditionRec, posts: readonly ReadingPost[], now:
   return out;
 }
 
-/** The record's stories and Mixed bag as clusters and posts, for the posts present now (a withdrawn post is gone; a story left with one post is Mixed bag). */
-export function groupOf(rec: EditionRec, posts: readonly ReadingPost[]): Grouped {
+/**
+ * The record's stories and Mixed bag as clusters and posts, for the posts present now (a withdrawn post is gone). A story with two or more posts present is a story; so is one with
+ * saved text and at least one post present (the record says it is a story: members this device does not hold are counted in `missing`, not dropped). Any other story left with
+ * one post is Mixed bag. `held`: every post this device's list holds, live or not (a post of the record that is not in it is missing here; a withdrawn one is not).
+ */
+export function groupOf(rec: EditionRec, posts: readonly ReadingPost[], held?: ReadonlySet<string>): Grouped {
   const docs = new Map(prepareDocs(posts).map((d) => [d.post.remoteId, d]));
   const inStory = new Set<string>();
   const clusters: Cluster[] = [];
   for (const s of rec.stories) {
     const ds = s.posts.flatMap((id) => docs.get(id) ?? []);
-    if (ds.length < 2) continue;
+    if (ds.length < 2 && !(ds.length === 1 && s.textKey)) continue;
     const c = finishCluster(ds);
     if (!c) continue;
     for (const p of c.posts) inStory.add(p.remoteId);
-    clusters.push({ ...c, id: s.id });
+    const missing = held ? s.posts.filter((id) => !held.has(id)).length : 0;
+    clusters.push({ ...c, id: s.id, ...(missing > 0 ? { missing } : {}) });
   }
   // The page's order, not the record's (the record keeps the order stories were made in, so a story that grew or got a newer post stayed where it was): see order.ts.
   const mixed = posts.filter((p) => !inStory.has(p.remoteId)).sort(byNewestPost);
-  return { clusters: clusters.sort(bySize), mixed };
+  const recorded = new Map(rec.stories.map((s) => [s.id, s.posts.length]));
+  return { clusters: clusters.sort(bySizeOf((c) => recorded.get(c.id ?? "") ?? c.posts.length)), mixed };
+}
+
+/** The grouping for a page without the AI layer: a story that is only kept for its saved text and has one post here goes back to the singles, so that page is what it was. */
+export function plainGrouped(g: Grouped): Grouped {
+  const ones = g.clusters.filter((c) => c.posts.length < 2);
+  if (ones.length === 0) return g;
+  return { clusters: g.clusters.filter((c) => c.posts.length >= 2), mixed: [...g.mixed, ...ones.flatMap((c) => c.posts)].sort(byNewestPost) };
 }

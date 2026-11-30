@@ -89,15 +89,17 @@ interface Opts { due?: boolean[]; write?: () => Promise<Outcome>; past?: PastEdi
 async function mount(o: Opts = {}) {
   const calls: Array<{ auto?: boolean; resort?: boolean } | undefined> = [];
   const due = [...(o.due ?? [])];
+  let last: Outcome | null = null; // the cache a real host keeps: what the last write put there is what the page is drawn from (the page reads it again after a write)
   const host: DigestHost = {
     loadList: () => Promise.resolve(list),
     edition: () => Promise.resolve({ id: NOW - 5 * 3600_000, since: NOW - 29 * 3600_000, until: NOW, ...(o.usage ? { usage: o.usage } : {}), ...(o.autoNote ? { auto: { note: o.autoNote } } : {}), ...(o.checking ? { checking: true as const } : {}) }),
     history: () => Promise.resolve({ editions: o.past ?? [], capped: false }),
     ai: {
       enabled: () => o.enabled !== false,
-      cached: async () => [],
+      cached: async () => last?.written ?? [],
+      cachedSections: async () => last?.sections ?? null,
       autoDue: async () => due.shift() === true,
-      write: (_c, _s, opts) => (calls.push(opts), (o.write ?? (async () => ok()))()),
+      write: (_c, _s, opts) => (calls.push(opts), (o.write ?? (async () => ok()))().then((r) => ((last = r), r))),
     },
     font: () => "serif", showFeed: () => Promise.resolve(), openPost: () => Promise.resolve(), openWeb: () => undefined,
   };
