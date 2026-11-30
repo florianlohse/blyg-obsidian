@@ -27,8 +27,9 @@ export interface ReportSection {
 
 /** What the view holds. */
 export interface PageFacts {
-  /** Posts in the list this page was made from (null: no list yet). */
+  /** Posts in the list this page was made from (null: no list yet), and whether a Refresh has answered on this page. */
   listPosts: number | null;
+  refreshed: boolean;
   since: number;
   until: number;
   postCount: number;
@@ -106,7 +107,7 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   out.push("");
 
   out.push("Page");
-  out.push(`  window ${when(page.since)} to ${when(page.until)} · list on this device: ${page.listPosts === null ? "none" : plural(page.listPosts, "post", "posts")}`);
+  out.push(`  window ${when(page.since)} to ${when(page.until)} · list on this device: ${page.listPosts === null ? "none" : plural(page.listPosts, "post", "posts")} · a Refresh has answered on this page: ${yes(page.refreshed)}`);
   out.push(`  posts on the page ${page.postCount} · marked new ${page.added} · stories ${page.stories.length} · single posts ${page.singles} · letters ${page.letters} · corrections ${page.corrections} · retractions ${page.retractions}`);
   out.push(`  checking for other devices: ${yes(page.checking)} · earlier edition shown: ${yes(page.viewingEarlier)} · AI layer on the page: ${yes(page.aiOn)}`);
   out.push(`  sections: ${page.sections === null ? "none (plain page)" : page.sections.map((s) => `${s.name} (${plural(s.stories, "story", "stories")}, ${plural(s.singles, "single", "singles")}, ${s.withLine} with a line, ${plural(s.groups, "group", "groups")})`).join("; ")}`);

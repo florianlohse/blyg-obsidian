@@ -69,7 +69,7 @@ beforeEach(() => clearScrolls());
 const T = Date.parse("2030-03-10T12:00:00Z");
 
 const page = (over: Partial<PageFacts> = {}): PageFacts => ({
-  listPosts: 180, since: T - 29 * 3600_000, until: T, postCount: 180, added: 180, singles: 113, letters: 0, corrections: 1, retractions: 0, checking: false, viewingEarlier: false, aiOn: true,
+  listPosts: 180, refreshed: true, since: T - 29 * 3600_000, until: T, postCount: 180, added: 180, singles: 113, letters: 0, corrections: 1, retractions: 0, checking: false, viewingEarlier: false, aiOn: true,
   stories: [
     { id: "s1abc", held: 2, heldIds: ["p2", "p3"], fresh: 0, written: true, headline: "Harbour lanterns lit early", section: "Garden" },
     { id: "s2def", held: 3, heldIds: ["q1", "q2", "q3"], fresh: 1, written: false, headline: "", section: "" },
@@ -107,7 +107,7 @@ describe("the digest report text", () => {
   it("tells what was drawn and decided: headline, sections, counts, window, list size", () => {
     expect(text).toContain('headline: "Harbour lanterns lit early"');
     expect(text).toContain("Garden (1 story, 12 singles, 10 with a line, 1 group)");
-    expect(text).toContain("list on this device: 180 posts");
+    expect(text).toContain("list on this device: 180 posts · a Refresh has answered on this page: yes");
     expect(text).toContain("posts on the page 180 · marked new 180 · stories 2 · single posts 113");
     expect(text).toContain("section order: Garden | Other");
     expect(text).toContain("build 1.2.3-dev.9");
