@@ -6,6 +6,7 @@
 // Single posts are strangers' words: only the author and an excerpt go (sections.ts), delimited and named as data. Nothing here stores text: the caller keeps
 // section NAMES and ids in the edition record.
 import { redact } from "../platform/redact";
+import { sendWithOneRetry } from "./transportRetry";
 import { buildFillRequest, FILL_MAX_REQUESTS, FILL_MAX_SINGLES, FILL_SYSTEM_PROMPT, readFill } from "./sectionFill";
 import { answerText, CutOffError, LlmError, logClock, mapFailure, usageOf, type DigestAiSettings, type LlmDeps, type LlmStore } from "./llm";
 import {
@@ -263,7 +264,7 @@ function halves(st: Step): [Step, Step] | null {
  * batch that still fails is skipped (its items land under Other or in the Mixed bag) while the batches that worked are kept. A failed FIRST full request leaves no new
  * sections: a re-sort keeps the old placement, a first write shows the front page. The note says what was tried.
  */
-export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, settings: DigestAiSettings, key: string, store: LlmStore, model: string, stories: readonly SectionStory[], spec: PassSpec): Promise<PassResult> {
+export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now" | "sleep">, settings: DigestAiSettings, key: string, store: LlmStore, model: string, stories: readonly SectionStory[], spec: PassSpec): Promise<PassResult> {
   const res: PassResult = { sections: null, bodies: [], chars: 0, tokens: 0, sentSingles: [], note: "", log: [] };
   const lg = (line: string): void => void res.log.push(`${logClock(deps.now())} ${line}`);
   const steps = stepsFor(stories, spec);
@@ -288,6 +289,7 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
   let requests = 0;
   let cut = 0;
   let retried = 0;
+  let retriedNet = 0; // log lines of requests that got no answer (one per try that failed)
   let failed = 0;
   let firstBad: LlmError | null = null;
   const post = async (req: { url: string; headers: Record<string, string>; body: string; chars: number }, system: string, outTokens: number): Promise<string> => {
@@ -296,9 +298,9 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
     requests++;
     let r;
     try {
-      r = await deps.transport({ url: req.url, method: "POST", headers: req.headers, body: req.body, contentType: "application/json" });
+      r = await sendWithOneRetry(deps.transport, { url: req.url, method: "POST", headers: req.headers, body: req.body, contentType: "application/json" }, { key, note: (t) => { lg(`request ${requests}: ${t}`); retriedNet++; }, ...(deps.sleep ? { sleep: deps.sleep } : {}) });
     } catch {
-      throw new LlmError("offline", "The provider could not be reached. Are you offline?");
+      throw new LlmError("offline", "The provider could not be reached, also on a second try. Are you offline?");
     }
     if (r.status < 200 || r.status >= 300) {
       const f = mapFailure(r.status, r.headers, key);
@@ -391,7 +393,7 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
   const bad = firstBad as LlmError | null;
   const reason = stopped ? stopped.message : bad instanceof CutOffError ? "The answer was cut off again, even in smaller batches." : bad ? bad.message : "";
   const why = redact(reason, [key]);
-  const tried = `Tried ${plural(requests, "request")}${retried ? `, ${retried === 1 ? "one" : retried} retried in smaller batches` : ""}.`;
+  const tried = `Tried ${plural(requests, "request")}${retried ? `, ${retried === 1 ? "one" : retried} retried in smaller batches` : ""}${retriedNet > 0 ? "; a request that got no answer was sent a second time" : ""}.`;
   const made = completeGroups(acc, spec.singles);
   lg(`groups: ${made.length === 0 ? "none (no author has three or more single posts in one section other than Other)" : made.join("; ")}`);
   res.sections = sectionsOf(acc, stories.length, spec.singles);

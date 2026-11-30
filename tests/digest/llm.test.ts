@@ -28,6 +28,7 @@ function harness(opts: { respond?: (r: RawRequest) => RawResponse | Promise<RawR
   const estimates: Estimate[] = [];
   const consents: string[] = [];
   const logs: string[] = [];
+  const waits: number[] = [];
   let store: LlmStore = emptyStore();
   const deps: LlmDeps = {
     settings: () => ({ endpoint: "https://api.example.com/", model: opts.model ?? "test-model" }),
@@ -50,8 +51,9 @@ function harness(opts: { respond?: (r: RawRequest) => RawResponse | Promise<RawR
       logs.push(JSON.stringify(s));
     },
     now: () => NOW,
+    sleep: async (ms) => { waits.push(ms); }, // no real wait before the one retry
   };
-  return { deps, sent, estimates, consents, logs, store: () => store };
+  return { deps, sent, estimates, consents, logs, waits, store: () => store };
 }
 
 const three = (): Cluster[] => clusters("Alpha harbour tide lantern story.", "Bravo orchard cider press story.", "Charlie glacier survey drone story.");
@@ -151,10 +153,34 @@ describe("failures end in the deterministic digest", () => {
     expect(Object.keys(h.store().entries)).toHaveLength(0);
   });
 
-  it("offline", async () => {
+  it("offline: a request that gets no answer is sent once more after a wait; when that fails too, the run fails as offline", async () => {
     const h = harness({ respond: () => Promise.reject(new Error("net")) });
     const out = await writeDigest(h.deps, three());
     expect(out).toMatchObject({ status: "failed", note: expect.stringMatching(/offline/) as string });
+    expect(h.sent).toHaveLength(2); // the same request, twice
+    expect(h.sent[1]?.body).toBe(h.sent[0]?.body);
+    expect(h.waits).toEqual([4000]);
+  });
+
+  it("a dropped connection on the first try is not the end: the second try's answer is used, and the run says so in its log", async () => {
+    let n = 0;
+    const h = harness({ respond: () => (++n === 1 ? Promise.reject(new Error(`socket closed for ${KEY}`)) : Promise.resolve({ status: 200, headers: {}, text: answer([1, 2, 3]) })) });
+    const out = await writeDigest(h.deps, three());
+    expect(out.status).toBe("ok");
+    expect(out.written.filter(Boolean)).toHaveLength(3);
+    expect(h.sent).toHaveLength(2);
+    expect(h.waits).toEqual([4000]);
+    const log = JSON.stringify(h.store().trail[0]?.log ?? []);
+    expect(log).toMatch(/story request 1: no answer \(socket closed for .*\); trying once more in 4 s/);
+    expect(log).not.toContain(KEY); // the key is never in the log, not even when the transport's own message holds it
+  });
+
+  it.each([401, 429, 500, 503])("an answer with status %i is never sent again here (its own handling applies)", async (status) => {
+    const h = harness({ respond: () => ({ status, headers: {}, text: "{}" }) });
+    const out = await writeDigest(h.deps, three());
+    expect(out.status).toBe("failed");
+    expect(h.sent).toHaveLength(1);
+    expect(h.waits).toEqual([]);
   });
 
   it("an answer that cannot be read", async () => {
