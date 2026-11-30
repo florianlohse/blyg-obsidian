@@ -478,14 +478,10 @@ await runScenario({ data }, async (s) => {
   rec2.regs["ai/e2e-key"] = reg2({ headline: EDITED, summary: "Edited summary of the day.", at: Date.now(), posts: memberIds.length });
   rec2.clock += 1;
   await page.evaluate(([f, json]) => window.app.vault.adapter.write(f, json), [own, JSON.stringify(rec2)]);
-  await page.evaluate(() => { window.app.plugins.plugins.blyg.settings.digest = { ...window.app.plugins.plugins.blyg.settings.digest, useAi: true, autoWrite: false }; return window.app.plugins.plugins.blyg.saveSettings(); });
-  await wait(1500);
-  await page.evaluate(() => window.app.workspace.requestSaveLayout());
-  await wait(1500);
-  await page.evaluate(() => window.app.commands.executeCommandById("app:reload")).catch(() => {});
-  await wait(2500);
-  await page.waitForFunction(() => window.app?.workspace?.layoutReady, undefined, { timeout: 90000 });
-  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-reader")); // the restart restored an older reader leaf: this block starts from the Daily alone
+  // No restart and no saved setting: the AI layer is switched on in memory and the Daily is opened again, which reads the synced files again.
+  await page.evaluate(() => { window.app.plugins.plugins.blyg.settings.digest = { ...window.app.plugins.plugins.blyg.settings.digest, useAi: true, autoWrite: false }; });
+  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-daily"));
+  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-reader"));
   await open();
   const pageNow = () => page.evaluate(async (d) => ({
     heads: [...document.querySelectorAll(".blyg-daily .blyg-story-headline")].map((h) => h.textContent),
@@ -516,19 +512,9 @@ await runScenario({ data }, async (s) => {
   await tripToFeed();
   const rfAfter = await pageNow();
   check(rfAfter.heads.includes(EDITED) && JSON.stringify(rfAfter.heads) === JSON.stringify(rfRead.heads) && rfAfter.read === rfRead.read && JSON.stringify(rfAfter.editions) === JSON.stringify(rfRead.editions), `rfAfter reading first: Feed and back keeps the edited headline, the read mark and the edition (${JSON.stringify([rfAfter, rfRead])})`);
-  // Put everything back (the edition file, the AI setting) so the steps below measure the page they always measured, then a restart and the reader open, as they found it.
+  // Put everything back (the edition file, the AI setting) so the steps below measure the page they always measured; the reader is open, as they found it.
   await page.evaluate(([f, text]) => window.app.vault.adapter.write(f, text), [own, ownText]);
-  await page.evaluate((d) => { window.app.plugins.plugins.blyg.settings.digest = d; return window.app.plugins.plugins.blyg.saveSettings(); }, digestBefore);
-  await wait(1500);
-  await page.evaluate(() => window.app.workspace.requestSaveLayout());
-  await wait(1500);
-  await page.evaluate(() => window.app.commands.executeCommandById("app:reload")).catch(() => {});
-  await wait(2500);
-  await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins.plugins.blyg, undefined, { timeout: 90000 });
-  await wait(3000);
-  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-daily"));
-  await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-reader")); // the mode is Digest here, so this opens the Daily; Feed takes it to the reader
-  await visible(".blyg-daily .blyg-modeswitch");
+  await page.evaluate((d) => { window.app.plugins.plugins.blyg.settings.digest = d; }, digestBefore);
   await pressVisible(".blyg-daily .blyg-modebtn", "Feed");
   await visible(".blyg-reader-header .blyg-modeswitch");
   await wait(2500);
