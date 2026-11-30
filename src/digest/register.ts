@@ -32,7 +32,8 @@ import { SyncedDigest, type SyncFs } from "./sync/store";
 import { dataPort, type DataIo } from "./sync/dataPort";
 import { sharedStore, writeShared } from "./sync/aiWrite";
 import { deviceId } from "./sync/device";
-import { syncLines } from "./sync/line";
+import { checkLines, syncLines } from "./sync/line";
+import { digestReport, type HostFacts, type PageFacts } from "./report";
 import { seedSaved } from "../ui/readerStart";
 import { type EventRef } from "obsidian";
 import type { ShelfFacade } from "../app/shelfService";
@@ -196,6 +197,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       pickTime: (done) => new DigestTimeModal(plugin.app, deps.time(), (t) => (t !== null && deps.set?.({ time: t }), done())).open(),
       autoWrite: () => (ai?.settings().useAi === true && deps.set ? ai.settings().autoWrite : null),
       setAutoWrite: (on) => deps.set?.({ autoWrite: on }),
+      report: (page) => showReport(page),
       ...(llm ? { showSent: () => showSent(), monthCost: () => sync.monthCost(Date.now()) } : {}),
       settings: () => {
         // Obsidian's own settings window, on this plugin's tab (an internal handle: when it is absent nothing happens).
@@ -284,6 +286,24 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     plugin.addCommand({ id: "resort-digest", name: "Re-sort digest sections", callback: () => void dailyView()?.writeFromCommand(true) });
   }
   const showSent = (): void => void loadStore().then((st) => new TextModal(plugin.app, "What the digest sent", "Time, model, host, tokens and a rough cost for each run and, for the last three, an event log (what the model answered and what was made of it) and the text of the requests, kept on this device only. No key is kept here. Copy it to report a problem.", `Blyg ${plugin.manifest.version}\n\n${trailText(st)}`, (ok) => new Notice(ok ? "Copied." : "Copy is blocked here; the text is selected.")).open());
+  // "Copy a report": what the page holds (from the view) and what only the host knows (the record as this device joined it, the devices seen, the runs without their bodies, the settings).
+  const hostFacts = async (): Promise<HostFacts> => {
+    const st = await loadStore();
+    const rec = await editions.current().catch(() => null);
+    const s = llmSettings();
+    return {
+      version: plugin.manifest.version,
+      deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes()),
+      settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
+      consentAt: st.consent?.at ?? null,
+      record: rec
+        ? { id: rec.id, createdAt: rec.createdAt, stories: rec.stories.map((x) => ({ id: x.id, posts: x.posts, ...(x.textKey ? { textKey: x.textKey } : {}), ...(x.textPosts ? { textPosts: x.textPosts } : {}), ...(x.section ? { section: x.section } : {}) })), singles: rec.mixed.length, singlesSectioned: Object.keys(rec.postSections ?? {}).length, singlesLined: Object.keys(rec.postLines ?? {}).length, order: rec.sections ?? [], ...(rec.auto ? { auto: rec.auto.note ?? "" } : {}), ...(rec.editor ? { editor: rec.editor } : {}), ...(rec.usage ? { usage: rec.usage } : {}) }
+        : null,
+      runs: st.trail.map((t) => ({ at: t.at, status: t.status, model: t.model, stories: t.clusters, posts: t.postIds.length, ...(t.requests !== undefined ? { requests: t.requests } : {}), ...(t.tokens !== undefined ? { tokens: t.tokens } : {}), ...(t.cost !== undefined ? { cost: t.cost } : {}), ...(t.note ? { note: t.note } : {}) })),
+    };
+  };
+  const showReport = (page: PageFacts): void =>
+    void hostFacts().then((h) => new TextModal(plugin.app, "Digest report", "What the digest holds and shows, as text: counts, ids, section names, the model's headlines and the runs without their requests. No post text, no author names, no key. Copy it to report a problem.", digestReport(page, h, Date.now()), (ok) => new Notice(ok ? "Copied." : "Copy is blocked here; the text is selected.")).open());
   if (llm) plugin.addCommand({ id: "show-digest-sent", name: "Show what the digest sent", callback: showSent });
   plugin.addCommand({
     id: "clear-digest-requests",
