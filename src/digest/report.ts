@@ -1,0 +1,146 @@
+// A report of what the Daily knows and shows, to copy and paste when something looks wrong ("Copy a report" in the Daily's menu). Pure: facts in, plain text out.
+// What it holds: counts, ids, section names, the model's own headlines for the stories on the page, the runs without their request bodies, the devices seen and the settings
+// that decide what is written. What it never holds: a key, a post's text, an author's name, a request body (those are in "Show what the digest sent").
+// The point is to compare three things that must agree: the edition's record (what every device agreed), what this device holds (its list), and what the page drew.
+
+/** One story as the page drew it. `held`: its posts this device holds; `heldIds`: their ids. */
+export interface ReportStory {
+  id: string;
+  held: number;
+  heldIds: readonly string[];
+  /** Posts that joined after the saved text was written, still unread or not. */
+  fresh: number;
+  /** The text drawn is the model's (a saved text), not the plain fallback. */
+  written: boolean;
+  /** The model's headline when `written`, else "". */
+  headline: string;
+  section: string;
+}
+
+export interface ReportSection {
+  name: string;
+  stories: number;
+  singles: number;
+  withLine: number;
+  groups: number;
+}
+
+/** What the view holds. */
+export interface PageFacts {
+  /** Posts in the list this page was made from (null: no list yet), and whether a Refresh has answered on this page. */
+  listPosts: number | null;
+  refreshed: boolean;
+  since: number;
+  until: number;
+  postCount: number;
+  /** Posts the page marked "new" (not drawn before this view's last read). */
+  added: number;
+  stories: readonly ReportStory[];
+  /** Single posts (the Mixed bag and the sections together). */
+  singles: number;
+  letters: number;
+  corrections: number;
+  retractions: number;
+  sections: readonly ReportSection[] | null;
+  checking: boolean;
+  viewingEarlier: boolean;
+  aiOn: boolean;
+}
+
+export interface RecordStory {
+  id: string;
+  posts: readonly string[];
+  textKey?: string;
+  textPosts?: readonly string[];
+  section?: string;
+}
+
+/** The edition's record as this device reads it (every device's files joined). */
+export interface RecordFacts {
+  id: number;
+  createdAt: number;
+  stories: readonly RecordStory[];
+  singles: number;
+  /** Singles with a section, and with a line, in the record. */
+  singlesSectioned: number;
+  singlesLined: number;
+  order: readonly string[];
+  auto?: string;
+  editor?: string;
+  usage?: { tokens: number; cost: number | null };
+}
+
+export interface RunFacts {
+  at: number;
+  status: string;
+  model: string;
+  stories: number;
+  posts: number;
+  requests?: number;
+  tokens?: number;
+  cost?: number | null;
+  note?: string;
+}
+
+/** What only the host knows. */
+export interface HostFacts {
+  version: string;
+  deviceLines: readonly string[];
+  settings: { useAi: boolean; autoWrite: boolean; time: string; model: string; host: string };
+  consentAt: number | null;
+  record: RecordFacts | null;
+  runs: readonly RunFacts[];
+}
+
+const when = (t: number): string => `${new Date(t).toISOString().slice(0, 16).replace("T", " ")}Z`;
+const yes = (b: boolean): string => (b ? "yes" : "no");
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const short = (k: string): string => (k.length > 14 ? `${k.slice(0, 12)}…` : k);
+
+/** The report text. `now`: the clock, for the header. */
+export function digestReport(page: PageFacts, host: HostFacts, now: number): string {
+  const rec = host.record;
+  const recById = new Map((rec?.stories ?? []).map((s) => [s.id, s]));
+  const out: string[] = [];
+  out.push(`Blyg digest report · build ${host.version} · ${when(now)}`);
+  out.push(`AI layer ${yes(host.settings.useAi)} · automatic writing ${yes(host.settings.autoWrite)} · model ${host.settings.model || "(none)"} · host ${host.settings.host || "(none)"} · digest time ${host.settings.time} · consent ${host.consentAt === null ? "none" : `recorded ${when(host.consentAt)}`}`);
+  out.push("");
+
+  out.push("Page");
+  out.push(`  window ${when(page.since)} to ${when(page.until)} · list on this device: ${page.listPosts === null ? "none" : plural(page.listPosts, "post", "posts")} · a Refresh has answered on this page: ${yes(page.refreshed)}`);
+  out.push(`  posts on the page ${page.postCount} · marked new ${page.added} · stories ${page.stories.length} · single posts ${page.singles} · letters ${page.letters} · corrections ${page.corrections} · retractions ${page.retractions}`);
+  out.push(`  checking for other devices: ${yes(page.checking)} · earlier edition shown: ${yes(page.viewingEarlier)} · AI layer on the page: ${yes(page.aiOn)}`);
+  out.push(`  sections: ${page.sections === null ? "none (plain page)" : page.sections.map((s) => `${s.name} (${plural(s.stories, "story", "stories")}, ${plural(s.singles, "single", "singles")}, ${s.withLine} with a line, ${plural(s.groups, "group", "groups")})`).join("; ")}`);
+  out.push("");
+
+  out.push(`Stories on the page (${page.stories.length}), in page order`);
+  page.stories.forEach((s, i) => {
+    const r = recById.get(s.id);
+    const held = new Set(s.heldIds);
+    const missing = r ? r.posts.filter((p) => !held.has(p)) : [];
+    const text = r?.textKey ? `text yes (from ${r.textPosts?.length ?? "?"} posts, key ${short(r.textKey)})` : "text no";
+    out.push(`  ${i + 1}. ${s.id} · held ${s.held}${r ? ` of ${r.posts.length} recorded` : " (not in the record)"} · missing ${missing.length}${missing.length ? ` (${missing.join(", ")})` : ""} · new since the text ${s.fresh} · ${text} · drawn as ${s.written ? "the saved text" : "the plain fallback"} · section ${s.section || "(none)"}`);
+    if (s.headline) out.push(`     headline: "${s.headline}"`);
+  });
+  const onPage = new Set(page.stories.map((s) => s.id));
+  const absent = (rec?.stories ?? []).filter((s) => !onPage.has(s.id));
+  if (absent.length > 0) out.push(`  In the record but not on the page (${absent.length}): ${absent.map((s) => `${s.id} (${s.posts.length} recorded${s.textKey ? ", has text" : ""})`).join("; ")}`);
+  out.push("");
+
+  out.push("Edition record, as this device reads it");
+  if (!rec) out.push("  none");
+  else {
+    out.push(`  edition ${when(rec.id)} (id ${rec.id}) · made ${when(rec.createdAt)} · stories ${rec.stories.length} (${rec.stories.filter((s) => s.textKey).length} with text) · single posts ${rec.singles} (${rec.singlesSectioned} with a section, ${rec.singlesLined} with a line)`);
+    out.push(`  section order: ${rec.order.length ? rec.order.join(" | ") : "(none)"} · automatic attempt: ${rec.auto === undefined ? "not tried" : rec.auto || "tried"} · voice: ${rec.editor ?? "plain"} · usage: ${rec.usage ? `${rec.usage.tokens} tokens, ${rec.usage.cost === null ? "cost unknown" : `about $${rec.usage.cost.toFixed(4)}`}` : "none"}`);
+  }
+  out.push("");
+
+  out.push("Devices");
+  out.push(...(host.deviceLines.length ? host.deviceLines.map((l) => `  ${l}`) : ["  none seen"]));
+  out.push("");
+
+  out.push(`Runs on this device, newest first (request bodies are in "Show what the digest sent")`);
+  if (host.runs.length === 0) out.push("  none");
+  for (const r of host.runs) out.push(`  ${when(r.at)} · ${r.status} · ${r.model} · ${plural(r.stories, "story", "stories")}, ${plural(r.posts, "post", "posts")}${r.requests ? `, ${plural(r.requests, "request", "requests")}` : ""}${r.tokens === undefined ? "" : `, ${r.tokens} tokens`}${r.cost === undefined || r.cost === null ? "" : `, about $${r.cost.toFixed(4)}`}${r.note ? ` · ${r.note}` : ""}`);
+  return out.join("\n");
+}

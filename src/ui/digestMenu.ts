@@ -1,5 +1,6 @@
 // The Daily's hamburger menu: four Menu 1 rows (ui/menuRow.ts) and a billing line. Digest time and Write automatically are changed here; Show what the digest sent and Settings open
 // something; "Digest billing this month" only tells. Drawing only; what each row does is handed in. Text only.
+import type { PageFacts } from "../digest/report";
 import { drawMenuRow, fillMenuRow } from "./menuRow";
 
 export interface DigestMenu {
@@ -12,6 +13,8 @@ export interface DigestMenu {
   setAutoWrite(on: boolean): void;
   /** Absent: no "Show what the digest sent" row. */
   showSent?: () => void;
+  /** Absent: no "Copy a report" row. Given what the page holds; the host adds what only it knows and shows the text to copy. */
+  report?: (page: PageFacts) => void;
   /** Absent: no Settings row. */
   settings?: () => void;
   /** The estimated cost of the AI writes this month, all devices (dollars); null: unreadable. Absent: no billing row. */
@@ -25,7 +28,7 @@ const AUTO = "Write automatically";
 const BILLING = "Digest billing this month";
 
 /** The rows, in `panel`. `fold`: close the menu (a row that opens something); `repaint`: draw the rows again. */
-export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void }): void {
+export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; page?: () => PageFacts }): void {
   drawMenuRow(panel, { label: "Digest time", value: m.time(), opens: true, cls: "blyg-menu-time", title: "When a new edition of the Daily starts", run: () => m.pickTime(o.repaint) });
   const auto = m.autoWrite();
   if (auto !== null) {
@@ -43,6 +46,11 @@ export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () 
   if (m.showSent) {
     const show = m.showSent;
     drawMenuRow(panel, { label: "Show what the digest sent", opens: true, cls: "blyg-menu-sent", title: "The requests the digest made to your AI model", run: () => (o.fold(), show()) });
+  }
+  if (m.report && o.page) {
+    const report = m.report;
+    const page = o.page;
+    drawMenuRow(panel, { label: "Copy a report", opens: true, cls: "blyg-menu-report", title: "What the digest knows and shows, as text to paste when something looks wrong (counts and ids, no post text)", run: () => (o.fold(), report(page())) });
   }
   if (m.settings) {
     const open = m.settings;

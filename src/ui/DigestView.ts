@@ -27,6 +27,7 @@ import type { PastEdition } from "../digest/history";
 import { CAPPED_NOTE } from "../digest/history";
 import { drawPast, type EditionEntry } from "./DigestPast";
 import { drawDigestMenu, type DigestMenu } from "./digestMenu";
+import type { PageFacts } from "../digest/report";
 import { drawStoryMark, keepSavedMark, storyReadLook } from "./digestStory";
 import type { ShelfFacade, ShelfResult } from "../app/shelfService";
 import { drawSaving } from "./savingLine";
@@ -274,6 +275,28 @@ export class BlygDailyView extends ItemView {
       }
     }
   }
+  /** What this page holds and drew, for the report (src/digest/report.ts): counts and ids, the model's headlines, never a post's text. */
+  private pageFacts(): PageFacts {
+    const m = this.modelNow;
+    const secOf = (i: number): string => this.sections?.find((s) => s.ids.includes(i))?.name ?? "";
+    return {
+      listPosts: this.list?.posts.length ?? null,
+      refreshed: this.refreshed,
+      since: m?.since ?? 0,
+      until: m?.until ?? 0,
+      postCount: m?.postCount ?? 0,
+      added: this.added.size,
+      stories: (m?.front ?? []).map((c, i) => ({ id: c.id ?? "", held: c.posts.length, heldIds: c.posts.map((p) => p.remoteId), fresh: this.written[i]?.fresh?.length ?? 0, written: this.written[i] != null, headline: this.written[i]?.headline ?? "", section: secOf(i) })),
+      singles: m?.mixed.length ?? 0,
+      letters: m?.letters.length ?? 0,
+      corrections: m?.corrections.length ?? 0,
+      retractions: m?.retractions.length ?? 0,
+      sections: this.sections ? this.sections.map((s) => ({ name: s.name, stories: s.ids.length, singles: s.posts?.length ?? 0, withLine: Object.keys(s.lines ?? {}).length, groups: s.groups?.length ?? 0 })) : null,
+      checking: this.checking,
+      viewingEarlier: this.viewing !== null,
+      aiOn: this.host.ai?.enabled() === true,
+    };
+  }
   /** Change what the empty page says, in place (no redraw). */
   private paintEmpty(text: string): void {
     const el = this.emptyEl;
@@ -463,7 +486,7 @@ export class BlygDailyView extends ItemView {
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
     const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: pastRec ? "Earlier edition" : "Your digest", state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model) });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts() });
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));
