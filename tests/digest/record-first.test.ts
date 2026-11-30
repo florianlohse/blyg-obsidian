@@ -68,6 +68,9 @@ import type { ReadingPost } from "../../src/studio/reading";
 import { FILL_SYSTEM_PROMPT } from "../../src/digest/sectionFill";
 import { SECTIONS_ASSIGN_PROMPT } from "../../src/digest/sections";
 import type { RawRequest, RawResponse } from "../../src/platform/http";
+import { digestChecks } from "../../src/digest/checks";
+import { digestReport, type HostFacts, type PageFacts } from "../../src/digest/report";
+import { recordFactsOf } from "../../src/digest/reportFacts";
 import { device, mkPost, provider as harnessProvider, ship, T0, world, type Device } from "./sync-harness";
 
 // Record-first page and write eligibility (#335). The edition's record decides what the page shows: a recorded story with saved text and at least one held member stays a story,
@@ -126,12 +129,20 @@ interface Mounted {
   tap(): Promise<void>;
   settled(): Promise<void>;
   close(): Promise<void>;
+  /** The page's facts, as "Copy a report" hands them over (the menu row). */
+  facts(): PageFacts;
+  /** A file of another device changed: what the host's watch tells the view. */
+  changed(): void;
 }
 /** Today's page of `d`: opened on `list`; Refresh returns `refreshList`. The AI layer is wired as src/digest/register.ts does (cached texts, the record's sections, the real automatic claim, the real write). */
 async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingPost[]; auto?: boolean } = {}): Promise<Mounted> {
   if (o.auto) d.local.store.consent = { host: "api.example.com", model: "test-model", at: T0 };
   const voice = async () => withEditor(d.llm, editorIdFor(await d.editions.current()));
+  let got: PageFacts | null = null;
+  const watchers: Array<() => void> = [];
   const host: DigestHost = {
+    menu: { time: () => "07:00", pickTime: () => undefined, autoWrite: () => null, setAutoWrite: () => undefined, report: (f) => void (got = f) },
+    watchSync: (fn) => (watchers.push(fn), () => undefined),
     loadList: () => Promise.resolve({ posts: list, mentions: [], savedAt: T0 }),
     refresh: () => Promise.resolve({ ok: true as const, list: { posts: o.refreshList ?? list, mentions: [] } }),
     edition: (posts) => d.editions.open(posts),
@@ -165,7 +176,19 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
       await settled();
     },
     close: () => view.onClose(),
+    facts: () => {
+      internals.contentEl.all().find((e) => e.cls.has("blyg-menu-report"))?.click();
+      return got as PageFacts;
+    },
+    changed: () => watchers.forEach((f) => f()),
   };
+}
+/** The checks as the phone computes them: the page's facts from the view, the record as this device reads it. */
+async function checksOf(m: Mounted, d: Device): Promise<Map<string, { verdict: string; detail: string }>> {
+  const f = m.facts();
+  const rec = recordFactsOf(await d.editions.current());
+  const h = { record: rec, runs: [] } as unknown as HostFacts;
+  return new Map(digestChecks(f, rec, f.list, h).map((c) => [c.id, c]));
 }
 
 /** A written edition: three stories (A with three posts, B and C with two) whose OLDEST members fall out of a short list, one single with a saved line, and plain posts. */
@@ -266,5 +289,39 @@ describe("record-first page: Refresh and the write path (#335)", () => {
     await first.close();
     const again = await mount(d, w.items, { auto: true });
     expect(drawn(again.root)).toEqual(after);
+  });
+
+  it("(f) the checks: today's pass cases are ok on the real page (written edition, short list)", async () => {
+    const t = await written();
+    const m = await mount(t.d, t.all, { refreshList: t.newest });
+    await m.tap();
+    const c = await checksOf(m, t.d);
+    expect(c.get("I1-held")?.verdict).toBe("ok");
+    expect(c.get("I1-lines")?.verdict).toBe("ok");
+    expect(c.get("I5-inputs")?.verdict).toBe("fail"); // the oldest members fell out of the short list
+  });
+
+  it("(g) a change of another device seen while the page is busy and never drawn: I6-sync fails; once drawn it is ok", async () => {
+    const t = await written();
+    const m = await mount(t.d, t.all);
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
+    (m.view as unknown as { busy: boolean }).busy = true; // a write is running: the redraw for the change is skipped
+    m.changed();
+    await m.settled();
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("fail"); // must stay fail until increment 2
+    (m.view as unknown as { busy: boolean }).busy = false;
+    m.changed();
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
+  });
+
+  it("(h) the report of a real page carries no author name and no post text", async () => {
+    const t = await written();
+    const m = await mount(t.d, t.all);
+    const f = m.facts();
+    const rec = recordFactsOf(await t.d.editions.current());
+    const text = digestReport(f, { version: "1", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, record: rec, runs: [], key: { bytes: null, cap: 200_000 } }, T0);
+    expect(text).not.toMatch(/Writer|Ann\b|lantern|orchard|glacier/i);
+    expect(text).toContain("check I1-held");
   });
 });
