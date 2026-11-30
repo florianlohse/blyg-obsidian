@@ -3,6 +3,8 @@
 // that decide what is written. What it never holds: a key, a post's text, an author's name, a request body (those are in "Show what the digest sent").
 // The point is to compare three things that must agree: the edition's record (what every device agreed), what this device holds (its list), and what the page drew.
 
+import { digestChecks } from "./checks";
+
 /** One story as the page drew it. `held`: its posts this device holds; `heldIds`: their ids. */
 export interface ReportStory {
   id: string;
@@ -19,10 +21,37 @@ export interface ReportStory {
 
 export interface ReportSection {
   name: string;
+  /** The ids of the groups drawn in this section. */
+  groupIds: readonly string[];
   stories: number;
   singles: number;
   withLine: number;
   groups: number;
+}
+
+/** What this device holds: the saved list, as counts and ids (no post text). */
+export interface ListFacts {
+  ids: readonly string[];
+  count: number;
+  /** The most posts the saved list keeps. */
+  cap: number;
+  /** The oldest `observedAt` in the list, and when the list was saved (null: unknown). */
+  oldestObservedAt: number | null;
+  savedAt: number | null;
+  /** About how many bytes the saved list takes. */
+  bytes: number;
+}
+
+/** Facts about the posts of the edition's window, for the open findings. `backlog`: per blyg (a short hash of its subscription id), the posts created more than two days before the window's start. */
+export interface PostFacts {
+  inWindow: number;
+  v1: number;
+  v2: number;
+  more: number;
+  read: number;
+  /** Posts with a version above 1 whose `created` is older than the window's start. */
+  revisedOlderThanSince: number;
+  backlog: ReadonlyArray<{ blyg: string; older: number }>;
 }
 
 /** What the view holds. */
@@ -45,6 +74,12 @@ export interface PageFacts {
   checking: boolean;
   viewingEarlier: boolean;
   aiOn: boolean;
+  list: ListFacts | null;
+  /** The ids of the single posts whose line (the model's) is drawn. */
+  drawnLines: readonly string[];
+  /** When the view last saw a change of another device, and when it last painted (null: never). */
+  sync: { changeSeen: number | null; painted: number | null };
+  posts: PostFacts;
 }
 
 export interface RecordStory {
@@ -64,6 +99,10 @@ export interface RecordFacts {
   /** Singles with a section, and with a line, in the record. */
   singlesSectioned: number;
   singlesLined: number;
+  /** The ids of the single posts, and of those with a line. */
+  singleIds: readonly string[];
+  linedIds: readonly string[];
+  groups: ReadonlyArray<{ id: string; posts: readonly string[] }>;
   order: readonly string[];
   auto?: string;
   editor?: string;
@@ -85,6 +124,10 @@ export interface RunFacts {
 /** What only the host knows. */
 export interface HostFacts {
   version: string;
+  /** The device's offset from UTC in minutes (east is positive); every time in the report is UTC. */
+  offsetMinutes: number;
+  /** This device's key in the settings file: its size (null: none written) and the cap. */
+  key: { bytes: number | null; cap: number };
   deviceLines: readonly string[];
   settings: { useAi: boolean; autoWrite: boolean; time: string; model: string; host: string };
   consentAt: number | null;
@@ -102,7 +145,8 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   const rec = host.record;
   const recById = new Map((rec?.stories ?? []).map((s) => [s.id, s]));
   const out: string[] = [];
-  out.push(`Blyg digest report · build ${host.version} · ${when(now)}`);
+  const off = host.offsetMinutes;
+  out.push(`Blyg digest report · build ${host.version} · ${when(now)} · times are UTC, this device is UTC${off < 0 ? "-" : "+"}${String(Math.floor(Math.abs(off) / 60)).padStart(2, "0")}:${String(Math.abs(off) % 60).padStart(2, "0")}`);
   out.push(`AI layer ${yes(host.settings.useAi)} · automatic writing ${yes(host.settings.autoWrite)} · model ${host.settings.model || "(none)"} · host ${host.settings.host || "(none)"} · digest time ${host.settings.time} · consent ${host.consentAt === null ? "none" : `recorded ${when(host.consentAt)}`}`);
   out.push("");
 
@@ -135,6 +179,11 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   }
   out.push("");
 
+  const checks = digestChecks(page, rec, page.list, host);
+  out.push("Checks (ok, fail, or n/a for an observation; ids and counts only)");
+  for (const c of checks) out.push(`  ${c.id}: ${c.verdict}${c.detail ? ` · ${c.detail}` : ""}`);
+  out.push("");
+
   out.push("Devices");
   out.push(...(host.deviceLines.length ? host.deviceLines.map((l) => `  ${l}`) : ["  none seen"]));
   out.push("");
@@ -142,5 +191,33 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   out.push(`Runs on this device, newest first (request bodies are in "Show what the digest sent")`);
   if (host.runs.length === 0) out.push("  none");
   for (const r of host.runs) out.push(`  ${when(r.at)} · ${r.status} · ${r.model} · ${plural(r.stories, "story", "stories")}, ${plural(r.posts, "post", "posts")}${r.requests ? `, ${plural(r.requests, "request", "requests")}` : ""}${r.tokens === undefined ? "" : `, ${r.tokens} tokens`}${r.cost === undefined || r.cost === null ? "" : `, about $${r.cost.toFixed(4)}`}${r.note ? ` · ${r.note}` : ""}`);
+  out.push("");
+
+  out.push("Machine block (the same state gives the same lines; diff two reports line by line)");
+  const p = page.posts;
+  const facts: Array<[string, string | number]> = [
+    ["build", host.version],
+    ["window_start", when(page.since)],
+    ["window_end", when(page.until)],
+    ["list_posts", page.list?.count ?? "none"],
+    ["list_cap", page.list?.cap ?? "none"],
+    ["list_bytes", page.list?.bytes ?? "none"],
+    ["list_saved", page.list?.savedAt ? when(page.list.savedAt) : "none"],
+    ["list_oldest", page.list?.oldestObservedAt ? when(page.list.oldestObservedAt) : "none"],
+    ["key_bytes", host.key.bytes ?? "none"],
+    ["key_cap", host.key.cap],
+    ["posts_in_window", p.inWindow],
+    ["versions_v1", p.v1],
+    ["versions_v2", p.v2],
+    ["versions_more", p.more],
+    ["versions_read", p.read],
+    ["versions_revised_older_than_since", p.revisedOlderThanSince],
+    ...p.backlog.map((b): [string, number] => [`backlog_${b.blyg}`, b.older]),
+    ["page_stories", page.stories.length],
+    ["record_stories", rec?.stories.length ?? "none"],
+    ["record_singles", rec?.singles ?? "none"],
+  ];
+  for (const [k, v] of facts) out.push(`facts: ${k}=${v}`);
+  for (const c of checks) out.push(`check ${c.id} ${c.verdict} ${c.detail}`);
   return out.join("\n");
 }

@@ -310,8 +310,10 @@ describe("record-first page: Refresh and the write path (#335)", () => {
     await m.settled();
     expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("fail"); // must stay fail until increment 2
     (m.view as unknown as { busy: boolean }).busy = false;
+    (m.root as unknown as { isConnected: boolean }).isConnected = true; // the fake element has none; a real one is connected while the view is open
     m.changed();
-    await new Promise((r) => setTimeout(r, 20));
+    await m.settled();
+    await new Promise((r) => setTimeout(r, 100));
     expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
   });
 

@@ -179,7 +179,7 @@ describe("the Daily view", () => {
     expect(root.all().some((e) => (e as unknown as { cls: Set<string> }).cls.has("blyg-story-write"))).toBe(false);
     await view.writeFromCommand(false);
     const after = root.all();
-    expect(after.some((e) => e.text.includes("Nothing to write. 1 single post is in the Mixed bag; it gets no AI text."))).toBe(true);
+    expect(after.some((e) => e.text.includes("Nothing to write. 1 single post is not part of a story, so no story text is written for it."))).toBe(true);
     expect(after.some((e) => e.text === "Writing the texts…")).toBe(false);
   });
   it("has no HTML sink in the view or the digest code", () => {

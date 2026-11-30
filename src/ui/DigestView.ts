@@ -28,6 +28,7 @@ import { CAPPED_NOTE } from "../digest/history";
 import { drawPast, type EditionEntry } from "./DigestPast";
 import { drawDigestMenu, type DigestMenu } from "./digestMenu";
 import type { PageFacts } from "../digest/report";
+import { listFactsOf, postFactsOf } from "../digest/reportFacts";
 import { drawStoryMark, keepSavedMark, storyReadLook } from "./digestStory";
 import type { ShelfFacade, ShelfResult } from "../app/shelfService";
 import { drawSaving } from "./savingLine";
@@ -145,6 +146,11 @@ export class BlygDailyView extends ItemView {
   /** True while the edition is not made yet because another device may still be delivering it: no automatic write then. */
   private checking = false;
   private unwatchSync: (() => void) | null = null;
+  /** For the report's I6 check: when a change of another device was last seen, when the page was last painted, when the list was saved, and the last time given (so two events never share a time). */
+  private changeSeen: number | null = null;
+  private painted: number | null = null;
+  private listSavedAt: number | null = null;
+  private lastTick = 0;
   /** True once a Refresh (or a read of the saved list by it) has answered on this page: an empty edition then says "Nothing new", before that it asks for a Refresh. */
   private refreshed = false;
   /** The note of an edition page with no posts, kept so a Refresh can change what it says in place. */
@@ -165,7 +171,7 @@ export class BlygDailyView extends ItemView {
     this.contentEl.addClass("blyg-daily");
     setReaderMode("digest"); // this leaf shows the digest now: the reader's mode is the Digest until the person switches back
     watchMarks({ change: () => this.readPainters.forEach((f) => f()), reverted: (m) => this.say(m) });
-    this.unwatchSync = this.host.watchSync?.(() => void this.redrawSynced()) ?? null;
+    this.unwatchSync = this.host.watchSync?.(() => ((this.changeSeen = this.tick()), void this.redrawSynced())) ?? null;
     if (this.host.shelf?.on()) {
       this.host.shelf.reset(); // a Daily opening reads the shelf once (SH1)
       void this.host.shelf.opening().then(() => this.savedPainters.forEach((f) => f()));
@@ -275,6 +281,10 @@ export class BlygDailyView extends ItemView {
       }
     }
   }
+  private tick(): number {
+    this.lastTick = Math.max(Date.now(), this.lastTick + 1);
+    return this.lastTick;
+  }
   /** What this page holds and drew, for the report (src/digest/report.ts): counts and ids, the model's headlines, never a post's text. */
   private pageFacts(): PageFacts {
     const m = this.modelNow;
@@ -291,10 +301,14 @@ export class BlygDailyView extends ItemView {
       letters: m?.letters.length ?? 0,
       corrections: m?.corrections.length ?? 0,
       retractions: m?.retractions.length ?? 0,
-      sections: this.sections ? this.sections.map((s) => ({ name: s.name, stories: s.ids.length, singles: s.posts?.length ?? 0, withLine: Object.keys(s.lines ?? {}).length, groups: s.groups?.length ?? 0 })) : null,
+      sections: this.sections ? this.sections.map((s) => ({ name: s.name, stories: s.ids.length, singles: s.posts?.length ?? 0, withLine: Object.keys(s.lines ?? {}).length, groups: s.groups?.length ?? 0, groupIds: (s.groups ?? []).map((g) => g.id) })) : null,
       checking: this.checking,
       viewingEarlier: this.viewing !== null,
       aiOn: this.host.ai?.enabled() === true,
+      list: this.list ? listFactsOf(this.list.posts, this.listSavedAt) : null,
+      drawnLines: (this.sections ?? []).flatMap((s) => (s.posts ?? []).filter((id) => s.lines?.[id])),
+      sync: { changeSeen: this.changeSeen, painted: this.painted },
+      posts: postFactsOf(this.list?.posts ?? [], m?.since ?? 0, m?.until ?? 0),
     };
   }
   /** Change what the empty page says, in place (no redraw). */
@@ -342,7 +356,9 @@ export class BlygDailyView extends ItemView {
     if (this.working || this.busy || !this.list || !this.contentEl.isConnected) return;
     const run = ++this.runs;
     try {
+      const savedAt = this.listSavedAt; // the list is the same; only the record is read again
       const { model } = await this.makeModel(this.list, Date.now());
+      this.listSavedAt = savedAt;
       const h = await (this.host.history?.() ?? Promise.resolve(null)).catch(() => null);
       if (run !== this.runs) return;
       this.past = h?.editions ?? this.past;
@@ -381,6 +397,7 @@ export class BlygDailyView extends ItemView {
   /** The edition's model for this list. `mark`: what the page did not show before is marked new. */
   private async makeModel(list: { posts: ReadingPost[]; mentions: InboundMention[] }, savedAt: number, mark = false): Promise<{ model: DailyModel; autoNote: string }> {
     this.queue()?.apply(list.posts, savedAt);
+    this.listSavedAt = savedAt;
     this.list = { posts: list.posts, mentions: list.mentions };
     this.byId = new Map(list.posts.map((p) => [p.remoteId, p]));
     const win = await this.host.edition(list.posts);
@@ -454,6 +471,7 @@ export class BlygDailyView extends ItemView {
   }
 
   private render(model: DailyModel | null): void {
+    this.painted = this.tick();
     this.edition = model?.edition ?? null;
     this.paint(model);
     this.drawnKey = scrollKey(this.viewing ?? model?.edition);
