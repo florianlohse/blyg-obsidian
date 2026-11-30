@@ -527,7 +527,9 @@ await runScenario({ data }, async (s) => {
   await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins.plugins.blyg, undefined, { timeout: 90000 });
   await wait(3000);
   await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-daily"));
-  await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-reader"));
+  await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-reader")); // the mode is Digest here, so this opens the Daily; Feed takes it to the reader
+  await visible(".blyg-daily .blyg-modeswitch");
+  await pressVisible(".blyg-daily .blyg-modebtn", "Feed");
   await visible(".blyg-reader-header .blyg-modeswitch");
   await wait(2500);
 
