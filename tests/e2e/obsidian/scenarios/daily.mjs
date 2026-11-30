@@ -483,6 +483,7 @@ await runScenario({ data }, async (s) => {
   await page.evaluate(() => window.app.commands.executeCommandById("app:reload")).catch(() => {});
   await wait(2500);
   await page.waitForFunction(() => window.app?.workspace?.layoutReady, undefined, { timeout: 90000 });
+  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-reader")); // the restart restored an older reader leaf: this block starts from the Daily alone
   await open();
   const pageNow = () => page.evaluate(async (d) => ({
     heads: [...document.querySelectorAll(".blyg-daily .blyg-story-headline")].map((h) => h.textContent),
@@ -513,6 +514,9 @@ await runScenario({ data }, async (s) => {
   await tripToFeed();
   const rfAfter = await pageNow();
   check(rfAfter.heads.includes(EDITED) && JSON.stringify(rfAfter.heads) === JSON.stringify(rfRead.heads) && rfAfter.read === rfRead.read && JSON.stringify(rfAfter.editions) === JSON.stringify(rfRead.editions), `rfAfter reading first: Feed and back keeps the edited headline, the read mark and the edition (${JSON.stringify([rfAfter, rfRead])})`);
+  await pressVisible(".blyg-daily .blyg-modebtn", "Feed"); // leave it as the steps below found it before this block: in the Feed
+  await visible(".blyg-reader-header .blyg-modeswitch");
+  await wait(2500);
 
   // ---- Layout parity (DG9): MEASUREMENTS of the Feed | Digest toggle and of an open post's header, in the desktop layout, then in the phone layout at 393 and 360 px wide.
   // The toggle is one slot (the right end of the first header row) in a feed with a list, in a feed without Sort & filter (the Mentions tab) and in the digest; an open post
