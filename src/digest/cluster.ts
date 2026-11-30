@@ -24,6 +24,8 @@ export interface Cluster {
   headline: string;
   /** The words that say most about the cluster, most telling first. */
   terms: string[];
+  /** A recorded story only: how many of its recorded members this device does not hold (not in its list at all; a withdrawn post is held). Absent: none. */
+  missing?: number;
 }
 
 export const postTime = (p: ReadingPost): number => Date.parse(p.observedAt) || Date.parse(p.created ?? "") || 0;

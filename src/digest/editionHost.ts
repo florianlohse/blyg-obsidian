@@ -70,9 +70,10 @@ export class Editions {
       const win = windowOf(r.edition, now);
       const live = livePosts(posts, win.since, win.until);
       const next = assignPosts(r.edition, live, now);
-      if (r.created && this.ports.sync?.hold?.(r.edition.id)) return { ...win, grouped: groupOf(next, live), checking: true }; // shown, not saved
+      const held = new Set(posts.map((p) => p.remoteId));
+      if (r.created && this.ports.sync?.hold?.(r.edition.id)) return { ...win, grouped: groupOf(next, live, held), checking: true }; // shown, not saved
       if (r.created || next !== r.edition) await this.save({ v: 1, editions: [...r.store.editions.filter((e) => e.id !== next.id), next] });
-      return { ...win, grouped: groupOf(next, live), ...(next.auto ? { auto: next.auto } : {}), ...(next.usage ? { usage: next.usage } : {}), ...(next.editor ? { editor: next.editor } : {}) };
+      return { ...win, grouped: groupOf(next, live, held), ...(next.auto ? { auto: next.auto } : {}), ...(next.usage ? { usage: next.usage } : {}), ...(next.editor ? { editor: next.editor } : {}) };
     });
   }
 
@@ -105,26 +106,43 @@ export class Editions {
   }
 }
 
-/** The AI texts for these stories: the text for the story as it is now, else the text it had (marked with the posts that joined since). */
+/**
+ * The AI texts for these stories: the text the record points to (its `txt/` reference, then the cache entry under it), else the text found by the story's current post set. Posts of the
+ * story that joined after the text was written are marked (the page shows "+N new posts"). A story whose text exists is never shown without it because posts are missing here.
+ */
 export async function cachedStories(llm: Pick<LlmDeps, "settings" | "load">, rec: EditionRec | null, clusters: readonly Cluster[]): Promise<Array<Written | null>> {
-  const fresh = await cachedDigest(llm, clusters);
-  if (!rec) return fresh;
+  const byHash = await cachedDigest(llm, clusters);
+  if (!rec) return byHash;
   const store = await llm.load();
   const model = llm.settings().model.trim();
-  return fresh.map((w, i) => {
+  return byHash.map((w, i) => {
     const c = clusters[i];
     const s = c?.id ? rec.stories.find((x) => x.id === c.id) : undefined;
     if (!c || !s) return w;
     const have = new Set(s.textPosts ?? []);
-    if (w) return { ...w, ...(s.textPosts ? { fresh: c.posts.map((p) => p.remoteId).filter((id) => !have.has(id)) } : {}) };
+    const fresh = s.textPosts ? { fresh: c.posts.map((p) => p.remoteId).filter((id) => !have.has(id)) } : {};
     const e = s.textKey ? store.entries[s.textKey] : undefined;
-    if (!e || !s.textPosts) return null;
-    return { headline: e.headline, summary: e.summary, model, posts: e.posts, fresh: c.posts.map((p) => p.remoteId).filter((id) => !have.has(id)) };
+    if (e && s.textPosts) return { headline: e.headline, summary: e.summary, model, posts: e.posts, ...fresh };
+    return w ? { ...w, ...fresh } : null;
   });
 }
 
+/**
+ * The stories whose saved text stands in a write, by position in `clusters`: the text covers every post this device holds, or posts joined after it but a recorded member is missing here
+ * (a device that does not hold all of a story cannot write it again from fewer posts: the text stays, the page shows "+N new posts", nothing is sent). A story is written again only when
+ * a recorded member is new and every recorded member is held.
+ */
+export async function keptStories(llm: Pick<LlmDeps, "settings" | "load">, rec: EditionRec, clusters: readonly Cluster[]): Promise<Map<number, Written>> {
+  const saved = await cachedStories(llm, rec, clusters);
+  const kept = new Map<number, Written>();
+  saved.forEach((w, i) => {
+    if (w && ((w.fresh?.length ?? 0) === 0 || (clusters[i]?.missing ?? 0) > 0)) kept.set(i, w);
+  });
+  return kept;
+}
+
 /** After "Write the digest": remember per story the text's key and the posts it was written from, and the story's section; per single post its section. */
-export async function rememberWrite(llm: Pick<LlmDeps, "settings">, editions: Editions, id: number, clusters: readonly Cluster[], o: Outcome, singles: readonly ReadingPost[] = []): Promise<void> {
+export async function rememberWrite(llm: Pick<LlmDeps, "settings">, editions: Editions, id: number, clusters: readonly Cluster[], o: Outcome, singles: readonly ReadingPost[] = [], kept: ReadonlySet<number> = new Set()): Promise<void> {
   if (o.status !== "ok") return;
   const plan = planClusters(clusters, llm.settings().model.trim(), llm.settings().editor);
   await editions.update(id, (rec) => withPostSections({
@@ -135,6 +153,7 @@ export async function rememberWrite(llm: Pick<LlmDeps, "settings">, editions: Ed
       const c = clusters[i];
       if (!it || !c || !o.written[i]) return s;
       const sec = o.sections?.find((x) => x.ids.includes(i))?.name;
+      if (kept.has(i)) return sec ? { ...s, section: sec } : s; // a kept story keeps its text and the posts it was written from; only its section follows the run
       return { ...s, textKey: it.cacheKey, textPosts: c.posts.map((p) => p.remoteId), ...(sec ? { section: sec } : {}) };
     }),
   }, singles, o.sections));

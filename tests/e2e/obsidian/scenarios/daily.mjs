@@ -464,6 +464,61 @@ await runScenario({ data }, async (s) => {
   check(others.length === afterFeed, `switching between Feed and Digest asks the Studio for nothing more (${others.slice(afterFeed).join(", ") || "0 requests"})`);
   check(histories.length === 1, `opening the digest again, a post and Back asked for no note again (${histories.length} requests)`);
 
+  // ---- Record-first page (#335): one edited headline, a read mark and the edition survive a trip to the Feed and back, with and without reading first. The saved text is put in the
+  // edition's record (the AI layer is on, no key and no request: a saved text is shown, never written here); every check compares the page before and rfAfter the trip.
+  const own = (await page.evaluate(async (d) => (await window.app.vault.adapter.list(d)).files.find((f) => /\/ed-\d+\./.test(f)) ?? "", dir));
+  const ownText = await page.evaluate((f) => window.app.vault.adapter.read(f), own); // kept to put the file back when this block is done
+  const digestBefore = await page.evaluate(() => structuredClone(window.app.plugins.plugins.blyg.settings.digest));
+  const rec2 = JSON.parse(ownText);
+  const reg2 = (v) => ({ c: rec2.clock + 1, d: rec2.device, v });
+  const sid0 = Object.keys(rec2.regs).find((k) => k.startsWith("story/"))?.slice(6) ?? "";
+  const memberIds = Object.keys(rec2.posts).filter((pid) => rec2.regs[`place/${pid}`]?.v === sid0);
+  const EDITED = "Edited lanterns headline";
+  rec2.regs[`txt/${sid0}`] = reg2({ key: "e2e-key", posts: memberIds });
+  rec2.regs["ai/e2e-key"] = reg2({ headline: EDITED, summary: "Edited summary of the day.", at: Date.now(), posts: memberIds.length });
+  rec2.clock += 1;
+  await page.evaluate(([f, json]) => window.app.vault.adapter.write(f, json), [own, JSON.stringify(rec2)]);
+  // No restart and no saved setting: the AI layer is switched on in memory and the Daily is opened again, which reads the synced files again.
+  await page.evaluate(() => { window.app.plugins.plugins.blyg.settings.digest = { ...window.app.plugins.plugins.blyg.settings.digest, useAi: true, autoWrite: false }; });
+  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-daily"));
+  await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-reader"));
+  await open();
+  const pageNow = () => page.evaluate(async (d) => ({
+    heads: [...document.querySelectorAll(".blyg-daily .blyg-story-headline")].map((h) => h.textContent),
+    read: document.querySelectorAll(".blyg-daily .blyg-is-read").length,
+    editions: [...new Set((await window.app.vault.adapter.list(d)).files.map((f) => /\/ed-(\d+)\./.exec(f)?.[1]).filter(Boolean))].sort(),
+  }), dir);
+  // (after a restart the workspace can hold an older, hidden reader leaf too: only the visible switch counts)
+  const visible = (sel) => page.waitForFunction((q) => [...document.querySelectorAll(q)].some((e) => e.offsetParent !== null), sel, { timeout: 20000 });
+  const pressVisible = (sel, label) => page.evaluate(([q, l]) => [...document.querySelectorAll(q)].filter((b) => b.offsetParent !== null).find((b) => b.textContent === l)?.click(), [sel, label]);
+  const tripToFeed = async () => {
+    await pressVisible(".blyg-daily .blyg-modebtn", "Feed");
+    await visible(".blyg-reader-header .blyg-modeswitch");
+    await wait(2500);
+    await pressVisible(".blyg-reader-header .blyg-modebtn", "Digest");
+    await visible(".blyg-daily .blyg-modeswitch");
+    await wait(2500);
+  };
+  const rfCold = await pageNow();
+  check(rfCold.heads.includes(EDITED) && rfCold.editions.length === 1, `the saved (edited) headline is on the page and the edition is one (${JSON.stringify(rfCold)})`);
+  await tripToFeed();
+  const rfBack = await pageNow();
+  check(rfBack.heads.includes(EDITED) && JSON.stringify(rfBack.heads) === JSON.stringify(rfCold.heads) && rfBack.read === rfCold.read && JSON.stringify(rfBack.editions) === JSON.stringify(rfCold.editions), `without reading first: Feed and back keeps the edited headline, the read marks (${rfCold.read}) and the edition (${JSON.stringify([rfBack, rfCold])})`);
+  // reading first: one single post is marked read, then the same trip
+  await page.evaluate(() => document.querySelector(".blyg-daily .blyg-story-mixed:not(.blyg-is-read) .blyg-mark")?.click());
+  await wait(1500);
+  const rfRead = await pageNow();
+  check(rfRead.read === rfBack.read + 1, `a post marked read shows its read mark (${rfBack.read} then ${rfRead.read})`);
+  await tripToFeed();
+  const rfAfter = await pageNow();
+  check(rfAfter.heads.includes(EDITED) && JSON.stringify(rfAfter.heads) === JSON.stringify(rfRead.heads) && rfAfter.read === rfRead.read && JSON.stringify(rfAfter.editions) === JSON.stringify(rfRead.editions), `after reading first: Feed and back keeps the edited headline, the read mark and the edition (${JSON.stringify([rfAfter, rfRead])})`);
+  // Put everything back (the edition file, the AI setting) so the steps below measure the page they always measured; the reader is open, as they found it.
+  await page.evaluate(([f, text]) => window.app.vault.adapter.write(f, text), [own, ownText]);
+  await page.evaluate((d) => { window.app.plugins.plugins.blyg.settings.digest = d; }, digestBefore);
+  await pressVisible(".blyg-daily .blyg-modebtn", "Feed");
+  await visible(".blyg-reader-header .blyg-modeswitch");
+  await wait(2500);
+
   // ---- Layout parity (DG9): MEASUREMENTS of the Feed | Digest toggle and of an open post's header, in the desktop layout, then in the phone layout at 393 and 360 px wide.
   // The toggle is one slot (the right end of the first header row) in a feed with a list, in a feed without Sort & filter (the Mentions tab) and in the digest; an open post
   // draws the same controls in the same places from a story and from the feed, and nothing in it is wider than the screen. (Chromium emulation, not iOS.)

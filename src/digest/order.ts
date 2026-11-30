@@ -18,6 +18,8 @@ const firstPostId = (c: Cluster): string => c.posts.reduce((m, p) => (p.remoteId
 const tie = (a: Cluster, b: Cluster): number => text(firstPostId(a), firstPostId(b)) || text(a.id ?? a.headline, b.id ?? b.headline);
 /** Biggest story first, then the newest post, then the lowest post id. */
 export const bySize = (a: Cluster, b: Cluster): number => b.posts.length - a.posts.length || b.newest - a.newest || tie(a, b);
+/** The same rule with the story's size taken from `size` (the edition's record counts a story's members, held here or not, so a device that holds fewer of them keeps the page order). */
+export const bySizeOf = (size: (c: Cluster) => number) => (a: Cluster, b: Cluster): number => size(b) - size(a) || b.newest - a.newest || tie(a, b);
 /** Newest post first (a story by its newest post). */
 export const byNewestStory = (a: Cluster, b: Cluster): number => b.newest - a.newest || tie(a, b);
 export const byNewestPost = (a: ReadingPost, b: ReadingPost): number => postTime(b) - postTime(a) || text(a.remoteId, b.remoteId);

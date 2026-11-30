@@ -6,7 +6,7 @@ import type { Outcome, Written } from "../digest/llm";
 import { leadCount, OTHER_NAME, type Section } from "../digest/sections";
 import { buildDaily, type Correction, type DailyModel } from "../digest/daily";
 import { NOTES_PER_DRAW } from "../digest/changeNotes";
-import type { Grouped } from "../digest/stable";
+import { plainGrouped, type Grouped } from "../digest/stable";
 import { nothingToWriteNote } from "../digest/writeNote";
 import { GROUPING_NOTE, previewOf, summarizeRest } from "../digest/layout";
 import { authorOf, authorsLine, keywordsOf } from "../digest/storyMeta";
@@ -250,8 +250,7 @@ export class BlygDailyView extends ItemView {
       const { model } = await this.makeModel(got.list, Date.now(), true);
       if (run !== this.runs) return;
       const n = this.added.size;
-      this.written = model && this.host.ai?.enabled() ? await this.host.ai.cached(model.front).catch(() => []) : [];
-      this.sections = model && this.written.length > 0 && this.host.ai?.enabled() ? await (this.host.ai.cachedSections?.(model.front, model.mixed) ?? Promise.resolve(null)).catch(() => null) : null;
+      await this.pageOf(model);
       const base = this.fetched(got.note, n);
       this.setLine(base);
       if (run === this.runs) this.render(model);
@@ -304,8 +303,7 @@ export class BlygDailyView extends ItemView {
       const h = await (this.host.history?.() ?? Promise.resolve(null)).catch(() => null);
       if (run !== this.runs) return;
       this.past = h?.editions ?? this.past;
-      this.written = model && this.host.ai?.enabled() ? await this.host.ai.cached(model.front).catch(() => []) : [];
-      this.sections = model && this.written.length > 0 && this.host.ai?.enabled() ? await (this.host.ai.cachedSections?.(model.front, model.mixed) ?? Promise.resolve(null)).catch(() => null) : null;
+      await this.pageOf(model);
       if (run === this.runs) this.render(model);
     } catch {
       /* the page stays as it was */
@@ -321,13 +319,28 @@ export class BlygDailyView extends ItemView {
     if (run === this.runs) this.render(model);
   }
 
+  /**
+   * The one projection of the page's saved text: the stories' texts and the sections are read from the edition's record and the cache, for the stories and posts the model holds.
+   * Every path draws through it (open, return from Feed, Refresh, a sync redraw, right after a write), so what the record holds is shown the same way on all of them. No request.
+   */
+  private async pageOf(model: DailyModel | null): Promise<void> {
+    const ai = this.host.ai;
+    if (!model || !ai?.enabled()) {
+      this.written = [];
+      this.sections = null;
+      return;
+    }
+    this.written = await ai.cached(model.front).catch(() => []);
+    this.sections = await (ai.cachedSections?.(model.front, model.mixed) ?? Promise.resolve(null)).catch(() => null);
+  }
+
   /** The edition's model for this list. `mark`: what the page did not show before is marked new. */
   private async makeModel(list: { posts: ReadingPost[]; mentions: InboundMention[] }, savedAt: number, mark = false): Promise<{ model: DailyModel; autoNote: string }> {
     this.queue()?.apply(list.posts, savedAt);
     this.list = { posts: list.posts, mentions: list.mentions };
     this.byId = new Map(list.posts.map((p) => [p.remoteId, p]));
     const win = await this.host.edition(list.posts);
-    const model = buildDaily(list.posts, list.mentions, win.since, win.until, win.grouped, win.id);
+    const model = buildDaily(list.posts, list.mentions, win.since, win.until, win.grouped && !this.host.ai?.enabled() ? plainGrouped(win.grouped) : win.grouped, win.id);
     this.checking = win.checking === true;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
     const ids = new Set([...model.front.flatMap((c) => c.posts.map((p) => p.remoteId)), ...model.mixed.map((p) => p.remoteId)]);
@@ -347,8 +360,7 @@ export class BlygDailyView extends ItemView {
       this.wantSection = jump.section;
       forgetScroll(scrollKey(jump.edition));
     }
-    this.written = model && this.host.ai?.enabled() ? await this.host.ai.cached(model.front).catch(() => []) : [];
-    this.sections = model && this.written.length > 0 && this.host.ai?.enabled() ? await (this.host.ai.cachedSections?.(model.front, model.mixed) ?? Promise.resolve(null)).catch(() => null) : null;
+    await this.pageOf(model);
     this.render(model);
     // The automatic write: the plain digest is on the page already; the text replaces it when it is ready.
     const ai = this.host.ai;
@@ -384,16 +396,15 @@ export class BlygDailyView extends ItemView {
       .write(model.front, model.mixed, { resort, ...(auto ? { auto: true } : {}) })
       .then((o) => {
         outcome = o;
-        this.written = o.written;
-        this.sections = o.sections ?? null;
         this.note = o.note ?? nothingToWriteNote(o, before, model.front.length, model.mixed.length);
         if (o.status === "failed") this.note = auto ? `The automatic write did not work: ${o.note ?? "no reason given"}` : `${o.note ?? "The digest could not be written."} Showing the list made on your device.`;
         if (lead && this.note !== lead) this.note = [lead, this.note].filter(Boolean).join(" · ");
       })
       .catch(() => void (this.note = "The digest could not be written. Showing the list made on your device."))
-      .finally(() => {
+      .then(async () => {
         this.busy = false;
         after?.(outcome);
+        await this.pageOf(model); // after a write the page is drawn from the record again, as on every other path
         this.render(model);
       });
   }
@@ -639,7 +650,7 @@ export class BlygDailyView extends ItemView {
   /** The sections to draw, cleaned against what is on the page: a number out of range, a post that is not in the Mixed bag, or one that is in two sections is dropped; a story no section holds goes to Other. null: the plain front page. */
   private usableSections(m: DailyModel): Section[] | null {
     const sec = this.sections;
-    if (!sec || sec.length === 0 || !this.written.some(Boolean)) return null;
+    if (!sec || sec.length === 0) return null;
     const seen = new Set<number>();
     const seenPosts = new Set<string>();
     const single = new Set(m.mixed.map((p) => p.remoteId));
@@ -767,6 +778,8 @@ export class BlygDailyView extends ItemView {
     });
     const fresh = new Set([...(ai?.fresh ?? []), ...c.posts.map((p) => p.remoteId).filter((id) => this.added.has(id))]);
     if (fresh.size > 0) meta.createSpan({ cls: "blyg-story-updated", text: ` +${plural(fresh.size, "new post", "new posts")}` });
+    // Recorded members this device does not hold: one muted line, apart from a withdrawn post (that one is a retraction).
+    if (ai && (c.missing ?? 0) > 0) card.createDiv({ cls: "blyg-daily-meta blyg-story-missing", text: `${plural(c.missing ?? 0, "more post", "more posts")} not in your list` });
     storyReadLook(card, c.posts, this.readPainters); // the story's read look follows its posts; "Mark story read" is the last item of its unfolded list
     const list = card.createDiv({ cls: "blyg-daily-members" });
     const story = c.id ?? c.headline;

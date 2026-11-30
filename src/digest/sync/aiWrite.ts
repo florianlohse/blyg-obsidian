@@ -6,7 +6,7 @@ import type { EditionRec } from "../edition";
 import { NEUTRAL } from "../editors";
 import type { ReadingPost } from "../../studio/reading";
 import { addUsage, sharedCeilingRefusal } from "../autoWrite";
-import { Editions, cachedStories, rememberWrite } from "../editionHost";
+import { Editions, cachedStories, keptStories, rememberWrite } from "../editionHost";
 import { usedToday } from "../budget";
 import { buildPast, type History } from "../history";
 import { emptyStore, writeDigest, type LlmDeps, type LlmStore, type Outcome } from "../llm";
@@ -93,9 +93,10 @@ export async function writeShared(env: WriteEnv, c: readonly Cluster[], singles:
     const used = shared ? { total: shared.others + Math.max(shared.mine, mine) } : null;
     // An automatic run never asks (no consent: nothing is sent), never shows the confirm line, and keeps to the daily ceiling.
     const run: LlmDeps = env.withVoice(auto ? { ...llm, askConsent: () => Promise.resolve(false) } : llm, voice);
-    const o = await writeDigest(run, c, { singles, existing: existingSections(rec, c, singles), resort: opts?.resort === true, ...(auto && st ? { confirm: false, gate: (e) => sharedCeilingRefusal(env.settings(), used, e) } : {}) });
+    const keep = rec ? await keptStories(run, rec, c) : new Map();
+    const o = await writeDigest(run, c, { singles, keep, existing: existingSections(rec, c, singles), resort: opts?.resort === true, ...(auto && st ? { confirm: false, gate: (e) => sharedCeilingRefusal(env.settings(), used, e) } : {}) });
     if (rec) {
-      await rememberWrite(run, editions, rec.id, c, o, singles);
+      await rememberWrite(run, editions, rec.id, c, o, singles, new Set(keep.keys()));
       if (o.status === "ok") {
         if (o.written.some(Boolean)) await editions.update(rec.id, ({ editor: _was, ...e }) => (voice === NEUTRAL ? e : { ...e, editor: voice }));
         if (o.tokens) await editions.update(rec.id, (e) => ({ ...e, usage: addUsage(e.usage, o.tokens ?? 0, o.cost ?? null) }));

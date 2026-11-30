@@ -513,6 +513,8 @@ export interface WriteOptions {
   existing?: ExistingSections | null;
   /** Sort everything again (the person asked). */
   resort?: boolean;
+  /** Stories whose saved text stands, by position in the clusters (src/digest/editionHost.ts `keptStories`): they are never sent, whatever posts this device holds. */
+  keep?: ReadonlyMap<number, Written>;
   /** Called with the estimate before consent and sending; a string refuses the run (an automatic run's ceiling). */
   gate?: (estimate: Estimate) => string | null;
 }
@@ -523,6 +525,7 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
   const store = await deps.load();
   const plan = planClusters(clusters, model, settings.editor);
   const written = fromStore(store, plan, model, clusters.length);
+  for (const [i, w] of opts.keep ?? []) written[i] ??= w;
   const missing = plan.filter((it) => !written[it.index]);
   const storyList = (): Array<Written | null> => plan.map((it) => written[it.index] ?? null);
   const toStory = (w: Written | null): { headline: string; summary: string } | null => (w ? { headline: w.headline, summary: w.summary } : null);
