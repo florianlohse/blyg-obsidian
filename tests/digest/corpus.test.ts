@@ -38,8 +38,8 @@ describe.each(editionNames())("corpus edition %s", (name) => {
     for (const g of e.gold.groups) {
       known(g.posts);
       expect(g.posts.length).toBeGreaterThanOrEqual(3);
-      expect(new Set(g.posts.map((i) => `${by.get(i)?.blyg}|${by.get(i)?.author}`)).size, g.author).toBe(1);
-      expect(by.get(g.posts[0] as string)?.author, "a group has a named author").toBe(g.author);
+      expect(new Set(g.posts.map((i) => `${by.get(i)?.blyg}|${by.get(i)?.author}`)).size, g.author ?? "the blyg").toBe(1);
+      expect(by.get(g.posts[0] as string)?.author, "a group has the author of its posts (null: the blyg stands in)").toBe(g.author);
       expect(g.summary.length).toBeLessThanOrEqual(90);
     }
     for (const t of e.gold.notGrouped) {

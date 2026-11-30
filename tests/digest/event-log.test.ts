@@ -80,7 +80,7 @@ describe("the section pass's event log", () => {
     expect(t).toMatch(/members are not all in one section/);
     expect((await run(i, answer(i))).log.join("\n")).toMatch(/the answer holds no groups key at all/);
   });
-  it("says when a post names no author (edge-004)", async () => {
+  it("says when a post names no author, and that its blyg stands in as the identity (edge-004)", async () => {
     const e = inputs("edge-004");
     const notes = pos(e.singles, ["note-1", "note-2", "note-3"]);
     const text = JSON.stringify({ sections: [
@@ -89,9 +89,10 @@ describe("the section pass's event log", () => {
       { name: "Life", stories: [], posts: pos(e.singles, e.singles.map((p) => p.remoteId).filter((id) => !id.startsWith("note"))) },
     ] });
     const r = await run(e, text);
-    expect(r.log.join("\n")).toMatch(/a member has no author name from its blyg/);
-    // The page shows the blyg's title where no author is named; the log says plainly that none of those posts has an author identity.
-    expect(r.log.join("\n")).toMatch(/authors with two or more single posts in this request: The notes blyg: 3 posts, 3 without an author name, 0 identities/);
+    // The page shows the blyg's title where no author is named; the log says so, and that the three posts are one identity (the blyg), so the group forms.
+    expect(r.log.join("\n")).toMatch(/authors with two or more single posts in this request: The notes blyg: 3 posts, 3 without an author name, 1 identity/);
+    expect(r.log.join("\n")).toMatch(/group line proposed \(3 listed, posts [\d,]+, section Home\): accepted · "Notes to self"/);
+    expect(r.log.join("\n")).toMatch(/groups: Home: The notes blyg, 3 posts, with a line/);
   });
   it("records an unusable answer and a refused request", async () => {
     expect((await run(i, "not json at all")).log.join("\n")).toMatch(/the answer could not be used \(.*\); (trying again|this batch is skipped)/);

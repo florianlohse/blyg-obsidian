@@ -66,13 +66,18 @@ describe("reading groups from an answer (mixed-001)", () => {
   it("refuses a display name shared by two blygs: identity comes from item metadata", () => {
     expect(groupsOf({ life: [{ posts: pos(singles, sam), line: "Sam on bread and running" }] })).toEqual([]);
   });
-  it("refuses a group of posts that name no author (corpus edge-004)", () => {
+  it("a group of posts that name no author is by their blyg: accepted (corpus edge-004), and posts of two such blygs never share a group", () => {
     const edge = loadEdition("edge-004");
     const i = inputs(edge);
     const notes = ["note-1", "note-2", "note-3"];
     const text = JSON.stringify({ sections: [{ name: "Local", stories: [1], posts: [] }, { name: "Home", stories: [], posts: pos(i.singles, notes), groups: [{ posts: pos(i.singles, notes), line: "Notes to self about the garden" }] }, { name: "Life", stories: [], posts: pos(i.singles, i.singles.map((p) => p.remoteId).filter((id) => !notes.includes(id))) }] });
     const s = i.singles.map(singleOf);
-    expect(readPlacement(wrap(text).text, 1, s.length, undefined, s.map((x) => x.author), s.map((x) => x.key)).every((p) => p.groups === undefined)).toBe(true);
+    const home = readPlacement(wrap(text).text, 1, s.length, undefined, s.map((x) => x.author), s.map((x) => x.key)).find((p) => p.name === "Home");
+    expect(home?.groups?.map((g) => g.line)).toEqual(["Notes to self about the garden"]);
+    // a mixed proposal (two notes plus a post of another blyg) is still refused: one author identity per group
+    const other = pos(i.singles, ["cheese"]);
+    const mixed = JSON.stringify({ sections: [{ name: "Local", stories: [1], posts: [] }, { name: "Home", stories: [], posts: [...pos(i.singles, notes), ...other] , groups: [{ posts: [...pos(i.singles, notes.slice(0, 2)), ...other], line: "Mixed bag of notes" }] }, { name: "Life", stories: [], posts: pos(i.singles, i.singles.map((p) => p.remoteId).filter((id) => !notes.includes(id) && id !== "cheese")) }] });
+    expect(readPlacement(wrap(mixed).text, 1, s.length, undefined, s.map((x) => x.author), s.map((x) => x.key)).every((p) => p.groups === undefined)).toBe(true);
   });
   it("refuses fewer than three, a link in the line, members of two sections, another author's post, a repeated member", () => {
     const m = pos(singles, gauge);
@@ -216,6 +221,35 @@ describe("the section pass with groups", () => {
     expect(placed).toHaveLength(i.singles.length); // every single is in exactly one section
   });
 
+  it("one blyg whose posts name no author, 100 singles over three requests: one group per section, made over the whole run (the dev.5 feed)", async () => {
+    // Invented data of the same shape as a real one-person blyg that never set an author name: every post shows the blyg's title as its author.
+    const mk = (n: number): ReadingPost => ({
+      subscriptionId: "sub-quiet", subscriptionTitle: "The quiet blyg", origin: "https://quiet.example/", remoteId: `q-${String(n).padStart(3, "0")}`, kind: "fragment", withdrawn: false, version: 1, readVersion: null,
+      observedAt: new Date(NOW - n * 600_000).toISOString(), created: null, isReply: false, stubTarget: null, contentHtml: `<p>Quiet note ${n} about topic${n} and matter${n * 7}</p>`, contentMd: "", authorName: null, authorUrl: null, sourceUrl: null,
+    });
+    const odd: ReadingPost = { ...mk(900), subscriptionId: "sub-loud", subscriptionTitle: "The loud blyg", origin: "https://loud.example/", remoteId: "loud-1" };
+    const singles = [...Array.from({ length: 100 }, (_, k) => mk(k + 1)), odd];
+    const sent: RawRequest[] = [];
+    const names = ["Alpha", "Beta", "Gamma", "Delta"];
+    const answer = (c: string): string => {
+      const ids = [...c.matchAll(/<post id="(\d+)" author="The quiet blyg"/g)].map((m) => Number(m[1]));
+      const by = (k: number): number[] => ids.filter((_, j) => j % names.length === k);
+      const loud = [...c.matchAll(/<post id="(\d+)" author="The loud blyg"/g)].map((m) => Number(m[1]));
+      return JSON.stringify({ sections: [...names.map((name, k) => ({ name, stories: [], posts: [...by(k), ...(k === 0 ? loud : [])], groups: by(k).length >= 3 ? [{ posts: by(k), line: `Notes on ${name}` }] : [] })), { name: "Other", stories: [], posts: [] }] });
+    };
+    const res = await runSectionPass({ transport: ask(sent, answer), now: () => NOW }, settings, "k", emptyStore(), "claude-haiku-5-5", [], { singles: singles.map(singleOf), existing: null, resort: false });
+    expect(sent.length).toBe(3); // 40 + 40 + 21
+    expect(res.log.join("\n")).toMatch(/The quiet blyg: 40 posts, 40 without an author name, 1 identity/); // no author named, yet one identity: the blyg
+    expect(res.log.join("\n")).not.toMatch(/groups: none/);
+    const sections = res.sections ?? [];
+    const groups = sections.flatMap((s) => (s.groups ?? []).map((g) => ({ section: s.name, n: g.posts.length })));
+    expect(groups.map((g) => g.section).sort()).toEqual(["Alpha", "Beta", "Delta", "Gamma"]); // one group per section, not one per request
+    expect(groups.reduce((a, g) => a + g.n, 0)).toBe(100); // all of the quiet blyg's posts, and
+    expect(sections.flatMap((s) => s.groups ?? []).some((g) => g.posts.includes("loud-1"))).toBe(false); // none of the other blyg's single post
+    const placed = sections.flatMap((s) => s.posts ?? []);
+    expect(new Set(placed).size).toBe(placed.length);
+    expect(placed).toHaveLength(101); // every single is in exactly one section
+  });
   it("a late post by the group's author joins the existing group, which keeps its id and line; the old posts are not sent again (late-003)", async () => {
     const e = loadEdition("late-003");
     const first = inputs(e, 1);

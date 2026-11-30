@@ -192,7 +192,7 @@ export function estimatePass(steps: readonly Step[], written: ReadonlyArray<Sect
 
 /**
  * The groups of a finished run, decided by the plugin and not by the model: in every section except Other, the single posts of ONE author identity (blyg, name and author page from item
- * metadata; a shared display name is not enough, a post that names no author is never grouped) form a group when there are MIN_GROUP or more. It is computed over everything the section
+ * metadata; a shared display name is not enough; a post that names no author is by its blyg) form a group when there are MIN_GROUP or more. It is computed over everything the section
  * holds (earlier writes and every batch of this run), so a burst split over two requests is still one group and a later post joins the group. A group keeps its id and its line once it
  * has them; a new group takes the model's line for that author in that section when the model gave one, else it has none. A group that falls below MIN_GROUP is dissolved.
  */
@@ -333,7 +333,7 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now">, s
       const w = who.get(x.author) ?? who.set(x.author, { n: 0, noKey: 0, keys: new Set() }).get(x.author) ?? { n: 0, noKey: 0, keys: new Set<string>() };
       w.n++;
       if (x.key) w.keys.add(x.key);
-      else w.noKey++;
+      if (x.unnamed) w.noKey++;
     }
     const many = [...who].filter(([, w]) => w.n >= 2).slice(0, 15);
     lg(`authors with two or more single posts in this request: ${many.length === 0 ? "none" : many.map(([a, w]) => `${brief(a, 40)}: ${w.n} posts, ${w.noKey} without an author name, ${w.keys.size} identit${w.keys.size === 1 ? "y" : "ies"}`).join("; ")}`);

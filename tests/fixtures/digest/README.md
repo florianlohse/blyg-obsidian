@@ -42,4 +42,4 @@ Hand-labelled, **invented** Daily editions. They exist for two jobs:
 | `mixed-001` | A connected story with one image, two same-author bursts, a same-author different-thread post, a same-topic different author, a display-name collision, unrelated singles. |
 | `large-002` | 2 stories and 50 singles from 24 authors: the first sections request is full (40 singles) and a second follows; one author's burst of four straddles that boundary. |
 | `late-003` | An edition that grows: five posts arrive after the first write (a fourth post of a same-author burst, a second post by one author, a late post on a story's topic, two that fit existing sections). |
-| `edge-004` | A same-blyg burst with no author named, instructions and fake markup in post text, an author name with markup characters, a post longer than the excerpt cap. |
+| `edge-004` | A same-blyg burst with no author named (one group: the blyg stands in as the author), instructions and fake markup in post text, an author name with markup characters, a post longer than the excerpt cap. |
