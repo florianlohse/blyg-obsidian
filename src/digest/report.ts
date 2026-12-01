@@ -4,6 +4,7 @@
 // The point is to compare three things that must agree: the edition's record (what every device agreed), what this device holds (its list), and what the page drew.
 
 import { digestChecks } from "./checks";
+import { undrawnStories } from "./reportFacts";
 
 /** One story as the page drew it. `held`: its posts this device holds; `heldIds`: their ids. */
 export interface ReportStory {
@@ -52,6 +53,28 @@ export interface PostFacts {
   /** Posts with a version above 1 whose `created` is older than the window's start. */
   revisedOlderThanSince: number;
   backlog: ReadonlyArray<{ blyg: string; older: number }>;
+  /** Posts of the window by the UTC day of their `created`, for the last four days ending on the window's last day (oldest first); those created before the first of them; with no `created`; and those whose `created` is after their `observedAt`. */
+  createdDays: ReadonlyArray<{ day: string; n: number }>;
+  createdOlder: number;
+  createdMissing: number;
+  createdAfterObserved: number;
+  /** The window's posts per blyg (a short hash of its subscription id), sorted by hash. */
+  perBlyg: ReadonlyArray<{ blyg: string; n: number }>;
+  /** The most posts one blyg created within one hour, and within one day, anywhere in the window ("none", 0: no post has a `created`). */
+  burst: { hour: { blyg: string; n: number }; day: { blyg: string; n: number } };
+  /** Posts read at an earlier version than they now have (`readVersion` not null and below `version`), and posts at version 2 or more that were never read. */
+  correctionCandidates: number;
+  unreadV2Plus: number;
+  /** How far `observedAt` is after `created`, in four buckets, for posts at version 1 and at version 2 or more (does `observedAt` move with versions?). */
+  gaps: { v1: GapBuckets; v2plus: GapBuckets };
+}
+
+/** Counts of posts by the gap between `created` and `observedAt`: under an hour, under a day, under two days, two days or more. */
+export interface GapBuckets {
+  lt1h: number;
+  lt1d: number;
+  lt2d: number;
+  ge2d: number;
 }
 
 /** What the view holds. */
@@ -179,9 +202,21 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   }
   out.push("");
 
+  const undrawn = rec ? undrawnStories(rec.stories, new Set(page.stories.map((s) => s.id)), new Set(page.list?.ids ?? [])) : null;
   const checks = digestChecks(page, rec, page.list, host);
   out.push("Checks (ok, fail, or n/a for an observation; ids and counts only)");
   for (const c of checks) out.push(`  ${c.id}: ${c.verdict}${c.detail ? ` · ${c.detail}` : ""}`);
+  out.push("");
+
+  const q = page.posts;
+  const gap = (g: GapBuckets): string => `<1h ${g.lt1h} · <1d ${g.lt1d} · <2d ${g.lt2d} · 2d or more ${g.ge2d}`;
+  out.push("Where the window's posts come from (counts only)");
+  out.push(`  created per day (UTC): ${q.createdDays.map((d) => `${d.day} ${d.n}`).join(" · ")} · older ${q.createdOlder} · no created date ${q.createdMissing} · created after observed ${q.createdAfterObserved}`);
+  out.push(`  per blyg: ${q.perBlyg.length ? q.perBlyg.map((b) => `${b.blyg} ${b.n}`).join(" · ") : "none"}`);
+  out.push(`  largest burst by one blyg: ${q.burst.hour.n} in one hour (${q.burst.hour.blyg}) · ${q.burst.day.n} in one day (${q.burst.day.blyg})`);
+  out.push(`  recorded stories not drawn: ${undrawn ? `${undrawn.noMemberHeld} with no member held, ${undrawn.someMemberHeld} with some member held` : "no record"}`);
+  out.push(`  versions: ${q.correctionCandidates} read at an earlier version · ${q.unreadV2Plus} unread at version 2 or more`);
+  out.push(`  observed minus created, version 1: ${gap(q.gaps.v1)} · version 2 or more: ${gap(q.gaps.v2plus)}`);
   out.push("");
 
   out.push("Devices");
@@ -213,11 +248,24 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["versions_read", p.read],
     ["versions_revised_older_than_since", p.revisedOlderThanSince],
     ...p.backlog.map((b): [string, number] => [`backlog_${b.blyg}`, b.older]),
+    ...p.createdDays.map((d): [string, number] => [`created_day_${d.day}`, d.n]),
+    ["created_older", p.createdOlder],
+    ["created_missing", p.createdMissing],
+    ["created_after_observed", p.createdAfterObserved],
+    ...p.perBlyg.map((b): [string, number] => [`window_blyg_${b.blyg}`, b.n]),
+    ["burst_hour_max", `${p.burst.hour.n} blyg=${p.burst.hour.blyg}`],
+    ["burst_day_max", `${p.burst.day.n} blyg=${p.burst.day.blyg}`],
+    ["correction_candidates", p.correctionCandidates],
+    ["unread_v2_plus", p.unreadV2Plus],
+    ["observed_gap_v1", `lt1h=${p.gaps.v1.lt1h} lt1d=${p.gaps.v1.lt1d} lt2d=${p.gaps.v1.lt2d} ge2d=${p.gaps.v1.ge2d}`],
+    ["observed_gap_v2plus", `lt1h=${p.gaps.v2plus.lt1h} lt1d=${p.gaps.v2plus.lt1d} lt2d=${p.gaps.v2plus.lt2d} ge2d=${p.gaps.v2plus.ge2d}`],
     ["page_stories", page.stories.length],
     ["record_stories", rec?.stories.length ?? "none"],
     ["record_singles", rec?.singles ?? "none"],
+    ["record_undrawn_no_member_held", undrawn?.noMemberHeld ?? "none"],
+    ["record_undrawn_some_member_held", undrawn?.someMemberHeld ?? "none"],
   ];
-  for (const [k, v] of facts) out.push(`facts: ${k}=${v}`);
+  for (const [k, v] of facts) out.push(k.startsWith("observed_gap_") ? `facts: ${k} ${v}` : `facts: ${k}=${v}`);
   for (const c of checks) out.push(`check ${c.id} ${c.verdict} ${c.detail}`);
   return out.join("\n");
 }

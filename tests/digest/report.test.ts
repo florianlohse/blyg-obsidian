@@ -77,7 +77,7 @@ const page = (over: Partial<PageFacts> = {}): PageFacts => ({
   sections: [{ name: "Garden", stories: 1, singles: 12, withLine: 10, groups: 1, groupIds: ["g1"] }],
   list: { ids: ["p2", "p3", "q1", "q2", "q3"], count: 180, cap: 200, oldestObservedAt: T - 20 * 3600_000, savedAt: T - 600_000, bytes: 150_000 },
   drawnLines: [], sync: { changeSeen: null, painted: T, paintedFrom: T },
-  posts: { inWindow: 180, v1: 170, v2: 8, more: 2, read: 40, revisedOlderThanSince: 5, backlog: [{ blyg: "a1b2c3", older: 7 }] },
+  posts: { inWindow: 180, v1: 170, v2: 8, more: 2, read: 40, revisedOlderThanSince: 5, backlog: [{ blyg: "a1b2c3", older: 7 }], createdDays: [{ day: "2030-03-07", n: 0 }, { day: "2030-03-08", n: 0 }, { day: "2030-03-09", n: 0 }, { day: "2030-03-10", n: 0 }], createdOlder: 0, createdMissing: 0, createdAfterObserved: 0, perBlyg: [], burst: { hour: { blyg: "none", n: 0 }, day: { blyg: "none", n: 0 } }, correctionCandidates: 0, unreadV2Plus: 0, gaps: { v1: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 }, v2plus: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 } } },
   ...over,
 });
 const host = (over: Partial<HostFacts> = {}): HostFacts => ({
