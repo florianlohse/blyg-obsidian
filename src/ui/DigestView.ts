@@ -25,6 +25,8 @@ import { quickPost, quickStory } from "./quickMenu";
 import { setReaderMode } from "./readerMode";
 import { drawBar } from "./DigestBar";
 import { drawNewMarker } from "./newMarker";
+import { drawCatchUp } from "./digestCatchUp";
+import { catchUpOf } from "../digest/catchUp";
 import { publishPlacement } from "../digest/placement";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import type { PastEdition } from "../digest/history";
@@ -63,6 +65,8 @@ export interface DigestHost {
   openPost(post: ReadingPost, leaf: WorkspaceLeaf, order?: readonly ReadingPost[]): Promise<void>;
   /** Show the reader's feed in this leaf. */
   showFeed(leaf: WorkspaceLeaf): Promise<void>;
+  /** "Open in Feed" of the catch-up line: the Feed in this leaf, showing only this blyg for this visit (src/ui/readerVisitFilter.ts). Absent: the line is drawn without the action's host and does nothing. */
+  openFeed?(leaf: WorkspaceLeaf, blyg: { id: string; name: string }): Promise<void>;
   openWeb(url: string): void;
   /** The change note of a revised post (src/digest/changeNotes.ts: read lazily, once per item and version); "" when there is none. Absent: no lookup. */
   changeNote?(post: ReadingPost): Promise<string>;
@@ -584,6 +588,7 @@ export class BlygDailyView extends ItemView {
     this.modelNow = model;
     this.idle = model ? `${plural(model.postCount, "post", "posts")} in this edition, as of ${timeOnly(model.until)}` : "";
     this.paintStatus();
+    if (model && this.windowRule === WINDOW_BY_CREATED) drawCatchUp(root, catchUpOf(this.merged, model.since, model.until), (b) => void this.host.openFeed?.(this.leaf, b));
     if (!model) {
       root.createDiv({ cls: "blyg-daily-empty", text: "There is no saved list to read yet. Open the reader and let it load, then come back." });
       return;

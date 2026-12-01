@@ -5,6 +5,7 @@ import type { ReadingPost } from "../studio/reading";
 import { livePosts } from "./daily";
 import type { EditionRec } from "./edition";
 import type { ListFacts, PostFacts, RecordFacts } from "./report";
+import { catchUpOf } from "./catchUp";
 
 const DAY = 86_400_000;
 const time = (iso: string | null): number | null => {
@@ -111,6 +112,7 @@ export function postFactsOf(posts: readonly ReadingPost[], since: number, until:
     burst: { hour: biggest(HOUR), day: biggest(DAY) },
     correctionCandidates: candidates,
     unreadV2Plus: unreadV2,
+    catchUp: byCreated ? catchUpOf(posts, since, until).map((c) => ({ blyg: shortHash(c.id), n: c.n })).sort((a, b) => (a.blyg < b.blyg ? -1 : 1)) : [],
     gaps,
   };
 }

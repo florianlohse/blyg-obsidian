@@ -19,7 +19,7 @@ beforeEach(() => forgetSession());
 describe("the Feed's list survives a Digest Refresh with a fill", () => {
   it("the Feed holds 600 posts; a Digest Refresh that reads 120 down to the window's start; the session list still holds 600, with the fresh rows winning", async () => {
     noteListLoaded({ posts: range(0, 600), mentions: [], savedAt: T - 3600_000, studioOrigin: "https://studio.example.com" });
-    const data = (posts: ReadingPost[]): ReaderData => ({ posts, mentions: [], note: "", studioOrigin: "https://studio.example.com", fromCache: false, mentionsFetched: false } as ReaderData);
+    const data = (posts: ReadingPost[]): ReaderData => ({ posts, mentions: [], note: "", studioOrigin: "https://studio.example.com", fromCache: false, mentionsFetched: false });
     const filledPosts = [post(0, { version: 2, readVersion: 2 }), ...range(1, 119)];
     const reader = {
       checkForNew: () => Promise.resolve({ asked: false as const }),

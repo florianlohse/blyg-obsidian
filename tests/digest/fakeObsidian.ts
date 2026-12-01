@@ -1,5 +1,4 @@
 // The fake Obsidian elements of the Digest view tests (used with vi.mock("obsidian", () => fakeObsidian())).
-/* eslint-disable */
 export function fakeObsidian() {
   class FakeEl {
     cls = new Set<string>();

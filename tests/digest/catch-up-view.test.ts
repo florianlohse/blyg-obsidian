@@ -17,11 +17,11 @@ const post = (over: Partial<ReadingPost> = {}): ReadingPost => ({
 });
 type El = { text: string; tag: string; cls: Set<string>; children: El[]; click(): void; all(): El[] };
 
-async function mount(posts: ReadingPost[], rule: number | undefined = WINDOW_BY_CREATED) {
+async function mount(posts: ReadingPost[], rule: number | null = WINDOW_BY_CREATED) {
   const opened: Array<{ id: string; name: string }> = [];
   const host: DigestHost = {
     loadList: () => Promise.resolve({ posts, mentions: [], savedAt: NOW }),
-    edition: () => Promise.resolve({ since: NOW - 6 * 3600_000, until: NOW, ...(rule !== undefined ? { win: rule } : {}) }),
+    edition: () => Promise.resolve({ since: NOW - 6 * 3600_000, until: NOW, ...(rule !== null ? { win: rule } : {}) }),
     font: () => "serif",
     showFeed: () => Promise.resolve(),
     openFeed: (_leaf, blyg) => Promise.resolve(void opened.push(blyg)),
@@ -57,7 +57,7 @@ describe("the catch-up line", () => {
   it("is hidden when there is nothing to catch up on, for a read post, and for an edition made under the older window rule", async () => {
     expect(line((await mount([post({ created: new Date(NOW - 3600_000).toISOString() })])).root)).toBeUndefined(); // created in the window
     expect(line((await mount([post({ readVersion: 1 })])).root)).toBeUndefined();
-    expect(line((await mount([post()], undefined)).root)).toBeUndefined(); // an edition without `win`: not drawn
+    expect(line((await mount([post()], null)).root)).toBeUndefined(); // an edition without `win`: not drawn
   });
   it("'Open in Feed' asks the host to open the Feed for that blyg", async () => {
     const { root, opened } = await mount([post(), post()]);

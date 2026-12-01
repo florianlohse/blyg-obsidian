@@ -66,6 +66,8 @@ export interface PostFacts {
   /** Posts read at an earlier version than they now have (`readVersion` not null and below `version`), and posts at version 2 or more that were never read. */
   correctionCandidates: number;
   unreadV2Plus: number;
+  /** Posts to catch up on (src/digest/catchUp.ts: written before the window, arrived in it, unread) per blyg hash; absent or empty: none. Only for an edition with the creation-date rule. */
+  catchUp?: ReadonlyArray<{ blyg: string; n: number }>;
   /** How far `observedAt` is after `created`, in four buckets, for posts at version 1 and at version 2 or more (does `observedAt` move with versions?). */
   gaps: { v1: GapBuckets; v2plus: GapBuckets };
 }
@@ -256,6 +258,8 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["versions_read", p.read],
     ["versions_revised_older_than_since", p.revisedOlderThanSince],
     ...p.backlog.map((b): [string, number] => [`backlog_${b.blyg}`, b.older]),
+    ["catch_up", (p.catchUp ?? []).reduce((n, c) => n + c.n, 0)],
+    ...(p.catchUp ?? []).map((c): [string, number] => [`catch_up_${c.blyg}`, c.n]),
     ...p.createdDays.map((d): [string, number] => [`created_day_${d.day}`, d.n]),
     ["created_older", p.createdOlder],
     ["created_missing", p.createdMissing],

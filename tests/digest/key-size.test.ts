@@ -138,7 +138,9 @@ describe("what fills a device's key in data.json", () => {
     const noList: ListFacts | null = null;
     const page = { since: 0, until: 1, stories: [], drawnLines: [], sections: null, sync: { changeSeen: null, paintedFrom: null } } as unknown as PageFacts;
     const checks = digestChecks(page, rec, noList, { key: facts, runs: [] } as never);
-    expect(checks.find((c) => c.id === "W-key")).toMatchObject({ verdict: "fail", detail: expect.stringContaining("behind=yes") });
+    const wkey = checks.find((c) => c.id === "W-key");
+    expect(wkey?.verdict).toBe("fail");
+    expect(wkey?.detail).toContain("behind=yes");
 
     const small = await run(1, 100);
     const ok = keyFactsOf(small.d.sync, MAX_KEY_BYTES, small.current?.id ?? null);

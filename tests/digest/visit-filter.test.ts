@@ -46,7 +46,7 @@ describe("the temporary visit filter", () => {
   });
   it("openFeedFor sets the filter and shows the Feed in the leaf; switching the mode to the Digest clears it", async () => {
     const leaf = { setViewState: vi.fn(() => Promise.resolve()) };
-    await openFeedFor(leaf as never, { id: "s-fern", name: "Fern Notes" });
+    await openFeedFor(leaf, { id: "s-fern", name: "Fern Notes" });
     expect(visitFilter()).toEqual({ source: "s-fern", name: "Fern Notes" });
     expect(leaf.setViewState).toHaveBeenCalledWith({ type: "blyg-reader", active: true });
     useReaderMode({ get: () => "feed", set: () => undefined }, async () => undefined);

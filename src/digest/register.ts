@@ -29,6 +29,7 @@ import { ChangeNotes, type NoteDeps } from "./changeNotes";
 import { autoDue } from "./autoWrite";
 import { createDigestRefresh, type DigestReader } from "../app/readerRefresh";
 import { noteDigestRead } from "../app/sessionList";
+import { openFeedFor } from "../ui/readerVisitFilter";
 import { sessionSync } from "../ui/readerStart";
 import { SyncedDigest, type SyncFs } from "./sync/store";
 import { dataPort, type DataIo } from "./sync/dataPort";
@@ -257,6 +258,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     coverage: () => pool.coverage(),
     font: () => deps.font(),
     showFeed: async (leaf) => void (await leaf.setViewState({ type: BLYG_READER_VIEW, active: true })),
+    openFeed: (leaf, blyg) => openFeedFor(leaf, blyg),
     openPost: async (post, leaf, order) => {
       await leaf.setViewState({ type: BLYG_READER_VIEW, active: true });
       if (!(leaf.view instanceof BlygReaderView)) return;
