@@ -28,7 +28,8 @@ import { History } from "./history";
 import { ChangeNotes, type NoteDeps } from "./changeNotes";
 import { autoDue } from "./autoWrite";
 import { createDigestRefresh, type DigestReader } from "../app/readerRefresh";
-import { noteListLoaded, sessionSync } from "../ui/readerStart";
+import { noteDigestRead } from "../app/sessionList";
+import { sessionSync } from "../ui/readerStart";
 import { SyncedDigest, type SyncFs } from "./sync/store";
 import { dataPort, type DataIo } from "./sync/dataPort";
 import { sharedStore, writeShared } from "./sync/aiWrite";
@@ -236,7 +237,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     loadList: async () => seedSaved(await deps.readList()),
     ...(deps.reader
       ? {
-          refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at, coverage) => (noteListLoaded({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), coverage && void pool.setCoverage(coverage)), sessionSync, async (held) => {
+          refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at, coverage) => (noteDigestRead({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), coverage && void pool.setCoverage(coverage)), sessionSync, async (held) => {
             // The window the edition on the page covers: the current edition's, or the one the next open will make.
             const cur = await editions.current();
             const now = Date.now();
