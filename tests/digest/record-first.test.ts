@@ -508,3 +508,33 @@ describe("the redraw drain: a change seen while the page is busy (C9)", () => {
     expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
   });
 });
+
+// Increment 3b: no count limit on what is drawn. FRONT_PAGE_MAX limits what is asked of the model; a story with saved text is drawn as a story whatever its rank (no new request for it).
+describe("stories beyond the front page keep their saved text on the page", () => {
+  /** Twenty-five stories of two posts each (a lead and a reply), every one with its own words. */
+  const manyStories = (): ReadingPost[] =>
+    Array.from({ length: 25 }, (_, k) => {
+      const lead = mkPost(`Zq${base26(k * 7 + 1)} ${base26(k * 7 + 2)} ${base26(k * 7 + 3)} topic ${base26(k * 7 + 4)} lead post of story ${k}.`, { at: T0 - 3_000_000 + k * 1000, authorName: `Writer ${base26(k)}` });
+      return [lead, answers(lead, `Reply ${base26(k * 7 + 5)} ${base26(k * 7 + 6)} about ${base26(k * 7 + 1)}.`, T0 - 2_900_000 + k * 1000, `Bo ${k}`)];
+    }).flat();
+
+  it("1. 25 stories with saved text, 15 asked of the model: all 25 are drawn as stories and I1-cap is ok", async () => {
+    const prov = provider();
+    const d = device("A", "A", prov, T0);
+    const posts = manyStories();
+    const info = await d.editions.open(posts);
+    expect(info.grouped.clusters).toHaveLength(25);
+    await d.write(info.grouped.clusters.slice(0, 15), info.grouped.mixed); // a write is asked about 15 stories at most; the other ten were written on another day, when they ranked higher
+    await d.write(info.grouped.clusters.slice(15), []);
+    const rec = await d.editions.current();
+    expect(rec?.stories.filter((x) => x.textKey)).toHaveLength(25);
+    const sent = prov.requests.length;
+    const m = await mount(d, posts);
+    expect(headlines(m.root)).toHaveLength(25);
+    const c = await checksOf(m, d);
+    expect(c.get("I1-cap")).toMatchObject({ verdict: "ok", detail: "beyond=0 held=0" });
+    expect(c.get("I1-held")?.verdict).toBe("ok");
+    expect(prov.requests.length).toBe(sent); // drawing them asks for nothing
+    expect(m.facts().stories).toHaveLength(25);
+  });
+});
