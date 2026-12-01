@@ -54,15 +54,6 @@ export class Editions {
     await this.ports.write(JSON.stringify(store)).catch(() => undefined);
   }
 
-  /** The reader or the Daily was opened: make the edition if its cutoff has passed. Nothing is assigned yet. */
-  touch(): Promise<void> {
-    return this.queue(async () => {
-      const r = ensureEdition(await this.load(), this.ports.now(), this.ports.time());
-      if (r.created && this.ports.sync?.hold?.(r.edition.id)) return; // another device may still be delivering this edition: make nothing here yet, as `open` does (the Daily's open makes it after the bound)
-      if (r.created) await this.save(r.store);
-    });
-  }
-
   /** Open (or refresh) the current edition with the reader's posts: new posts join their stories or the Mixed bag; the record is saved. */
   open(posts: readonly ReadingPost[]): Promise<EditionInfo> {
     return this.queue(async () => {
