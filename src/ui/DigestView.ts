@@ -149,6 +149,9 @@ export class BlygDailyView extends ItemView {
   /** For the report's I6 check: when a change of another device was last seen, when the page was last painted, when the list was saved, and the last time given (so two events never share a time). */
   private changeSeen: number | null = null;
   private painted: number | null = null;
+  /** When the read began that the last paint drew from (a model's read start is kept by the model: a paint of an older model is from that older read). */
+  private paintedFrom: number | null = null;
+  private readonly readOf = new WeakMap<DailyModel, number>();
   private listSavedAt: number | null = null;
   private lastTick = 0;
   /** True once a Refresh (or a read of the saved list by it) has answered on this page: an empty edition then says "Nothing new", before that it asks for a Refresh. */
@@ -307,7 +310,7 @@ export class BlygDailyView extends ItemView {
       aiOn: this.host.ai?.enabled() === true,
       list: this.list ? listFactsOf(this.list.posts, this.listSavedAt) : null,
       drawnLines: (this.sections ?? []).flatMap((s) => (s.posts ?? []).filter((id) => s.lines?.[id])),
-      sync: { changeSeen: this.changeSeen, painted: this.painted },
+      sync: { changeSeen: this.changeSeen, painted: this.painted, paintedFrom: this.paintedFrom },
       posts: postFactsOf(this.list?.posts ?? [], m?.since ?? 0, m?.until ?? 0),
     };
   }
@@ -396,12 +399,14 @@ export class BlygDailyView extends ItemView {
 
   /** The edition's model for this list. `mark`: what the page did not show before is marked new. */
   private async makeModel(list: { posts: ReadingPost[]; mentions: InboundMention[] }, savedAt: number, mark = false): Promise<{ model: DailyModel; autoNote: string }> {
+    const readFrom = this.tick(); // a change seen after this is not in the model made below
     this.queue()?.apply(list.posts, savedAt);
     this.listSavedAt = savedAt;
     this.list = { posts: list.posts, mentions: list.mentions };
     this.byId = new Map(list.posts.map((p) => [p.remoteId, p]));
     const win = await this.host.edition(list.posts);
     const model = buildDaily(list.posts, list.mentions, win.since, win.until, win.grouped && !this.host.ai?.enabled() ? plainGrouped(win.grouped) : win.grouped, win.id);
+    this.readOf.set(model, readFrom);
     this.checking = win.checking === true;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
     const ids = new Set([...model.front.flatMap((c) => c.posts.map((p) => p.remoteId)), ...model.mixed.map((p) => p.remoteId)]);
@@ -472,6 +477,7 @@ export class BlygDailyView extends ItemView {
 
   private render(model: DailyModel | null): void {
     this.painted = this.tick();
+    this.paintedFrom = (model ? this.readOf.get(model) : undefined) ?? this.painted;
     this.edition = model?.edition ?? null;
     this.paint(model);
     this.drawnKey = scrollKey(this.viewing ?? model?.edition);
