@@ -148,6 +148,30 @@ describe("two devices through data.json only", () => {
     expect(lines.join("\n")).toMatch(/This device's key in the settings file: \d+\.\d KB/);
     expect(lines.join("\n")).not.toMatch(/No other device/);
   });
+  it("tells when this device first read a foreign key's version from disk, and when it last read the file (to tell a late Sync from a missed read)", async () => {
+    const { a, b, da, db } = pair();
+    const w = world();
+    const ia = await a.editions.open(w.items);
+    await a.write(ia.grouped.clusters, ia.grouped.mixed);
+    const B0 = T0 + 600_000;
+    b.setNow(B0);
+    expect((await b.sync.devicesSeen()).find((d) => !d.mine)).toBeUndefined(); // not on this disk yet
+    db.arrive(da, "devAaaa");
+    b.setNow(B0 + 120_000);
+    const first = (await b.sync.devicesSeen()).find((d) => !d.mine);
+    expect(first).toMatchObject({ firstRead: B0 + 120_000, lastRead: B0 + 120_000 });
+    b.setNow(B0 + 300_000);
+    const again = (await b.sync.devicesSeen()).find((d) => !d.mine); // the same version, read again
+    expect(again).toMatchObject({ firstRead: B0 + 120_000, lastRead: B0 + 300_000 });
+    a.setNow(T0 + 900_000);
+    await a.editions.open([...w.items, mkPost("A later post about the quay.", { at: T0 + 800_000 })]); // A's key changes
+    db.arrive(da, "devAaaa");
+    b.setNow(B0 + 600_000);
+    expect((await b.sync.devicesSeen()).find((d) => !d.mine)).toMatchObject({ firstRead: B0 + 600_000, lastRead: B0 + 600_000 });
+    const line = checkLines(await b.sync.devicesSeen()).find((l) => l.startsWith("Another device"));
+    expect(line).toMatch(/ · first read here .+ · last read here .+$/);
+    expect(checkLines(await b.sync.devicesSeen()).find((l) => l.startsWith("This device ·"))).not.toMatch(/first read here/);
+  });
   it("seeing an edition both ways (folder and data.json) is harmless: the join is idempotent", async () => {
     const { a, b, da, db } = pair();
     const w = world();

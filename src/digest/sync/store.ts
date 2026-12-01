@@ -40,6 +40,9 @@ export interface DeviceSeen {
   mine: boolean;
   /** Where its editions were found: its key in the settings file (data.json), its files in the digest folder, or both. */
   via: Array<"settings" | "folder">;
+  /** For a key in the settings file: when this device first read this version of it from disk, and when it last read the file at all (null: not seen there). Tells a late Sync from a missed read. */
+  firstRead: number | null;
+  lastRead: number | null;
 }
 
 export interface SyncInfo {
@@ -71,6 +74,9 @@ export class SyncedDigest {
   /** What the other devices' keys in data.json held at the last read (and this device's own, read back): joined with the folder files. */
   private dataStates: EdState[] = [];
   private keyInfo = new Map<string, { at: number; bytes: number; ids: number[] }>();
+  /** Per device, the version (`at`) of its key last read and when this device first read that version; and when data.json was last read successfully. */
+  private keySeen = new Map<string, { at: number; first: number }>();
+  private dataReadAt: number | null = null;
   /** The cost registers (dollars per local day) of every device as last read from data.json; null for a device whose register cannot be read. This device's own is `ownCost`, kept in memory. */
   private costs = new Map<string, CostRegister | null>();
   private ownCost: CostRegister = {};
@@ -141,6 +147,9 @@ export class SyncedDigest {
     this.dataFailed = disk === null;
     if (disk === null) return; // unknown: what was last read stays in use
     const keys = readKeys(disk);
+    const now = this.now();
+    this.dataReadAt = now;
+    for (const k of keys) if (this.keySeen.get(k.device)?.at !== k.at) this.keySeen.set(k.device, { at: k.at, first: now });
     this.dataStates = keys.flatMap((k) => k.states);
     this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id) }]));
     this.costs = new Map(keys.map((k) => [k.device, k.cost]));
@@ -396,14 +405,16 @@ export class SyncedDigest {
     const by = new Map<string, DeviceSeen>();
     const at = (device: string, id: number | null, modified: number | null, via: "settings" | "folder"): void => {
       const cur = by.get(device);
-      if (!cur) return void by.set(device, { device, newestEdition: id, modified, mine: device === this.me.id, via: [via] });
+      const reads = via === "settings" ? { firstRead: this.keySeen.get(device)?.first ?? null, lastRead: this.dataReadAt } : { firstRead: null, lastRead: null };
+      if (!cur) return void by.set(device, { device, newestEdition: id, modified, mine: device === this.me.id, via: [via], ...reads });
+      if (via === "settings") Object.assign(cur, reads);
       cur.newestEdition = id === null ? cur.newestEdition : Math.max(cur.newestEdition ?? 0, id);
       cur.modified = modified === null ? cur.modified : Math.max(cur.modified ?? 0, modified);
       if (!cur.via.includes(via)) cur.via.push(via);
     };
     for (const v of this.parsed.values()) if (v.state) at(v.state.device, v.state.id, v.mtime, "folder");
     for (const [device, k] of this.keyInfo) at(device, k.ids.length > 0 ? Math.max(...k.ids) : null, k.at || null, "settings");
-    if (!by.has(this.me.id)) by.set(this.me.id, { device: this.me.id, newestEdition: null, modified: null, mine: true, via: [] });
+    if (!by.has(this.me.id)) by.set(this.me.id, { device: this.me.id, newestEdition: null, modified: null, mine: true, via: [], firstRead: null, lastRead: null });
     return [...by.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || (b.modified ?? 0) - (a.modified ?? 0));
   }
 
