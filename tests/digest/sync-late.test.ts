@@ -89,7 +89,8 @@ describe("Feed first at a new cutoff (touch) on a device that Sync has not reach
     expect(b.sync.info(ia.id).made?.device).toBe("devAaaa");
     await b.write(ib.grouped.clusters, ib.grouped.mixed);
     expect(prov.requests.length).toBe(sent); // B sent 0 requests
-    expect(b.sync.info(ia.id).others).toBe(0); // and made no edition of its own for this cutoff
+    const own = (db.json[keyOf("devBbbb")] as { editions?: Array<{ created?: unknown }> } | undefined)?.editions ?? [];
+    expect(own.filter((e) => e.created !== undefined)).toEqual([]); // the edition's creation is A's alone (B's key holds only its write claim for it)
   });
   it("after the bound the Feed's touch makes the edition here, as open() does", async () => {
     const { b, db } = setup();

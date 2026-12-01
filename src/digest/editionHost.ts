@@ -58,6 +58,7 @@ export class Editions {
   touch(): Promise<void> {
     return this.queue(async () => {
       const r = ensureEdition(await this.load(), this.ports.now(), this.ports.time());
+      if (r.created && this.ports.sync?.hold?.(r.edition.id)) return; // another device may still be delivering this edition: make nothing here yet, as `open` does (the Daily's open makes it after the bound)
       if (r.created) await this.save(r.store);
     });
   }
