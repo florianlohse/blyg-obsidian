@@ -92,7 +92,7 @@ await runScenario({ data }, async (s) => {
   check(cmds.every(Boolean), `the actions stay as command-palette commands (${JSON.stringify(cmds)})`);
 
   // new posts arrive on the blyg: a reply that joins the first story, and an unrelated post
-  live.rows = [...posts, mk(30, "Alpha harbour tide lantern story body number 0 follow up from the quay.", "Late", { isReply: true, stubTarget: { origin: "https://one.example.com/", id: posts[0].remoteId } }), mk(31, "Zebra crossing paint dries slowly on the new bridge deck.", "Zed")].map(wire);
+  live.rows = [...posts, mk(30, "Alpha harbour tide lantern story body number 0 follow up from the quay.", "Late", { isReply: true, stubTarget: { origin: "https://one.example.com/", id: posts[0].remoteId }, observedAt: new Date().toISOString() }), mk(31, "Zebra crossing paint dries slowly on the new bridge deck.", "Zed", { observedAt: new Date().toISOString() })].map(wire);
   await pause();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 900, height: 380, deviceScaleFactor: 1, mobile: false }); // a short screen: the page scrolls
@@ -211,7 +211,7 @@ await runScenario({ data }, async (s) => {
     await window.app.vault.adapter.write(f, JSON.stringify(cur));
     window.app.plugins.plugins.blyg.settings.digest.autoWrite = true;
   });
-  live.rows = [...live.rows, wire(mk(40, "Quince jelly sets best with the skins left in the pot.", "Quin"))];
+  live.rows = [...live.rows, wire(mk(40, "Quince jelly sets best with the skins left in the pot.", "Quin", { observedAt: new Date().toISOString() }))];
   await pause();
   reset();
   await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-refresh")?.click());
