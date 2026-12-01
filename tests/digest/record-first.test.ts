@@ -192,7 +192,7 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
 async function checksOf(m: Mounted, d: Device): Promise<Map<string, { verdict: string; detail: string }>> {
   const f = m.facts();
   const rec = recordFactsOf(await d.editions.current());
-  const h = { record: rec, runs: [] } as unknown as HostFacts;
+  const h = { record: rec, runs: [], key: { bytes: null, cap: 200_000 } } as unknown as HostFacts;
   return new Map(digestChecks(f, rec, f.list, h).map((c) => [c.id, c]));
 }
 
