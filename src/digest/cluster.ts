@@ -26,6 +26,8 @@ export interface Cluster {
   terms: string[];
   /** A recorded story only: how many of its recorded members this device does not hold (not in its list at all; a withdrawn post is held). Absent: none. */
   missing?: number;
+  /** True: the edition's record holds saved text for this story (src/digest/stable.ts `groupOf`). */
+  hasText?: true;
 }
 
 export const postTime = (p: ReadingPost): number => Date.parse(p.observedAt) || Date.parse(p.created ?? "") || 0;

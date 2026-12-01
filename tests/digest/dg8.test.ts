@@ -272,13 +272,13 @@ describe("the digest page", () => {
     expect(marked).toEqual([b!.remoteId]);
   });
   it("a correction shows the headline, then the change note (bold); without a note the line is as before", async () => {
-    const withNote = post("Corrected harbour figure here.", "Ann", { version: 2, changeNote: "Fixed the March total" });
-    const plain = post("Another revised piece appears.", "Bo", { version: 2 });
+    const withNote = post("Corrected harbour figure here.", "Ann", { version: 2, readVersion: 1, changeNote: "Fixed the March total" });
+    const plain = post("Another revised piece appears.", "Bo", { version: 2, readVersion: 1 });
     const { root } = await mount([withNote, plain]);
     const notes = root.all().filter((e) => has(e, "blyg-correction-note"));
     expect(notes.map((e) => e.text)).toEqual(["Fixed the March total"]);
     expect(root.all().filter((e) => has(e, "blyg-correction-headline")).map((e) => e.text)).toEqual(["Corrected harbour figure here."]);
-    expect(root.all().some((e) => e.text === "Bo · revised to v2")).toBe(true);
+    expect(root.all().some((e) => e.text === "Bo · revised to v2 (you read v1)")).toBe(true);
   });
   it("the sticky bar keeps the title, the dateline, the Feed | Digest toggle (in .blyg-modeslot) and one menu icon; the other controls are folded away until the menu is tapped", async () => {
     const [a, b] = story("lantern");

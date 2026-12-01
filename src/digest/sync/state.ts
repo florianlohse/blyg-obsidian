@@ -11,6 +11,7 @@ import type { EditionRec, StoryRec } from "../edition";
 import { hashText } from "../llm";
 import { parseHistory, type PastEdition } from "../history";
 import { localDay } from "../budget";
+import { WINDOW_BY_CREATED } from "../windowRule";
 
 export interface Reg<T = unknown> {
   /** Logical clock: the highest counter this device had seen, plus one. */
@@ -164,6 +165,7 @@ export function projectEdition(j: EdState): EditionRec | null {
   const names = j.regs.order && Array.isArray(j.regs.order.v) ? (j.regs.order.v as unknown[]).filter((x): x is string => typeof x === "string") : [];
   const au = j.regs.auto?.v;
   const ed = j.regs.editor?.v;
+  const win = j.regs.win?.v;
   let tokens = 0;
   let cost: number | null = 0;
   let used = false;
@@ -181,6 +183,7 @@ export function projectEdition(j: EdState): EditionRec | null {
     mixed: mixed.sort(order),
     seen: { ...j.posts },
     ...(typeof ed === "string" && /^[a-z0-9-]{1,40}$/.test(ed) ? { editor: ed } : {}),
+    ...(win === WINDOW_BY_CREATED ? { win: WINDOW_BY_CREATED } : {}),
     ...(au !== undefined && au !== null && isObj(au) ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}),
     ...(used ? { usage: { tokens, cost } } : {}),
     ...(Object.keys(postSections).length ? { postSections } : {}),
@@ -259,6 +262,8 @@ export function applyChange(own: EdState, base: EditionRec | null, next: Edition
   if (next.auto && !base?.auto) set("auto", next.auto);
   // The editor whose voice the texts are in: one register; "" = neutral again (a re-sort in another voice). A write keeps the edition's editor, so the value only changes on purpose.
   if ((next.editor ?? "") !== (base?.editor ?? "")) set("editor", next.editor ?? "");
+  // The window rule the edition was made with: set once by the device that makes it (a register no other code changes), read back by every device.
+  if (next.win !== undefined && next.win !== base?.win) set("win", next.win);
   if (next.usage && next.usage.tokens !== (base?.usage?.tokens ?? 0)) {
     const mine = ownUsage(own);
     const dt = next.usage.tokens - (base?.usage?.tokens ?? 0);

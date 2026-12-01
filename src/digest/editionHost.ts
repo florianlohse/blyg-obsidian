@@ -7,6 +7,7 @@ import { cachedDigest, planClusters, type LlmDeps, type Outcome, type Written } 
 import type { Cluster } from "./cluster";
 import { recordSections, withPostSections } from "./sectionRecord";
 import { assignPosts, groupOf, type Grouped } from "./stable";
+import { WINDOW_BY_CREATED } from "./windowRule";
 
 export interface EditionPorts {
   read: () => Promise<unknown>;
@@ -28,6 +29,8 @@ export interface EditionInfo {
   usage?: { tokens: number; cost: number | null };
   /** The editor that wrote this edition's texts (absent: neutral). */
   editor?: string;
+  /** The window rule the edition was made with (src/digest/windowRule.ts); absent: the older rule. */
+  win?: number;
   /** True: this device is still checking whether another device made this edition; nothing was made or saved: `grouped` is only what the posts group into now. */
   checking?: true;
 }
@@ -60,12 +63,18 @@ export class Editions {
       const now = this.ports.now();
       const r = ensureEdition(await this.load(), now, this.ports.time());
       const win = windowOf(r.edition, now);
-      const live = livePosts(posts, win.since, win.until);
+      const byCreated = r.edition.win === WINDOW_BY_CREATED;
+      const live = livePosts(posts, win.since, win.until, byCreated);
       const next = assignPosts(r.edition, live, now);
       const held = new Set(posts.map((p) => p.remoteId));
-      if (r.created && this.ports.sync?.hold?.(r.edition.id)) return { ...win, grouped: groupOf(next, live, held), checking: true }; // shown, not saved
+      // A story with saved text stays a story whatever its members' dates (I1): under the creation-date rule its members may lie outside the window, so they are resolved from every post held;
+      // only the posts of the window can be single posts.
+      const pool = byCreated ? withTextMembers(next, live, posts) : live;
+      const drawn = byCreated ? new Set(live.map((p) => p.remoteId)) : undefined;
+      const info = { ...win, ...(next.win ? { win: next.win } : {}) };
+      if (r.created && this.ports.sync?.hold?.(r.edition.id)) return { ...info, grouped: groupOf(next, pool, held, drawn), checking: true }; // shown, not saved
       if (r.created || next !== r.edition) await this.save({ v: 1, editions: [...r.store.editions.filter((e) => e.id !== next.id), next] });
-      return { ...win, grouped: groupOf(next, live, held), ...(next.auto ? { auto: next.auto } : {}), ...(next.usage ? { usage: next.usage } : {}), ...(next.editor ? { editor: next.editor } : {}) };
+      return { ...info, grouped: groupOf(next, pool, held, drawn), ...(next.auto ? { auto: next.auto } : {}), ...(next.usage ? { usage: next.usage } : {}), ...(next.editor ? { editor: next.editor } : {}) };
     });
   }
 
@@ -96,6 +105,14 @@ export class Editions {
   current(): Promise<EditionRec | null> {
     return this.queue(async () => (await this.load()).editions.at(-1) ?? null);
   }
+}
+
+/** `live`, and the held posts that are members of a story with saved text and are not in `live` (outside the window): the story stays drawn with all its members. */
+function withTextMembers(rec: EditionRec, live: readonly ReadingPost[], posts: readonly ReadingPost[]): ReadingPost[] {
+  const ids = new Set(rec.stories.filter((s) => s.textKey).flatMap((s) => s.posts));
+  const have = new Set(live.map((p) => p.remoteId));
+  const extra = posts.filter((p) => ids.has(p.remoteId) && !have.has(p.remoteId) && !p.own && p.subscriptionId !== "" && !p.withdrawn);
+  return extra.length === 0 ? [...live] : [...live, ...extra];
 }
 
 /**

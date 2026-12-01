@@ -174,7 +174,7 @@ describe("the Corrections line with a lazily read note", () => {
   const row = (root: El, headline: string): El => rows(root).find((r) => r.all().some((e) => e.text === headline))!;
 
   it("shows the excerpt first, the note in bold second; asks only for revised posts; one request per (item, version) over repeated draws", async () => {
-    const revised = post("Corrected harbour figure here.", "Ann", { version: 2 });
+    const revised = post("Corrected harbour figure here.", "Ann", { version: 2, readVersion: 1 });
     const first = post("A first version, never revised.", "Bo");
     const calls: string[] = [];
     const e = engine((_s, i) => (calls.push(i), ok([{ version: 2, note: "Fixed the March total" }])));
@@ -189,23 +189,23 @@ describe("the Corrections line with a lazily read note", () => {
     expect(e.calls).toHaveLength(1);
   });
   it("HTML in a note is shown as plain text", async () => {
-    const revised = post("Corrected harbour figure here.", "Ann", { version: 2 });
+    const revised = post("Corrected harbour figure here.", "Ann", { version: 2, readVersion: 1 });
     const e = engine(() => ok([{ version: 2, note: "<b>bold</b><script>x()</script>" }]));
     const root = await mount([revised], (p) => e.notes.get(p));
     expect(root.all().find((x) => has(x, "blyg-correction-note"))!.text).toBe("<b>bold</b><script>x()</script>");
   });
   it("a missing note, a failure, or no host support leaves the old line", async () => {
-    const revised = post("Corrected harbour figure here.", "Ann", { version: 2 });
+    const revised = post("Corrected harbour figure here.", "Ann", { version: 2, readVersion: 1 });
     for (const changeNote of [(): Promise<string> => Promise.resolve(""), (): Promise<string> => Promise.reject(new Error("x")), undefined]) {
       const root = await mount([revised], changeNote);
       expect(root.all().some((x) => has(x, "blyg-correction-note"))).toBe(false);
       expect(root.all().some((x) => has(x, "blyg-correction-headline"))).toBe(false);
       expect(root.all().some((x) => x.text === "Corrected harbour figure here.")).toBe(true);
-      expect(root.all().some((x) => x.text === "Ann · revised to v2")).toBe(true);
+      expect(root.all().some((x) => x.text === "Ann · revised to v2 (you read v1)")).toBe(true);
     }
   });
   it("looks up at most a handful of notes per draw, one after the other", async () => {
-    const many = Array.from({ length: NOTES_PER_DRAW + 5 }, (_, i) => post(`Distinct revised matter number ${i} alpha.`, "Ann", { version: 2 }));
+    const many = Array.from({ length: NOTES_PER_DRAW + 5 }, (_, i) => post(`Distinct revised matter number ${i} alpha.`, "Ann", { version: 2, readVersion: 1 }));
     let running = 0;
     let peak = 0;
     const seen: string[] = [];

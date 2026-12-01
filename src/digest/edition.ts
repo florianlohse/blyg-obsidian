@@ -1,6 +1,8 @@
 // The Daily's editions. An edition is made at the first open after a cutoff (the setting "Digest time", local device clock) and covers the posts from 24 hours
 // before that cutoff until now; it keeps growing until the next cutoff. Its id is the cutoff's timestamp. Pure: the clock, the records and their pruning;
 // no storage, no network. The records hold ids only (post ids, story ids, section names), never a post body.
+import { WINDOW_BY_CREATED } from "./windowRule";
+
 export const DEFAULT_DIGEST_TIME = "07:00";
 export const EDITION_MS = 24 * 3600 * 1000;
 /** Edition records kept; older ones are dropped. */
@@ -66,6 +68,8 @@ export interface EditionRec {
   usage?: { tokens: number; cost: number | null };
   /** The editor (src/digest/editors.ts) whose voice the stories' texts are in; absent: neutral (also every record from before editors). */
   editor?: string;
+  /** The window rule the edition was made with (src/digest/windowRule.ts WINDOW_BY_CREATED: by creation date). Absent: made before the rule existed, so it keeps the older one (by `observedAt`). */
+  win?: number;
 }
 
 export interface EditionStore {
@@ -118,7 +122,7 @@ export function parseEditions(raw: unknown): EditionStore {
     const au = r.auto as { note?: unknown } | undefined;
     const us = r.usage as { tokens?: unknown; cost?: unknown } | undefined;
     const tokens = num(us?.tokens);
-    out.editions.push({ id, createdAt, n: num(r.n) ?? stories.length + 1, stories, mixed: strs(r.mixed), seen, ...(au && typeof au === "object" ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}), ...(typeof r.editor === "string" && /^[a-z0-9-]{1,40}$/.test(r.editor) ? { editor: r.editor } : {}), ...(tokens !== null && tokens >= 0 ? { usage: { tokens, cost: num(us?.cost) } } : {}), ...(Object.keys(postSections).length ? { postSections } : {}), ...(names.length ? { sections: names } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(postGroups).length ? { postGroups, ...(Object.keys(groupLines).length ? { groupLines } : {}) } : {}) });
+    out.editions.push({ id, createdAt, n: num(r.n) ?? stories.length + 1, stories, mixed: strs(r.mixed), seen, ...(au && typeof au === "object" ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}), ...(typeof r.editor === "string" && /^[a-z0-9-]{1,40}$/.test(r.editor) ? { editor: r.editor } : {}), ...(r.win === WINDOW_BY_CREATED ? { win: WINDOW_BY_CREATED } : {}), ...(tokens !== null && tokens >= 0 ? { usage: { tokens, cost: num(us?.cost) } } : {}), ...(Object.keys(postSections).length ? { postSections } : {}), ...(names.length ? { sections: names } : {}), ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}), ...(Object.keys(postLines).length ? { postLines } : {}), ...(Object.keys(postGroups).length ? { postGroups, ...(Object.keys(groupLines).length ? { groupLines } : {}) } : {}) });
   }
   out.editions.sort((a, b) => a.id - b.id);
   return pruneEditions(out);
@@ -153,6 +157,6 @@ export function ensureEdition(store: EditionStore, now: number, time: string): {
   const eds = store.editions;
   const cur = eds[eds.length - 1];
   if (cur && nextCutoff(cur, time) > now) return { store, edition: cur, created: false };
-  const edition: EditionRec = { id: latestCutoff(now, time), createdAt: now, n: 1, stories: [], mixed: [], seen: {} };
+  const edition: EditionRec = { id: latestCutoff(now, time), createdAt: now, n: 1, stories: [], mixed: [], seen: {}, win: WINDOW_BY_CREATED };
   return { store: pruneEditions({ v: 1, editions: [...eds, edition] }), edition, created: true };
 }
