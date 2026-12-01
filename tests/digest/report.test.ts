@@ -76,7 +76,7 @@ const page = (over: Partial<PageFacts> = {}): PageFacts => ({
   ],
   sections: [{ name: "Garden", stories: 1, singles: 12, withLine: 10, groups: 1, groupIds: ["g1"] }],
   list: { ids: ["p2", "p3", "q1", "q2", "q3"], count: 180, cap: 200, oldestObservedAt: T - 20 * 3600_000, savedAt: T - 600_000, bytes: 150_000 },
-  drawnLines: [], sync: { changeSeen: null, painted: T },
+  drawnLines: [], sync: { changeSeen: null, painted: T, paintedFrom: T },
   posts: { inWindow: 180, v1: 170, v2: 8, more: 2, read: 40, revisedOlderThanSince: 5, backlog: [{ blyg: "a1b2c3", older: 7 }] },
   ...over,
 });

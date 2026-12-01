@@ -77,8 +77,8 @@ export interface PageFacts {
   list: ListFacts | null;
   /** The ids of the single posts whose line (the model's) is drawn. */
   drawnLines: readonly string[];
-  /** When the view last saw a change of another device, and when it last painted (null: never). */
-  sync: { changeSeen: number | null; painted: number | null };
+  /** When the view last saw a change of another device, when it last painted, and when the read began that the last paint drew from (null: never). A change seen after `paintedFrom` is not on the page. */
+  sync: { changeSeen: number | null; painted: number | null; paintedFrom: number | null };
   posts: PostFacts;
 }
 

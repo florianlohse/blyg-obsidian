@@ -14,7 +14,7 @@ const list = (held: readonly string[], over: Partial<ListFacts> = {}): ListFacts
 const record = (stories: RecordStory[], over: Partial<RecordFacts> = {}): RecordFacts => ({ id: T - 5 * H, createdAt: T - 5 * H, stories, singles: 0, singlesSectioned: 0, singlesLined: 0, singleIds: [], linedIds: [], groups: [], order: ["Garden", "Other"], ...over });
 const page = (stories: ReportStory[], l: ListFacts | null, over: Partial<PageFacts> = {}): PageFacts => ({
   listPosts: l?.count ?? null, refreshed: true, since: T - 29 * H, until: T, postCount: 10, added: 0, singles: 0, letters: 0, corrections: 0, retractions: 0, checking: false, viewingEarlier: false, aiOn: true,
-  stories, sections: null, list: l, drawnLines: [], sync: { changeSeen: null, painted: T }, posts: { inWindow: 10, v1: 10, v2: 0, more: 0, read: 0, revisedOlderThanSince: 0, backlog: [] }, ...over,
+  stories, sections: null, list: l, drawnLines: [], sync: { changeSeen: null, painted: T, paintedFrom: T }, posts: { inWindow: 10, v1: 10, v2: 0, more: 0, read: 0, revisedOlderThanSince: 0, backlog: [] }, ...over,
 });
 const host = (rec: RecordFacts | null, over: Partial<HostFacts> = {}): HostFacts => ({
   version: "1.0.0", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "api.example.com" }, consentAt: null, record: rec, runs: [], key: { bytes: 1000, cap: 200_000 }, ...over,
@@ -27,8 +27,21 @@ describe("digestChecks", () => {
     const l = list(stories.flatMap((i) => [`m${i}a`, `m${i}b`]));
     const c = run(page(stories.slice(0, 15).map((i) => pageStory(i)), l), record(stories.map((i) => recStory(i))), l);
     expect(c.get("I1-cap")).toMatchObject({ verdict: "fail" });
-    expect(c.get("I1-cap")?.detail).toBe("beyond=1 ids=s16");
+    expect(c.get("I1-cap")?.detail).toBe("beyond=1 held=1 ids=s16");
     expect(c.get("I1-held")?.verdict).toBe("ok");
+  });
+
+  it("1b. a recorded story with saved text and no held member that is not drawn counts as beyond (held=0): I1-cap fails; I1-held does not look at it", () => {
+    const l = list(["m1a", "m1b"]);
+    const rec = record([recStory(1), recStory(2), { id: "s3", posts: ["g1"], textKey: "key3", textPosts: ["g1"] }, { id: "s4", posts: ["g2"] }]);
+    const c = run(page([pageStory(1)], l), rec, l);
+    expect(c.get("I1-cap")).toMatchObject({ verdict: "fail", detail: "beyond=2 held=0 ids=s2,s3" }); // s4 has no text, so it is not a loss
+    expect(c.get("I1-held")?.detail).toBe("checked=1 bad=0");
+  });
+
+  it("1c. every recorded story with text is drawn: I1-cap is ok with beyond=0 held=0", () => {
+    const l = list(["m1a", "m1b"]);
+    expect(run(page([pageStory(1)], l), record([recStory(1)]), l).get("I1-cap")).toMatchObject({ verdict: "ok", detail: "beyond=0 held=0" });
   });
 
   it("2. a recorded story with text and a held member is drawn with its text, and a held single keeps its line: I1-held and I1-lines are ok", () => {
@@ -65,11 +78,20 @@ describe("digestChecks", () => {
     expect(c.get("I5-inputs")?.detail).toContain("oldest_minus_since_h=9"); // since is 29 h back, the oldest post 20 h
   });
 
-  it("4. a joined change seen after the last paint: I6-sync fails; painted after it: ok", () => {
+  it("4. a joined change seen after the read of the last paint: I6-sync fails; read after it: ok", () => {
     const l = list([]);
-    expect(run(page([], l, { sync: { changeSeen: T - 1000, painted: T - 5000 } }), null, l).get("I6-sync")?.verdict).toBe("fail");
-    expect(run(page([], l, { sync: { changeSeen: T - 5000, painted: T - 1000 } }), null, l).get("I6-sync")?.verdict).toBe("ok");
-    expect(run(page([], l, { sync: { changeSeen: null, painted: T } }), null, l).get("I6-sync")?.verdict).toBe("ok");
+    const sync = (changeSeen: number | null, painted: number | null, paintedFrom: number | null) => ({ sync: { changeSeen, painted, paintedFrom } });
+    expect(run(page([], l, sync(T - 1000, T - 5000, T - 5100)), null, l).get("I6-sync")?.verdict).toBe("fail");
+    expect(run(page([], l, sync(T - 5000, T - 1000, T - 1100)), null, l).get("I6-sync")?.verdict).toBe("ok");
+    expect(run(page([], l, sync(null, T, T)), null, l).get("I6-sync")?.verdict).toBe("ok");
+    expect(run(page([], l, sync(T - 1000, null, null)), null, l).get("I6-sync")?.verdict).toBe("fail"); // never painted
+  });
+
+  it("4b. a paint whose read started before the change and finished after it is stale: I6-sync fails (the paint time alone said ok)", () => {
+    const l = list([]);
+    const c = run(page([], l, { sync: { changeSeen: T - 3000, painted: T - 1000, paintedFrom: T - 5000 } }), null, l).get("I6-sync");
+    expect(c?.verdict).toBe("fail");
+    expect(c?.detail).toBe(`change_seen=${new Date(T - 3000).toISOString().slice(0, 16).replace("T", " ")}Z painted_from=${new Date(T - 5000).toISOString().slice(0, 16).replace("T", " ")}Z`);
   });
 
   it("I4-vocab: drawn sections must be in the record's order and at most seven", () => {
@@ -91,6 +113,15 @@ describe("digestChecks", () => {
     expect(c.get("W-runs")).toMatchObject({ verdict: "n/a", detail: "since_edition=1 requests=2 story_runs=1" });
   });
 
+  it("W-key: the settings key is ok up to 90% of its cap, fails above it, and says n/a when none is written", () => {
+    const l = list([]);
+    const k = (bytes: number | null) => run(page([], l), null, l, host(null, { key: { bytes, cap: 200_000 } })).get("W-key");
+    expect(k(100_000)).toMatchObject({ verdict: "ok", detail: "bytes=100000 cap=200000 used_pct=50" });
+    expect(k(180_000)?.verdict).toBe("ok");
+    expect(k(180_001)).toMatchObject({ verdict: "fail", detail: "bytes=180001 cap=200000 used_pct=90" });
+    expect(k(null)).toMatchObject({ verdict: "n/a", detail: "no key written" });
+  });
+
   it("without a list or a record the list-based checks say n/a instead of guessing", () => {
     const c = run(page([], null), null, null);
     for (const id of ["I1-held", "I1-cap", "I1-lines", "I5-inputs"]) expect(c.get(id)?.verdict).toBe("n/a");
@@ -99,7 +130,7 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "W-runs"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
   });
 });

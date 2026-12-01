@@ -72,3 +72,32 @@ describe("a foreign key that arrives after this device opened the Daily", () => 
     expect((await a.editions.open(world().items)).checking).toBeUndefined();
   });
 });
+
+describe("Feed first at a new cutoff (touch) on a device that Sync has not reached yet (C8)", () => {
+  it("honours the hold like open(): B creates no edition, sends nothing, and adopts A's when its key arrives", async () => {
+    const { prov, a, b, da, db } = setup();
+    const w = world();
+    const ia = await a.editions.open(w.items);
+    await a.write(ia.grouped.clusters, ia.grouped.mixed);
+    const sent = prov.requests.length;
+    await b.editions.touch(); // the Feed opens first: nothing is made while A's edition may still be on its way
+    expect(Object.keys(db.json).filter((k) => k.startsWith("digestSync_"))).toEqual([]);
+    db.arrive(da, "devAaaa"); // A's file lands inside the hold
+    const ib = await b.editions.open(w.items); // then the Daily opens
+    expect(ib.checking).toBeUndefined();
+    expect(ib.id).toBe(ia.id);
+    expect(b.sync.info(ia.id).made?.device).toBe("devAaaa");
+    await b.write(ib.grouped.clusters, ib.grouped.mixed);
+    expect(prov.requests.length).toBe(sent); // B sent 0 requests
+    const own = (db.json[keyOf("devBbbb")] as { editions?: Array<{ created?: unknown }> } | undefined)?.editions ?? [];
+    expect(own.filter((e) => e.created !== undefined)).toEqual([]); // the edition's creation is A's alone (B's key holds only its write claim for it)
+  });
+  it("after the bound the Feed's touch makes the edition here, as open() does", async () => {
+    const { b, db } = setup();
+    await b.editions.touch();
+    expect(Object.keys(db.json).filter((k) => k.startsWith("digestSync_"))).toEqual([]);
+    b.setNow(T0 + 3_600_000 + 9_000);
+    await b.editions.touch();
+    expect(db.json[keyOf("devBbbb")]).toBeDefined();
+  });
+});

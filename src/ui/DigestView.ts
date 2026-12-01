@@ -149,6 +149,11 @@ export class BlygDailyView extends ItemView {
   /** For the report's I6 check: when a change of another device was last seen, when the page was last painted, when the list was saved, and the last time given (so two events never share a time). */
   private changeSeen: number | null = null;
   private painted: number | null = null;
+  /** When the read began that the last paint drew from (a model's read start is kept by the model: a paint of an older model is from that older read). */
+  private paintedFrom: number | null = null;
+  private readonly readOf = new WeakMap<DailyModel, number>();
+  /** A change of another device arrived while a read, Refresh or write was running: one redraw follows when the page is free (see `drain`). Dropped on close. */
+  private pending = false;
   private listSavedAt: number | null = null;
   private lastTick = 0;
   /** True once a Refresh (or a read of the saved list by it) has answered on this page: an empty edition then says "Nothing new", before that it asks for a Refresh. */
@@ -182,6 +187,7 @@ export class BlygDailyView extends ItemView {
     this.runs++;
     this.unwatchSync?.();
     this.unwatchSync = null;
+    this.pending = false;
     watchMarks(null);
     return Promise.resolve();
   }
@@ -249,6 +255,7 @@ export class BlygDailyView extends ItemView {
     }
     if (run !== this.runs) return;
     await this.finishOpen(model, autoNote);
+    this.drain();
   }
 
   /** The Refresh icon, the same action as the feed's and the digest's ONE update action: the Studio is asked to fetch, the list is read once, the new posts join the edition on the page, and the texts still missing are written only by the rules of the automatic write. The result is told in the meta line under the date. Drawn once, in place. */
@@ -278,6 +285,7 @@ export class BlygDailyView extends ItemView {
       if (run === this.runs) {
         this.setWorking(false);
         this.paintEmpty(this.refreshed ? EMPTY_NOTHING : EMPTY_PROMPT); // a Refresh that did not answer leaves the page as it was
+        this.drain();
       }
     }
   }
@@ -307,7 +315,7 @@ export class BlygDailyView extends ItemView {
       aiOn: this.host.ai?.enabled() === true,
       list: this.list ? listFactsOf(this.list.posts, this.listSavedAt) : null,
       drawnLines: (this.sections ?? []).flatMap((s) => (s.posts ?? []).filter((id) => s.lines?.[id])),
-      sync: { changeSeen: this.changeSeen, painted: this.painted },
+      sync: { changeSeen: this.changeSeen, painted: this.painted, paintedFrom: this.paintedFrom },
       posts: postFactsOf(this.list?.posts ?? [], m?.since ?? 0, m?.until ?? 0),
     };
   }
@@ -353,7 +361,9 @@ export class BlygDailyView extends ItemView {
 
   /** A file of another device changed (DG16): read the edition, the history and the texts again and draw them in place. Nothing is asked of the Studio or the AI. */
   private async redrawSynced(): Promise<void> {
-    if (this.working || this.busy || !this.list || !this.contentEl.isConnected) return;
+    if (!this.contentEl.isConnected) return;
+    if (this.working || this.busy) return void (this.pending = true); // drawn once when the page is free
+    if (!this.list) return;
     const run = ++this.runs;
     try {
       const savedAt = this.listSavedAt; // the list is the same; only the record is read again
@@ -367,6 +377,13 @@ export class BlygDailyView extends ItemView {
     } catch {
       /* the page stays as it was */
     }
+  }
+
+  /** The page is free (no read, Refresh or write running): draw the change that arrived meanwhile, once however many there were. A change that arrives during that read starts its own read, and the older one paints nothing. Local files only: no Studio request, no timer. */
+  private drain(): void {
+    if (!this.pending || this.working || this.busy || !this.contentEl.isConnected) return;
+    this.pending = false;
+    void this.redrawSynced();
   }
 
   /** Without a Studio conversation (a host that cannot ask): read the saved list again, in place. */
@@ -396,12 +413,14 @@ export class BlygDailyView extends ItemView {
 
   /** The edition's model for this list. `mark`: what the page did not show before is marked new. */
   private async makeModel(list: { posts: ReadingPost[]; mentions: InboundMention[] }, savedAt: number, mark = false): Promise<{ model: DailyModel; autoNote: string }> {
+    const readFrom = this.tick(); // a change seen after this is not in the model made below
     this.queue()?.apply(list.posts, savedAt);
     this.listSavedAt = savedAt;
     this.list = { posts: list.posts, mentions: list.mentions };
     this.byId = new Map(list.posts.map((p) => [p.remoteId, p]));
     const win = await this.host.edition(list.posts);
     const model = buildDaily(list.posts, list.mentions, win.since, win.until, win.grouped && !this.host.ai?.enabled() ? plainGrouped(win.grouped) : win.grouped, win.id);
+    this.readOf.set(model, readFrom);
     this.checking = win.checking === true;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
     const ids = new Set([...model.front.flatMap((c) => c.posts.map((p) => p.remoteId)), ...model.mixed.map((p) => p.remoteId)]);
@@ -467,11 +486,13 @@ export class BlygDailyView extends ItemView {
         after?.(outcome);
         await this.pageOf(model); // after a write the page is drawn from the record again, as on every other path
         this.render(model);
+        this.drain();
       });
   }
 
   private render(model: DailyModel | null): void {
     this.painted = this.tick();
+    this.paintedFrom = (model ? this.readOf.get(model) : undefined) ?? this.painted;
     this.edition = model?.edition ?? null;
     this.paint(model);
     this.drawnKey = scrollKey(this.viewing ?? model?.edition);

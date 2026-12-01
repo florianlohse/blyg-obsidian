@@ -3,7 +3,7 @@
 import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
 
 export type Verdict = "ok" | "fail" | "n/a";
-export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "W-runs";
+export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "W-runs" | "W-key";
 export interface CheckLine {
   id: CheckId;
   verdict: Verdict;
@@ -33,8 +33,11 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     const shown = withText.filter((s) => drawn.has(s.id));
     const plain = shown.filter((s) => !drawn.get(s.id)?.written).map((s) => s.id);
     out.push(line("I1-held", plain.length ? "fail" : "ok", withIds(`checked=${shown.length} bad=${plain.length}`, plain)));
-    const beyond = withText.filter((s) => !drawn.has(s.id)).map((s) => s.id);
-    out.push(line("I1-cap", beyond.length ? "fail" : "ok", withIds(`beyond=${beyond.length}`, beyond)));
+    // Every recorded story with saved text that is not drawn, held here or not: the saved text is a loss on the page either way (held=: those with a member on this device).
+    const beyondAll = (record.stories ?? []).filter((s) => s.textKey && !drawn.has(s.id));
+    const beyond = beyondAll.map((s) => s.id);
+    const heldBeyond = beyondAll.filter((s) => s.posts.some((p) => held.has(p))).length;
+    out.push(line("I1-cap", beyond.length ? "fail" : "ok", withIds(`beyond=${beyond.length} held=${heldBeyond}`, beyond)));
   }
   if (!record || !list) out.push(line("I1-lines", "n/a", record ? "no list on this device" : "no record"));
   else {
@@ -72,13 +75,18 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap ? "yes" : "no"} ${reach}`));
   }
 
-  // I6: a change of another device seen after the last paint was never drawn.
-  const { changeSeen, painted } = page.sync;
-  const stale = changeSeen !== null && (painted === null || changeSeen > painted);
-  out.push(line("I6-sync", stale ? "fail" : "ok", `change_seen=${changeSeen === null ? "none" : utc(changeSeen)} painted=${painted === null ? "none" : utc(painted)}`));
+  // I6: a change of another device seen after the read the last paint drew from was never drawn (a paint that finished after the change but read before it is stale).
+  const { changeSeen, paintedFrom } = page.sync;
+  const stale = changeSeen !== null && (paintedFrom === null || changeSeen > paintedFrom);
+  out.push(line("I6-sync", stale ? "fail" : "ok", `change_seen=${changeSeen === null ? "none" : utc(changeSeen)} painted_from=${paintedFrom === null ? "none" : utc(paintedFrom)}`));
 
   // W: the runs since the edition was made (an observation).
   const since = record ? host.runs.filter((r) => r.at >= record.createdAt) : [];
   out.push(line("W-runs", "n/a", `since_edition=${since.length} requests=${since.reduce((n, r) => n + (r.requests ?? 0), 0)} story_runs=${since.filter((r) => r.stories > 0).length}`));
+
+  // W-key: this device's key in the settings file against its cap; above 90% the thinning of old editions is near.
+  const { bytes, cap } = host.key;
+  if (bytes === null) out.push(line("W-key", "n/a", "no key written"));
+  else out.push(line("W-key", bytes > cap * 0.9 ? "fail" : "ok", `bytes=${bytes} cap=${cap} used_pct=${Math.floor((bytes / cap) * 100)}`));
   return out;
 }
