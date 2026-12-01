@@ -157,6 +157,20 @@ describe("the checks in the report", () => {
     expect(b).toContain("facts: list_saved=2030-03-10 11:50Z");
     expect(text.split("\n")[0]).toContain("UTC+02:00");
   });
+  it("names the editions the key carries and their registers, and whether it carries the current one (2/3 follow-ups)", () => {
+    const rec = host().record;
+    if (!rec) throw new Error("no record");
+    const carried = digestReport(page(), host({ key: { bytes: 51_200, cap: 200_000, carries: [{ id: rec.id, registers: 812 }, { id: rec.id - 86_400_000, registers: 640 }] } }), T);
+    const b = block(carried);
+    expect(b).toContain("facts: key_editions=2");
+    expect(b).toMatch(/facts: key_carries=2030-03-10 \d\d:\d\dZ registers=812, 2030-03-09 \d\d:\d\dZ registers=640/);
+    expect(b).toContain("facts: key_has_current=yes");
+    const without = block(digestReport(page(), host({ key: { bytes: 51_200, cap: 200_000, carries: [{ id: rec.id - 86_400_000, registers: 640 }] } }), T));
+    expect(without).toContain("facts: key_has_current=no");
+    const none = block(digestReport(page(), host({ key: { bytes: null, cap: 200_000 } }), T));
+    expect(none).toContain("facts: key_editions=none");
+    expect(none).toContain("facts: key_has_current=no");
+  });
   it("5. two reports of the same state are byte-identical in the machine block, apart from the clock", () => {
     const later = digestReport(page(), host(), T + 90 * 60_000);
     expect(later.split("\n")[0]).not.toBe(text.split("\n")[0]);

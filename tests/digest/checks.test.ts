@@ -122,6 +122,18 @@ describe("digestChecks", () => {
     expect(k(null)).toMatchObject({ verdict: "n/a", detail: "no key written" });
   });
 
+  it("W-key (2/3 follow-ups): fails when the current edition exists, this device wrote to it and no key was written; n/a when no edition, no settings-file transport, or nothing of its own to carry", () => {
+    const l = list([]);
+    const rec = record([]);
+    const k = (key: HostFacts["key"], r: RecordFacts | null = rec) => run(page([], l), r, l, host(r, { key })).get("W-key");
+    expect(k({ bytes: null, cap: 200_000 })).toMatchObject({ verdict: "fail", detail: "edition exists, no key written" });
+    expect(k({ bytes: null, cap: 200_000, transport: true, due: true })?.verdict).toBe("fail");
+    expect(k({ bytes: null, cap: 200_000 }, null)).toMatchObject({ verdict: "n/a", detail: "no key written" }); // no edition
+    expect(k({ bytes: null, cap: 200_000, transport: false })).toMatchObject({ verdict: "n/a", detail: "no settings-file transport" });
+    expect(k({ bytes: null, cap: 200_000, due: false })).toMatchObject({ verdict: "n/a", detail: "this device wrote nothing of its own to this edition" });
+    expect(k({ bytes: 100_000, cap: 200_000 })?.verdict).toBe("ok"); // a written key is judged by its size as before
+  });
+
   it("without a list or a record the list-based checks say n/a instead of guessing", () => {
     const c = run(page([], null), null, null);
     for (const id of ["I1-held", "I1-cap", "I1-lines", "I5-inputs"]) expect(c.get(id)?.verdict).toBe("n/a");
