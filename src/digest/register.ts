@@ -5,6 +5,7 @@ import { BLYG_READER_VIEW, BlygReaderView } from "../ui/ReaderView";
 import { BLYG_DAILY_VIEW, BlygDailyView, type DigestHost } from "../ui/DigestView";
 import type { InboundMention, ReadingPost } from "../studio/reading";
 import { Editions, cachedStories, recordSections } from "./editionHost";
+import { keyFactsOf } from "./keyFacts";
 import { useReaderMode, type ModeStore } from "../ui/readerMode";
 import { placedSection } from "./placement";
 import { setDigestChips } from "../ui/readerDigestChip";
@@ -315,7 +316,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     return {
       version: plugin.manifest.version,
       offsetMinutes: -new Date().getTimezoneOffset(),
-      key: { bytes: sync.ownKeyBytes(), cap: MAX_KEY_BYTES },
+      key: keyFactsOf(sync, MAX_KEY_BYTES, rec?.id ?? null),
       deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes()),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,

@@ -132,6 +132,8 @@ describe("digestChecks", () => {
     expect(k({ bytes: null, cap: 200_000, transport: false })).toMatchObject({ verdict: "n/a", detail: "no settings-file transport" });
     expect(k({ bytes: null, cap: 200_000, due: false })).toMatchObject({ verdict: "n/a", detail: "this device wrote nothing of its own to this edition" });
     expect(k({ bytes: 100_000, cap: 200_000 })?.verdict).toBe("ok"); // a written key is judged by its size as before
+    expect(k({ bytes: 100_000, cap: 200_000, behind: false })?.verdict).toBe("ok");
+    expect(k({ bytes: 100_000, cap: 200_000, behind: true })).toMatchObject({ verdict: "fail", detail: "bytes=100000 cap=200000 used_pct=50 behind=yes" }); // an older key stays on disk while the edition no longer fits
   });
 
   it("without a list or a record the list-based checks say n/a instead of guessing", () => {

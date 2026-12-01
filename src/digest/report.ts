@@ -4,6 +4,7 @@
 // The point is to compare three things that must agree: the edition's record (what every device agreed), what this device holds (its list), and what the page drew.
 
 import { digestChecks } from "./checks";
+import type { KeyFacts } from "./keyFacts";
 import { undrawnStories } from "./reportFacts";
 
 /** One story as the page drew it. `held`: its posts this device holds; `heldIds`: their ids. */
@@ -153,7 +154,7 @@ export interface HostFacts {
   /** The device's offset from UTC in minutes (east is positive); every time in the report is UTC. */
   offsetMinutes: number;
   /** This device's key in the settings file: its size (null: none written) and the cap. */
-  key: { bytes: number | null; cap: number };
+  key: KeyFacts;
   deviceLines: readonly string[];
   settings: { useAi: boolean; autoWrite: boolean; time: string; model: string; host: string };
   consentAt: number | null;
@@ -244,6 +245,10 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["list_oldest", page.list?.oldestObservedAt ? when(page.list.oldestObservedAt) : "none"],
     ["key_bytes", host.key.bytes ?? "none"],
     ["key_cap", host.key.cap],
+    ["key_editions", host.key.carries?.length ? host.key.carries.length : "none"],
+    ...(host.key.carries?.length ? [["key_carries", host.key.carries.map((c) => `${when(c.id)} registers=${c.registers}`).join(", ")] as [string, string]] : []),
+    ["key_behind", yes(host.key.behind === true)],
+    ["key_has_current", yes(host.record !== null && (host.key.carries ?? []).some((c) => c.id === host.record?.id))],
     ["posts_in_window", p.inWindow],
     ["versions_v1", p.v1],
     ["versions_v2", p.v2],
