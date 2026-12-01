@@ -37,6 +37,7 @@ import { digestReport, type HostFacts, type PageFacts } from "./report";
 import { recordFactsOf } from "./reportFacts";
 import { MAX_KEY_BYTES } from "./sync/dataKey";
 import { seedSaved } from "../ui/readerStart";
+import { VersionMap } from "./versionMap";
 import { type EventRef } from "obsidian";
 import type { ShelfFacade } from "../app/shelfService";
 
@@ -121,6 +122,8 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       return emptyStore();
     }
   };
+  // Which version of each post this device has seen, and when it first saw it: dates the Daily's corrections. Local, never synced.
+  const versionMap = new VersionMap({ read: () => readJson(normalizePath(`${base()}/digest-versions.json`)), write: (t) => adapter.write(normalizePath(`${base()}/digest-versions.json`), t) });
   const editions = new Editions({
     read: async () => null, // the synced store replaces it; the old digest-editions.json is read once by the migration and stays where it is
     write: () => Promise.resolve(),
@@ -232,6 +235,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
     ...(deps.shelf ? { shelf: deps.shelf } : {}),
     edition: (posts) => editions.open(posts),
+    versions: (posts) => versionMap.note(posts),
     font: () => deps.font(),
     showFeed: async (leaf) => void (await leaf.setViewState({ type: BLYG_READER_VIEW, active: true })),
     openPost: async (post, leaf, order) => {
