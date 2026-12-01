@@ -65,6 +65,7 @@ describe("the story's '+N new posts' marker", () => {
     expect(marker(root)).toEqual(["+1 new post"]);
     rowMark(root, "Cy").click();
     expect(marker(root)).toEqual([]);
+    await new Promise((r) => setTimeout(r, 5)); // the queue's batch is done
     rowMark(root, "Cy").click(); // the read symbol: a tap marks it unread again
     expect(marker(root)).toEqual(["+1 new post"]);
     const again = await mount(members([B]), [B, C]); // the page opened again: B was read, C is not

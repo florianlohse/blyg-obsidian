@@ -24,6 +24,7 @@ import { MIXED_BAG, TOP_STORIES, sectionLabel } from "../digest/labels";
 import { quickPost, quickStory } from "./quickMenu";
 import { setReaderMode } from "./readerMode";
 import { drawBar } from "./DigestBar";
+import { drawNewMarker } from "./newMarker";
 import { publishPlacement } from "../digest/placement";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import type { PastEdition } from "../digest/history";
@@ -904,8 +905,10 @@ export class BlygDailyView extends ItemView {
       cls: "blyg-daily-meta",
       text: [`${plural(c.posts.length, "post", "posts")} in ${plural(blygs, "blyg", "blygs")}`, authorsLine(c.posts), ai ? "" : keywordsOf(c.terms, names).join(" · ")].filter(Boolean).join(" · "),
     });
-    const fresh = new Set([...(ai?.fresh ?? []), ...c.posts.map((p) => p.remoteId).filter((id) => this.added.has(id))]);
-    if (fresh.size > 0) meta.createSpan({ cls: "blyg-story-updated", text: ` +${plural(fresh.size, "new post", "new posts")}` });
+    // A story with saved text measures "new" against the text (the record's `fresh`); one without it, against what this page's Refresh added. The row highlight keeps both.
+    const added = c.posts.map((p) => p.remoteId).filter((id) => this.added.has(id));
+    const fresh = new Set([...(ai?.fresh ?? []), ...added]);
+    drawNewMarker(meta, c.posts, new Set(ai ? ai.fresh ?? [] : added), this.readPainters);
     // Recorded members this device does not hold: one muted line, apart from a withdrawn post (that one is a retraction).
     if (ai && (c.missing ?? 0) > 0) card.createDiv({ cls: "blyg-daily-meta blyg-story-missing", text: `${plural(c.missing ?? 0, "more post", "more posts")} not in your list` });
     storyReadLook(card, c.posts, this.readPainters); // the story's read look follows its posts; "Mark story read" is the last item of its unfolded list
