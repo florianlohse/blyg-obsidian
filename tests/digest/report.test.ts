@@ -171,6 +171,15 @@ describe("the checks in the report", () => {
     expect(none).toContain("facts: key_editions=none");
     expect(none).toContain("facts: key_has_current=no");
   });
+  it("carries catch_up=<n> in total and per blyg hash (2/3 follow-ups)", () => {
+    const base = page();
+    const withCatchUp = { ...base, posts: { ...base.posts, catchUp: [{ blyg: "a1b2c3", n: 318 }, { blyg: "d4e5f6", n: 2 }] } };
+    const b = block(digestReport(withCatchUp, host(), T));
+    expect(b).toContain("facts: catch_up=320");
+    expect(b).toContain("facts: catch_up_a1b2c3=318");
+    expect(b).toContain("facts: catch_up_d4e5f6=2");
+    expect(block(digestReport(base, host(), T))).toContain("facts: catch_up=0");
+  });
   it("5. two reports of the same state are byte-identical in the machine block, apart from the clock", () => {
     const later = digestReport(page(), host(), T + 90 * 60_000);
     expect(later.split("\n")[0]).not.toBe(text.split("\n")[0]);
