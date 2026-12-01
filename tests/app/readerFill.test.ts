@@ -93,7 +93,11 @@ function device(rows: () => ReadingPost[], pool: PostPool) {
   const refresh = async (now: number, failAt?: number) => {
     const s = studio(rows(), failAt === undefined ? {} : { failAtPage: failAt });
     const host = {
-      load: async () => (requests.load++, { ok: false as const, message: "the quick path is not used here" }),
+      load: async () => {
+        requests.load++;
+        const r = await s.client.listReading(1, undefined, { pageSize: 100 }); // the feed's quick read: the newest page
+        return r.kind === "ok" ? { ok: true as const, data: { posts: r.value.posts, mentions: [], note: "", studioOrigin: null, incremental: true, mentionsFetched: false } } : { ok: false as const, message: r.kind };
+      },
       fill: async (o: { downTo: number; maxPages: number }) => {
         requests.fill += 1;
         const r = await walkDown(s.client, { downTo: o.downTo, maxPages: o.maxPages });

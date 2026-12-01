@@ -69,6 +69,7 @@ import { FILL_SYSTEM_PROMPT } from "../../src/digest/sectionFill";
 import { SECTIONS_ASSIGN_PROMPT } from "../../src/digest/sections";
 import type { RawRequest, RawResponse } from "../../src/platform/http";
 import { digestChecks } from "../../src/digest/checks";
+import { PostPool, type Coverage } from "../../src/digest/editionPosts";
 import { digestReport, type HostFacts, type PageFacts } from "../../src/digest/report";
 import { recordFactsOf } from "../../src/digest/reportFacts";
 import { device, mkPost, provider as harnessProvider, ship, T0, world, type Device } from "./sync-harness";
@@ -137,7 +138,7 @@ interface Mounted {
   studioCalls(): number;
 }
 /** Today's page of `d`: opened on `list`; Refresh returns `refreshList`. The AI layer is wired as src/digest/register.ts does (cached texts, the record's sections, the real automatic claim, the real write). */
-async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingPost[]; auto?: boolean; edition?: (read: () => Promise<EditionInfo>) => Promise<EditionInfo>; write?: (run: () => ReturnType<Device["write"]>) => ReturnType<Device["write"]> } = {}): Promise<Mounted> {
+async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingPost[]; auto?: boolean; edition?: (read: () => Promise<EditionInfo>) => Promise<EditionInfo>; write?: (run: () => ReturnType<Device["write"]>) => ReturnType<Device["write"]>; pool?: PostPool; coverage?: Coverage | null } = {}): Promise<Mounted> {
   if (o.auto) d.local.store.consent = { host: "api.example.com", model: "test-model", at: T0 };
   const voice = async () => withEditor(d.llm, editorIdFor(await d.editions.current()));
   let got: PageFacts | null = null;
@@ -147,6 +148,8 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
     menu: { time: () => "07:00", pickTime: () => undefined, autoWrite: () => null, setAutoWrite: () => undefined, report: (f) => void (got = f) },
     watchSync: (fn) => (watchers.push(fn), () => undefined),
     loadList: () => Promise.resolve({ posts: list, mentions: [], savedAt: T0 }),
+    ...(o.pool ? { retain: (posts: readonly ReadingPost[]) => (o.pool as PostPool).retain(posts) } : {}),
+    ...(o.coverage !== undefined ? { coverage: () => Promise.resolve(o.coverage ?? null) } : {}),
     refresh: () => (studioCalls++, Promise.resolve({ ok: true as const, list: { posts: o.refreshList ?? list, mentions: [] } })),
     edition: (posts) => (o.edition ? o.edition(() => d.editions.open(posts)) : d.editions.open(posts)),
     font: () => "serif",
@@ -536,5 +539,75 @@ describe("stories beyond the front page keep their saved text on the page", () =
     expect(c.get("I1-held")?.verdict).toBe("ok");
     expect(prov.requests.length).toBe(sent); // drawing them asks for nothing
     expect(m.facts().stories).toHaveLength(25);
+  });
+});
+
+// Increment 3c: the edition keeps its inputs. The saved list holds the newest 200; the device's own file of retained posts holds the rest of the window.
+describe("the edition keeps its inputs when the saved list holds only the newest 200", () => {
+  const memory = () => {
+    let file: string | null = null;
+    return { read: async (): Promise<unknown> => (file === null ? null : (JSON.parse(file) as unknown)), write: async (t: string): Promise<void> => void (file = t) };
+  };
+  /** 350 single posts inside the window, newest first. */
+  const busyDay = (): ReadingPost[] => Array.from({ length: 350 }, (_, i) => single(T0 - 600_000 - i * 60_000));
+
+  it("6. a busy day: 350 posts in the window, the list holds 200: the edition holds all 350, I5-inputs is ok, 'N posts in this edition' is above 200", async () => {
+    const prov = provider();
+    const d = device("A", "A", prov, T0);
+    const all = busyDay();
+    const pool = new PostPool(memory(), () => T0);
+    const first = await mount(d, all, { pool }); // the session in which the posts were read
+    expect(first.facts().postCount).toBe(350);
+    const cold = await mount(d, all.slice(0, 200), { pool }); // a restart: the saved list holds the newest 200
+    expect(cold.facts().postCount).toBe(350);
+    expect(cold.root.all().some((e) => /350 posts in this edition/.test(e.text))).toBe(true);
+    const f = cold.facts();
+    expect(f.retainedOnly).toBe(150);
+    expect((await checksOf(cold, d)).get("I5-inputs")).toMatchObject({ verdict: "ok" });
+    expect(f.list?.count).toBe(200); // the list is still the list; the edition is more
+  });
+
+  it("1. every way back to the Digest keeps the same 350: a cold start, a return from the Feed, a Refresh that read the newest 100 or 200, a new post on top", async () => {
+    const prov = provider();
+    const d = device("A", "A", prov, T0);
+    const all = busyDay();
+    const pool = new PostPool(memory(), () => T0);
+    await mount(d, all, { pool });
+    const fresh = single(T0 - 1000);
+    for (const [name, list, want] of [["cold start", all.slice(0, 200), 350], ["return from the Feed", all.slice(0, 200), 350], ["a quick read of 100", all.slice(0, 100), 350], ["a full walk of 200", all.slice(0, 200), 350], ["a new post on top of 200", [fresh, ...all.slice(0, 199)], 351]] as const) {
+      const m = await mount(d, [...list], { pool });
+      expect(m.facts().postCount, name).toBe(want);
+    }
+  });
+
+  it("the page says when older posts could not be loaded, and says nothing when the walk to the window's start finished", async () => {
+    const d = device("A", "A", provider(), T0);
+    const since = T0 - 29 * 3600_000;
+    const done: Coverage = { since, at: T0, complete: true, ended: true, capped: false, interrupted: false, oldest: since - 1000 };
+    const text = (m: Mounted): string[] => m.root.all().map((e) => e.text);
+    expect(text(await mount(d, busyDay().slice(0, 20), { coverage: done })).some((t) => /Older posts not loaded/.test(t))).toBe(false);
+    const cut = await mount(d, busyDay().slice(0, 20), { coverage: { ...done, complete: false, interrupted: true } });
+    expect(text(cut).some((t) => /Older posts not loaded/.test(t))).toBe(true);
+    expect(cut.facts().coverage).toBe("incomplete");
+  });
+});
+
+describe("what is called new on the page", () => {
+  it("only a post the Studio first saw after the previous read is new; an older one that merely joined the page (a walk back to the window's start) is not", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0);
+    try {
+      const d = device("A", "A", provider(), T0 + 120_000);
+      const list = Array.from({ length: 10 }, (_, i) => single(T0 - 2 * 3600_000 - i * 1000));
+      const older = Array.from({ length: 3 }, (_, i) => single(T0 - 20 * 3600_000 - i * 1000)); // inside the window, observed long before the previous read
+      const newer = single(T0 + 60_000);
+      const m = await mount(d, list, { refreshList: [...list, ...older, newer] });
+      expect(m.facts().added).toBe(0);
+      await m.tap();
+      expect(m.facts().postCount).toBe(14);
+      expect(m.facts().added).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -4,6 +4,9 @@
 import type { ChangeMarks, ReaderHost } from "../ui/ReaderView";
 import type { InboundMention, ReadingPost } from "../studio/reading";
 import { chooseWalk, keepOwnPosts, knownOf, mergeFresh, READER_KEEP, type SyncMemory } from "../ui/readerSync";
+import { coverageOf, needsFill, type Coverage, type FillPlan } from "../digest/editionPosts";
+import { FILL_MAX_PAGES, type FillInfo } from "./readerFill";
+import type { FillFn } from "./readerService";
 
 export type RefreshPorts = Pick<ReaderHost, "checkForNew" | "changeMarks">;
 
@@ -63,7 +66,16 @@ export interface ListSnapshot {
 }
 
 /** The digest's side of the read: the newest rows (or the whole window, as the feed would choose) merged into the list the digest holds. null: the Studio did not answer (`message`). */
-export async function readListAfter(host: Pick<ReaderHost, "load">, held: ListSnapshot | null, sync: SyncMemory, force: boolean, now: number): Promise<{ ok: true; list: ListSnapshot; studioOrigin: string } | { ok: false; message: string }> {
+export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: FillFn }, held: ListSnapshot | null, sync: SyncMemory, force: boolean, now: number, plan?: FillPlan): Promise<{ ok: true; list: ListSnapshot; studioOrigin: string; fill?: FillInfo } | { ok: false; message: string }> {
+  if (plan && host.fill) {
+    // The first fill, or a reconciliation: the list read down to the window's start (a whole read: the same bookkeeping as a full walk).
+    const filled = await host.fill({ downTo: plan.since, maxPages: FILL_MAX_PAGES, mentions: true, own: true, force });
+    if (!filled.ok) return { ok: false, message: filled.message };
+    sync.lastFullAt = now;
+    sync.readingMoved = false;
+    sync.movedWithoutNew = false;
+    return { ok: true, list: { posts: filled.data.posts, mentions: filled.data.mentions }, studioOrigin: filled.data.studioOrigin ?? "", fill: filled.fill };
+  }
   const walk = chooseWalk(sync, now, held !== null, force);
   const known = walk === "incremental" && held ? knownOf(held.posts) : null;
   const got = await host.load(undefined, { known, mentions: walk === "full" || held === null, force, own: true });
@@ -80,15 +92,15 @@ export async function readListAfter(host: Pick<ReaderHost, "load">, held: ListSn
   return { ok: true, list: { posts, mentions }, studioOrigin: got.data.studioOrigin ?? "" };
 }
 
-export type DigestReader = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "writeCache">;
+export type DigestReader = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "writeCache"> & { fill?: FillFn };
 
-export type DigestRefreshResult = { ok: true; list: ListSnapshot; studioOrigin: string; note?: string } | { ok: false; message: string; cancelled?: true };
+export type DigestRefreshResult = { ok: true; list: ListSnapshot; studioOrigin: string; note?: string; coverage?: Coverage } | { ok: false; message: string; cancelled?: true };
 
 /**
  * The digest's Refresh: the same action as the feed's (askAndWait, then one read of the list; the same pause and back-off), nothing else. No AI request is made here
  * (the Daily writes the missing texts after it, by the automatic-write rules only; see `writeMissing` in ui/DigestView.ts). The list read is kept for the next session like the feed's, so the digest and the feed start from the same list.
  */
-export function createDigestRefresh(reader: DigestReader, now: () => number = Date.now, after: (list: ListSnapshot, origin: string, at: number) => void = () => undefined, memory: () => SyncMemory = () => ({ lastFullAt: 0, readingMoved: false, movedWithoutNew: false })) {
+export function createDigestRefresh(reader: DigestReader, now: () => number = Date.now, after: (list: ListSnapshot, origin: string, at: number, coverage?: Coverage) => void = () => undefined, memory: () => SyncMemory = () => ({ lastFullAt: 0, readingMoved: false, movedWithoutNew: false }), fillPlan?: (held: ListSnapshot | null) => Promise<FillPlan | null>) {
   let last: ChangeMarks | null = null;
   const noteMarks = (m: ChangeMarks, sync: SyncMemory): boolean => {
     const prev = last;
@@ -101,10 +113,13 @@ export function createDigestRefresh(reader: DigestReader, now: () => number = Da
     const sync = memory(); // read at each tap: the feed's own memory, shared (readerStart.ts)
     const asked = await askAndWait(reader, { force: true, noteMarks: (m) => noteMarks(m, sync), alive: o.alive, status: o.status, now });
     if (asked.kind === "cancelled") return { ok: false, message: "", cancelled: true };
-    const read = await readListAfter(reader, o.held, sync, true, now());
+    // The edition's window must be read to its start once, and again when something that may have changed in it is held only here (editionPosts.ts `needsFill`).
+    const plan = reader.fill && fillPlan ? await fillPlan(o.held).catch(() => null) : null;
+    const read = await readListAfter(reader, o.held, sync, true, now(), plan && needsFill(plan, sync.readingMoved) ? plan : undefined);
     if (!read.ok) return read;
+    const coverage = read.fill && plan ? coverageOf(plan.since, read.fill, now()) : undefined;
     reader.writeCache(read.list);
-    after(read.list, read.studioOrigin, now());
-    return { ok: true, list: read.list, studioOrigin: read.studioOrigin, ...(asked.kind === "skipped" && asked.reason ? { note: asked.reason } : {}) };
+    after(read.list, read.studioOrigin, now(), coverage);
+    return { ok: true, list: read.list, studioOrigin: read.studioOrigin, ...(coverage ? { coverage } : {}), ...(asked.kind === "skipped" && asked.reason ? { note: asked.reason } : {}) };
   };
 }

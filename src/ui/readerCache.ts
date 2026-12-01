@@ -30,7 +30,7 @@ export function readerCacheOf(posts: ReadingPost[], mentions: InboundMention[], 
 const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-function postFromCache(row: unknown): ReadingPost | null {
+export function postFromCache(row: unknown): ReadingPost | null {
   if (!isRecord(row)) return null;
   const subscriptionId = str(row.subscriptionId);
   const remoteId = str(row.remoteId);

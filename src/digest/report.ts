@@ -98,6 +98,9 @@ export interface PageFacts {
   viewingEarlier: boolean;
   aiOn: boolean;
   list: ListFacts | null;
+  /** Posts of the page that only this device's file holds (not in the saved list), and what the last walk down to the window's start found. Absent in an older fixture. */
+  retainedOnly?: number;
+  coverage?: "complete" | "incomplete" | "none";
   /** The ids of the single posts whose line (the model's) is drawn. */
   drawnLines: readonly string[];
   /** When the view last saw a change of another device, when it last painted, and when the read began that the last paint drew from (null: never). A change seen after `paintedFrom` is not on the page. */
@@ -259,6 +262,8 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["unread_v2_plus", p.unreadV2Plus],
     ["observed_gap_v1", `lt1h=${p.gaps.v1.lt1h} lt1d=${p.gaps.v1.lt1d} lt2d=${p.gaps.v1.lt2d} ge2d=${p.gaps.v1.ge2d}`],
     ["observed_gap_v2plus", `lt1h=${p.gaps.v2plus.lt1h} lt1d=${p.gaps.v2plus.lt1d} lt2d=${p.gaps.v2plus.lt2d} ge2d=${p.gaps.v2plus.ge2d}`],
+    ["retained_only", page.retainedOnly ?? 0],
+    ["coverage", page.coverage ?? "none"],
     ["page_stories", page.stories.length],
     ["record_stories", rec?.stories.length ?? "none"],
     ["record_singles", rec?.singles ?? "none"],
