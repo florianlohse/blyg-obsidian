@@ -46,7 +46,7 @@ beforeEach(() => clearScrolls());
 describe("a group's heading on the page", () => {
   it("without a model line: the topics of its members' saved lines, and the meta line says who wrote them", async () => {
     const { heading, texts } = await mount("", { [id("g1")]: "Gia on seedlings", [id("g2")]: "Bean shoots", [id("g3")]: "Gia on pigeon netting" });
-    expect(heading).toBe("Seedlings, Bean shoots, Pigeon netting");
+    expect(heading).toBe("Pigeon netting, Bean shoots, Seedlings"); // the members in the order the page draws them: newest first
     expect(texts).toContain("3 posts by Gia · 3 unread");
   });
   it("without lines: keywords of the members; the meta line says who wrote them", async () => {

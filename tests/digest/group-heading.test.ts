@@ -8,7 +8,7 @@ const post = (text: string, over: Partial<ReadingPost> = {}): ReadingPost => ({
   subscriptionId: "s1", subscriptionTitle: "Example blyg", origin: "https://one.example.com/", remoteId: `p${String(++n).padStart(25, "0")}`, kind: "fragment", withdrawn: false, version: 1, readVersion: null,
   observedAt: "2030-03-10T10:00:00Z", created: null, isReply: false, stubTarget: null, contentHtml: `<p>${text}</p>`, contentMd: "", authorName: "Gia", authorUrl: null, sourceUrl: null, ...over,
 });
-const lines = (posts: ReadingPost[], ls: Array<string | undefined>): Record<string, string> => Object.fromEntries(posts.flatMap((p, i) => (ls[i] ? [[p.remoteId, ls[i] as string]] : [])));
+const lines = (posts: ReadingPost[], ls: Array<string | undefined>): Record<string, string> => Object.fromEntries(posts.flatMap((p, i) => (ls[i] ? [[p.remoteId, ls[i]]] : [])));
 const group = (posts: ReadingPost[], line = ""): { id: string; line: string; posts: ReadingPost[] } => ({ id: posts[0]?.remoteId ?? "g", line, posts });
 
 describe("groupHeading", () => {
@@ -25,7 +25,7 @@ describe("groupHeading", () => {
     const topics = ["GUIs and undo", "Agent architectures", "LLM coding", "Kitchen gardens", "Plum cake recipes", "Pigeon netting", "Bean shoots", "Trains between cities"];
     const ps = topics.map((t) => post(t));
     const h = groupHeading(group(ps), lines(ps, topics));
-    expect(h).toBe("GUIs and undo, Agent architectures, LLM coding · and 5 more");
+    expect(h).toBe("GUIs and undo, Agent architectures, LLM coding, Kitchen gardens · and 4 more"); // the fifth topic would make it 95 characters
     expect(h.length).toBeLessThanOrEqual(GROUP_HEADING_MAX);
   });
   it("members without a line are skipped; the topics of the others are used", () => {
