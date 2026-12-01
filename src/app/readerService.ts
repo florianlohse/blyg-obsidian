@@ -2,7 +2,8 @@
 // Moved out of main.ts unchanged in behaviour; every dependency is injected, so it is tested with a fake Studio and a fake clock (tests/app/readerService.test.ts).
 import type { InboundMention, ReadingPost } from "../studio/reading";
 import type { StudioClient } from "../studio/client";
-import type { ReaderHost } from "../ui/ReaderView";
+import type { ReaderData, ReaderHost } from "../ui/ReaderView";
+import { walkDown, type FillInfo } from "./readerFill";
 import { backoffDelay, READER_PAGE, READER_PAGES, reachedKnown } from "../ui/readerSync";
 import { createOlderReader } from "./readerOlder";
 import { readerBuildMessage, readerText } from "./readerMessages";
@@ -26,7 +27,10 @@ export interface ReaderServiceState {
   checkedAt: number;
 }
 
-export type ReaderService = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "loadOlder"> & { state: ReaderServiceState };
+/** The digest's first fill (src/app/readerFill.ts): the list read down to the start of its window, with how the walk ended. */
+export type FillFn = (o: { downTo: number; maxPages?: number; mentions: boolean; own: boolean; force?: boolean }) => Promise<{ ok: true; data: ReaderData; fill: FillInfo } | { ok: false; message: string }>;
+
+export type ReaderService = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "loadOlder"> & { state: ReaderServiceState; fill: FillFn };
 
 /** A pause between checks: every check makes the Studio fetch every blyg it reads, so opening the reader again and again must not hammer them. */
 export const CHECK_PAUSE_MS = 60_000;
@@ -116,6 +120,32 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
       } catch {
         failed();
         return null;
+      }
+    },
+    fill: async (o) => {
+      const waiting = o.force ? null : backedOff();
+      if (waiting) return { ok: false, message: waiting };
+      const built = deps.build();
+      if (!built.ok) return { ok: false, message: readerBuildMessage(built.message) };
+      try {
+        const { client } = built.studio;
+        const [reading, mentions, own] = await Promise.all([walkDown(client, { downTo: o.downTo, ...(o.maxPages ? { maxPages: o.maxPages } : {}) }), o.mentions ? client.listInboundMentions() : Promise.resolve(null), o.own ? client.listOwnReading() : Promise.resolve(null)]);
+        if (reading.kind !== "ok") {
+          if (reading.kind === "error") failed();
+          return { ok: false, message: "message" in reading ? reading.message : readerText.listFailed };
+        }
+        if (!reading.value.fill.interrupted) worked();
+        else failed();
+        older.noteWalk(built.studio.address.origin, { count: reading.value.posts.length, next: reading.value.next, complete: reading.value.fill.ended, stopped: reading.value.fill.reached });
+        const bad = reading.value.unreadable + (mentions !== null && mentions.kind === "ok" ? mentions.value.unreadable : 0);
+        const note = [bad > 0 ? readerText.unreadable(bad) : "", mentions !== null && mentions.kind !== "ok" ? readerText.mentionsUnavailable : ""].filter(Boolean).join(" ");
+        deps.rememberPosts(reading.value.posts);
+        const mentionList: InboundMention[] = mentions !== null && mentions.kind === "ok" ? mentions.value.mentions : [];
+        return { ok: true, fill: reading.value.fill, data: { posts: own !== null && own.kind === "ok" ? [...reading.value.posts, ...own.value.posts] : reading.value.posts, mentions: mentionList, mentionsFetched: mentions !== null && mentions.kind === "ok", note, studioOrigin: built.studio.address.origin } };
+      } catch (err) {
+        failed();
+        deps.warn(`reader fill failed: ${err instanceof Error ? err.message : String(err)}`);
+        return { ok: false, message: readerText.loadUnreachable };
       }
     },
     load: async (onProgress, opts) => {

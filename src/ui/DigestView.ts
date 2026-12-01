@@ -13,6 +13,7 @@ import { authorOf, authorsLine, keywordsOf } from "../digest/storyMeta";
 import { editionLabel, mastheadDate } from "../digest/window";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
+import type { Coverage } from "../digest/editionPosts";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
 import { byLine, contentLine } from "../digest/singleLine";
 import { markable, realSleep, unmarkable, sharedMarks, watchMarks, type MarkQueue } from "../digest/markQueue";
@@ -42,9 +43,13 @@ export interface DigestHost {
   /** The reader's saved list and when it was saved, or null when there is none (the reader has not been opened, or the list is too old). */
   loadList(): Promise<{ posts: ReadingPost[]; mentions: InboundMention[]; savedAt: number } | null>;
   /** Refresh, the feed's action (src/app/readerRefresh.ts): ask the Studio to fetch, read the list once, keep it. No AI request here (the digest's Refresh may write texts afterwards, see `ai.autoOn`). Absent: Refresh reads the saved list again. */
-  refresh?(o: { held: { posts: ReadingPost[]; mentions: InboundMention[] } | null; alive: () => boolean; status: (text: string) => void }): Promise<{ ok: true; list: { posts: ReadingPost[]; mentions: InboundMention[] }; note?: string } | { ok: false; message: string; cancelled?: true }>;
+  refresh?(o: { held: { posts: ReadingPost[]; mentions: InboundMention[] } | null; alive: () => boolean; status: (text: string) => void }): Promise<{ ok: true; coverage?: Coverage; list: { posts: ReadingPost[]; mentions: InboundMention[] }; note?: string } | { ok: false; message: string; cancelled?: true }>;
   /** The current edition for these posts (src/digest/editionHost.ts): its window, and the stories and Mixed bag it has settled. Absent `id`/`grouped`: group the window afresh. */
   edition(posts: readonly ReadingPost[]): Promise<{ win?: number; id?: number; since: number; until: number; grouped?: Grouped; checking?: true; auto?: { note?: string }; usage?: { tokens: number; cost: number | null }; editor?: string }>;
+  /** The edition's posts for this list: the list's plus the posts only this device's file still holds (src/digest/editionPosts.ts), so the saved list's 200 cannot take posts out of the edition. Absent: the list alone. */
+  retain?(posts: readonly ReadingPost[]): Promise<{ posts: ReadingPost[]; retainedOnly: number }>;
+  /** What the last walk down to the window's start found (null: none made). */
+  coverage?(): Promise<Coverage | null>;
   /** Note the versions of the posts just read (which version this device has seen, and when it first saw it: src/digest/versionMap.ts) and answer with the lookup that dates corrections. Absent: corrections follow the reader alone. */
   versions?(posts: readonly ReadingPost[]): Promise<(id: string) => SeenVersion | undefined>;
   /** The hamburger menu (ui/digestMenu.ts): Digest time, Write automatically, Show what the digest sent, Settings and the month's billing line. Absent: an empty menu. */
@@ -91,6 +96,7 @@ export interface DigestHost {
 const REFRESH_HINT = "Fetches new posts from your blygs and groups them. Writes the missing texts only if “Write the digest automatically” is on (uses tokens).";
 /** The refresh's states, said in the line under the date (the meta line). One short line each: it must not wrap and push the page down. */
 const FETCHING = "Fetching new posts…";
+const OLDER_NOT_LOADED = "Older posts not loaded: the read back to the start of this edition did not finish. Refresh tries again.";
 const WRITING = "Writing the texts…";
 const AI_OFF = "AI off: grouped, texts not written";
 const COULD_NOT_CHECK = "Could not check your blygs.";
@@ -159,6 +165,14 @@ export class BlygDailyView extends ItemView {
   private paintedFrom: number | null = null;
   /** The window rule of the edition on the page (src/digest/windowRule.ts), for the report's facts. */
   private windowRule: number | null = null;
+  /** The posts of the edition as the page holds them (the list's and the retained ones), how many only this device's file holds, and what the last walk to the window's start found. */
+  private merged: ReadingPost[] = [];
+  private retainedOnly = 0;
+  /** When the page last read its list (for what counts as a new post). */
+  private lastReadAt: number | null = null;
+  private coverage: Coverage | null = null;
+  /** True once a Refresh of this view has told the coverage itself (the file's is only read before that). */
+  private coverageFresh: true | null = null;
   private readonly readOf = new WeakMap<DailyModel, number>();
   /** A change of another device arrived while a read, Refresh or write was running: one redraw follows when the page is free (see `drain`). Dropped on close. */
   private pending = false;
@@ -279,6 +293,10 @@ export class BlygDailyView extends ItemView {
       if (run !== this.runs || (!got.ok && got.cancelled)) return;
       if (!got.ok) return this.setLine(got.message || COULD_NOT_CHECK);
       this.refreshed = true;
+      if (got.coverage) {
+        this.coverage = got.coverage; // what this walk found: the page says when older posts could not be loaded
+        this.coverageFresh = true;
+      }
       const { model } = await this.makeModel(got.list, Date.now(), true);
       if (run !== this.runs) return;
       const n = this.added.size;
@@ -321,10 +339,12 @@ export class BlygDailyView extends ItemView {
       checking: this.checking,
       viewingEarlier: this.viewing !== null,
       aiOn: this.host.ai?.enabled() === true,
-      list: this.list ? listFactsOf(this.list.posts, this.listSavedAt) : null,
+      list: this.list ? { ...listFactsOf(this.list.posts, this.listSavedAt), ids: this.merged.map((p) => p.remoteId) } : null,
+      retainedOnly: this.retainedOnly,
+      coverage: this.coverage === null ? "none" : this.coverage.complete ? "complete" : "incomplete",
       drawnLines: (this.sections ?? []).flatMap((s) => (s.posts ?? []).filter((id) => s.lines?.[id])),
       sync: { changeSeen: this.changeSeen, painted: this.painted, paintedFrom: this.paintedFrom },
-      posts: postFactsOf(this.list?.posts ?? [], m?.since ?? 0, m?.until ?? 0, this.windowRule === WINDOW_BY_CREATED),
+      posts: postFactsOf(this.merged, m?.since ?? 0, m?.until ?? 0, this.windowRule === WINDOW_BY_CREATED),
     };
   }
   /** Change what the empty page says, in place (no redraw). */
@@ -422,20 +442,30 @@ export class BlygDailyView extends ItemView {
   /** The edition's model for this list. `mark`: what the page did not show before is marked new. */
   private async makeModel(list: { posts: ReadingPost[]; mentions: InboundMention[] }, savedAt: number, mark = false): Promise<{ model: DailyModel; autoNote: string }> {
     const readFrom = this.tick(); // a change seen after this is not in the model made below
-    this.queue()?.apply(list.posts, savedAt);
+    // The edition's posts: the list's and the ones only this device's file still holds. A retained post is shown as the list last said (its read mark from the mark queue when one is waiting).
+    const kept = await this.host.retain?.(list.posts).catch(() => null);
+    const posts = kept?.posts ?? list.posts;
+    this.merged = posts;
+    this.retainedOnly = kept?.retainedOnly ?? 0;
+    this.queue()?.apply(posts, savedAt);
     this.listSavedAt = savedAt;
     this.list = { posts: list.posts, mentions: list.mentions };
-    this.byId = new Map(list.posts.map((p) => [p.remoteId, p]));
-    const win = await this.host.edition(list.posts);
-    const seen = await this.host.versions?.(list.posts).catch(() => undefined);
+    this.byId = new Map(posts.map((p) => [p.remoteId, p]));
+    const win = await this.host.edition(posts);
+    const seen = await this.host.versions?.(posts).catch(() => undefined);
+    if (this.host.coverage && this.coverageFresh === null) this.coverage = await this.host.coverage().catch(() => null);
     const aiOn = this.host.ai?.enabled() === true;
     this.windowRule = win.win ?? null;
-    const model = buildDaily(list.posts, list.mentions, win.since, win.until, win.grouped && !aiOn ? plainGrouped(win.grouped) : win.grouped, win.id, { ...(win.win === WINDOW_BY_CREATED ? { created: true } : {}), ...(aiOn ? { keepText: true } : {}), ...(seen ? { versions: seen } : {}) });
+    const model = buildDaily(posts, list.mentions, win.since, win.until, win.grouped && !aiOn ? plainGrouped(win.grouped) : win.grouped, win.id, { ...(win.win === WINDOW_BY_CREATED ? { created: true } : {}), ...(aiOn ? { keepText: true } : {}), ...(seen ? { versions: seen } : {}) });
     this.readOf.set(model, readFrom);
     this.checking = win.checking === true;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
+    if (this.coverage && !this.coverage.complete && !this.checking) this.syncText = [...this.syncText, OLDER_NOT_LOADED];
     const ids = new Set([...storiesOf(model).flatMap((c) => c.posts.map((p) => p.remoteId)), ...model.mixed.map((p) => p.remoteId)]);
-    this.added = mark && this.shown ? new Set([...ids].filter((id) => !this.shown?.has(id))) : new Set();
+    // "New" is a post the Studio first saw after the previous read of this view; a post that merely joined it (an older one a walk back to the window's start brought in) is not new.
+    const after = this.lastReadAt ?? 0;
+    this.added = mark && this.shown ? new Set([...ids].filter((id) => !this.shown?.has(id) && (Date.parse(this.byId.get(id)?.observedAt ?? "") || 0) > after)) : new Set();
+    this.lastReadAt = readFrom;
     this.shown = ids;
     return { model, autoNote: win.auto?.note ?? "" };
   }

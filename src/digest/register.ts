@@ -38,6 +38,8 @@ import { recordFactsOf } from "./reportFacts";
 import { MAX_KEY_BYTES } from "./sync/dataKey";
 import { seedSaved } from "../ui/readerStart";
 import { VersionMap } from "./versionMap";
+import { PostPool } from "./editionPosts";
+import { latestCutoff, nextCutoff, EDITION_MS } from "./edition";
 import { type EventRef } from "obsidian";
 import type { ShelfFacade } from "../app/shelfService";
 
@@ -124,6 +126,9 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
   };
   // Which version of each post this device has seen, and when it first saw it: dates the Daily's corrections. Local, never synced.
   const versionMap = new VersionMap({ read: () => readJson(normalizePath(`${base()}/digest-versions.json`)), write: (t) => adapter.write(normalizePath(`${base()}/digest-versions.json`), t) });
+  // The posts of the last days this device has read (editionPosts.ts): the edition keeps its inputs when the saved list holds only the newest 200. One file per device, plugin storage only.
+  const poolPath = (): string => normalizePath(`${base()}/digest-posts-${meId}.json`);
+  const pool = new PostPool({ read: () => readJson(poolPath()), write: (t) => adapter.write(poolPath(), t) });
   const editions = new Editions({
     read: async () => null, // the synced store replaces it; the old digest-editions.json is read once by the migration and stays where it is
     write: () => Promise.resolve(),
@@ -228,7 +233,17 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       return () => (off(), window.clearInterval(t), window.clearInterval(h));
     },
     loadList: async () => seedSaved(await deps.readList()),
-    ...(deps.reader ? { refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at) => noteListLoaded({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), sessionSync) } : {}),
+    ...(deps.reader
+      ? {
+          refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at, coverage) => (noteListLoaded({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), coverage && void pool.setCoverage(coverage)), sessionSync, async (held) => {
+            // The window the edition on the page covers: the current edition's, or the one the next open will make.
+            const cur = await editions.current();
+            const now = Date.now();
+            const id = cur && nextCutoff(cur, deps.time()) > now ? cur.id : latestCutoff(now, deps.time());
+            return { since: id - EDITION_MS, coverage: await pool.coverage(), retainedOnly: held ? (await pool.retain(held.posts)).retainedOnly : 0 };
+          }),
+        }
+      : {}),
     ...(changeNotes ? { changeNote: (p: ReadingPost) => changeNotes.get(p) } : {}),
     ...(deps.markRead ? { markRead: deps.markRead } : {}),
     ...(deps.markUnread ? { markUnread: deps.markUnread } : {}),
@@ -236,6 +251,8 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     ...(deps.shelf ? { shelf: deps.shelf } : {}),
     edition: (posts) => editions.open(posts),
     versions: (posts) => versionMap.note(posts),
+    retain: (posts) => pool.retain(posts),
+    coverage: () => pool.coverage(),
     font: () => deps.font(),
     showFeed: async (leaf) => void (await leaf.setViewState({ type: BLYG_READER_VIEW, active: true })),
     openPost: async (post, leaf, order) => {
