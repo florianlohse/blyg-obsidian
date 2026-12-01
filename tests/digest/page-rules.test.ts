@@ -5,9 +5,8 @@ import { Editions } from "../../src/digest/editionHost";
 import { parseEditions, type EditionRec } from "../../src/digest/edition";
 import { VERSION_KEEP_MS, VersionMap, noteVersions, pruneVersions, type SeenVersion } from "../../src/digest/versionMap";
 import { WINDOW_BY_CREATED, effectiveTime } from "../../src/digest/windowRule";
-import { keyOf } from "../../src/digest/sync/dataKey";
 import type { ReadingPost } from "../../src/studio/reading";
-import { DataJson, T0, device, mkPost, provider, world } from "./sync-harness";
+import { DataJson, T0, device, provider, world } from "./sync-harness";
 
 // Increment 3b: the page rules. The window follows a post's creation date (G1: the effective time is `created`, never later than `observedAt`; a post with no `created` uses `observedAt`),
 // only for editions made after the update (G3: the edition carries the rule it was made with); a correction is a post the reader had read at an earlier version whose current version this
@@ -132,7 +131,7 @@ const CUT = new Date(2030, 2, 12, 7).getTime(); // 2030-03-12 07:00 local (Europ
 const NOW2 = CUT + 5 * 60_000;
 
 describe("an edition carries the window rule it was made with (G3)", () => {
-  const oldPost = (over: Partial<ReadingPost> = {}) => post({ created: iso(CUT - 5 * DAY), observedAt: iso(CUT - 2 * H), ...over });
+  const oldPost = (over: Partial<ReadingPost> & { text?: string } = {}) => post({ created: iso(CUT - 5 * DAY), observedAt: iso(CUT - 2 * H), ...over });
   it("a new edition is made with the creation-date rule; the record keeps it", async () => {
     const { ed, stored } = editions(() => NOW2);
     const info = await ed.open([post({ created: iso(CUT - 3 * H), observedAt: iso(CUT - 2 * H) })]);
@@ -178,7 +177,5 @@ describe("an edition carries the window rule it was made with (G3)", () => {
     db.arrive(da, "devAaaa");
     expect((await b.editions.open(w.items)).win).toBe(WINDOW_BY_CREATED);
     expect((await b.editions.current())?.win).toBe(WINDOW_BY_CREATED);
-    expect(mkPost).toBeDefined();
-    expect(keyOf("devAaaa")).toBeDefined();
   });
 });
