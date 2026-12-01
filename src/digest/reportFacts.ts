@@ -42,10 +42,10 @@ const day = (t: number): string => new Date(t).toISOString().slice(0, 10);
 
 /**
  * The versions of the window's posts, where they come from and how old they are (report v3): all counts, ids and short hashes, never a post's text or a blyg's name.
- * `backlog`: per blyg, the posts created more than two days before the window's start. The window is today's rule (`observedAt`); the creation-date window is a later change.
+ * `backlog`: per blyg, the posts created more than two days before the window's start. `byCreated`: the edition's window follows the creation date (src/digest/windowRule.ts); else `observedAt`.
  */
-export function postFactsOf(posts: readonly ReadingPost[], since: number, until: number): PostFacts {
-  const live = livePosts(posts, since, until);
+export function postFactsOf(posts: readonly ReadingPost[], since: number, until: number, byCreated = false): PostFacts {
+  const live = livePosts(posts, since, until, byCreated);
   const old = new Map<string, number>();
   const per = new Map<string, number>();
   const createdBy = new Map<string, number[]>();

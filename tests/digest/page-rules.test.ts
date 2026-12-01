@@ -4,7 +4,7 @@ import { buildDaily } from "../../src/digest/daily";
 import { Editions } from "../../src/digest/editionHost";
 import { parseEditions, type EditionRec } from "../../src/digest/edition";
 import { VERSION_KEEP_MS, VersionMap, noteVersions, pruneVersions, type SeenVersion } from "../../src/digest/versionMap";
-import { WINDOW_BY_CREATED, effectiveTime } from "../../src/digest/window";
+import { WINDOW_BY_CREATED, effectiveTime } from "../../src/digest/windowRule";
 import { keyOf } from "../../src/digest/sync/dataKey";
 import type { ReadingPost } from "../../src/studio/reading";
 import { DataJson, T0, device, mkPost, provider, world } from "./sync-harness";
@@ -70,10 +70,10 @@ describe("corrections follow the reader (G2)", () => {
   it("4a. a post created ten days ago, read at version 1, whose version 2 this device first saw today: under today's corrections; on the next day's edition: not", () => {
     const p = post({ version: 2, readVersion: 1, created: iso(NOW - 10 * DAY), observedAt: iso(NOW - 10 * DAY + H) });
     const firstSeen = seenAt(NOW - H);
-    const today = buildDaily([p], [], SINCE, NOW, undefined, undefined, { created: true, versions: firstSeen });
+    const today = buildDaily([p], [], SINCE, NOW, undefined, SINCE + DAY, { created: true, versions: firstSeen }); // the edition's id is its cutoff: the window starts a day before it
     expect(today.corrections.map((c) => c.post.remoteId)).toEqual([p.remoteId]);
     expect(today.postCount).toBe(0); // not an ordinary post of the window
-    const next = buildDaily([p], [], SINCE + DAY, NOW + DAY, undefined, undefined, { created: true, versions: firstSeen });
+    const next = buildDaily([p], [], SINCE + DAY, NOW + DAY, undefined, SINCE + 2 * DAY, { created: true, versions: firstSeen });
     expect(next.corrections).toHaveLength(0);
   });
   it("a version this device has not noted (the map holds an older one, or none) is not dated: no correction", () => {

@@ -69,8 +69,9 @@ export function assignPosts(rec: EditionRec, posts: readonly ReadingPost[], now:
  * The record's stories and Mixed bag as clusters and posts, for the posts present now (a withdrawn post is gone). A story with two or more posts present is a story; so is one with
  * saved text and at least one post present (the record says it is a story: members this device does not hold are counted in `missing`, not dropped). Any other story left with
  * one post is Mixed bag. `held`: every post this device's list holds, live or not (a post of the record that is not in it is missing here; a withdrawn one is not).
+ * `drawn`: when given, only these posts can be single posts of the page; `posts` may hold more (members of a story with saved text that are outside the window).
  */
-export function groupOf(rec: EditionRec, posts: readonly ReadingPost[], held?: ReadonlySet<string>): Grouped {
+export function groupOf(rec: EditionRec, posts: readonly ReadingPost[], held?: ReadonlySet<string>, drawn?: ReadonlySet<string>): Grouped {
   const docs = new Map(prepareDocs(posts).map((d) => [d.post.remoteId, d]));
   const inStory = new Set<string>();
   const clusters: Cluster[] = [];
@@ -81,10 +82,10 @@ export function groupOf(rec: EditionRec, posts: readonly ReadingPost[], held?: R
     if (!c) continue;
     for (const p of c.posts) inStory.add(p.remoteId);
     const missing = held ? s.posts.filter((id) => !held.has(id)).length : 0;
-    clusters.push({ ...c, id: s.id, ...(missing > 0 ? { missing } : {}) });
+    clusters.push({ ...c, id: s.id, ...(missing > 0 ? { missing } : {}), ...(s.textKey ? { hasText: true as const } : {}) });
   }
   // The page's order, not the record's (the record keeps the order stories were made in, so a story that grew or got a newer post stayed where it was): see order.ts.
-  const mixed = posts.filter((p) => !inStory.has(p.remoteId)).sort(byNewestPost);
+  const mixed = posts.filter((p) => !inStory.has(p.remoteId) && (!drawn || drawn.has(p.remoteId))).sort(byNewestPost);
   const recorded = new Map(rec.stories.map((s) => [s.id, s.posts.length]));
   return { clusters: clusters.sort(bySizeOf((c) => recorded.get(c.id ?? "") ?? c.posts.length)), mixed };
 }

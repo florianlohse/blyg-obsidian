@@ -7,6 +7,9 @@ import { relationWords, type InboundMention, type ReadingPost } from "../studio/
 import { clusterPosts, firstSentence, postTime, type Cluster } from "./cluster";
 import { ownWords } from "./quotes";
 import type { Grouped } from "./stable";
+import type { SeenVersion } from "./versionMap";
+import { effectiveTime } from "./windowRule";
+import { EDITION_MS } from "./edition";
 
 /** How many stories the front page shows; the rest are counted, not listed. */
 export const FRONT_PAGE_MAX = 15;
@@ -49,8 +52,10 @@ export interface DailyModel {
   front: Cluster[];
   /** Stories beyond FRONT_PAGE_MAX. */
   moreClusters: number;
-  /** Those stories themselves: the page lists their posts under "Other posts". */
+  /** Those stories themselves: the page lists their posts under "Other posts". Stories beyond the front page that have saved text are in `kept` instead (when the page asked for them). */
   rest: Cluster[];
+  /** Stories beyond FRONT_PAGE_MAX whose saved text the page shows: drawn as stories after the front page's, never written about again (no request is made for them). */
+  kept: Cluster[];
   /** The posts that did not fit a story, newest story first. No AI request is made for them. */
   mixed: ReadingPost[];
   letters: Letter[];
@@ -60,14 +65,25 @@ export interface DailyModel {
 
 const inWindow = (t: number, since: number, until: number): boolean => t >= since && t <= until;
 
-/** The posts of blygs read that fall in the window and are not withdrawn: what a Daily is made of. */
-export const livePosts = (posts: readonly ReadingPost[], since: number, until: number): ReadingPost[] =>
-  posts.filter((p) => !p.own && p.subscriptionId !== "" && !p.withdrawn && inWindow(postTime(p), since, until));
+/** The posts of blygs read that fall in the window and are not withdrawn: what a Daily is made of. `byCreated`: the edition's window follows the creation date (src/digest/windowRule.ts); else `observedAt`. */
+export const livePosts = (posts: readonly ReadingPost[], since: number, until: number, byCreated = false): ReadingPost[] =>
+  posts.filter((p) => !p.own && p.subscriptionId !== "" && !p.withdrawn && inWindow(byCreated ? effectiveTime(p) : postTime(p), since, until));
+
+/** What the page can say about how the Daily is made. */
+export interface DailyOptions {
+  /** The edition's window follows the creation date (its `win` rule); else `observedAt`. */
+  created?: boolean;
+  /** Stories beyond the front page with saved text are kept (drawn as stories), not folded into "Other posts". Off for a page without the AI layer. */
+  keepText?: boolean;
+  /** Which version of a post this device has seen, and when it first saw it (src/digest/versionMap.ts): it dates corrections. Absent: corrections follow the reader alone. */
+  versions?: (id: string) => SeenVersion | undefined;
+}
 
 /** `grouped`: the stories and Mixed bag an edition has already settled (src/digest/stable.ts); absent: group the window's posts afresh. */
-export function buildDaily(posts: readonly ReadingPost[], mentions: readonly InboundMention[], since: number, until: number, grouped?: Grouped, edition?: number): DailyModel {
+export function buildDaily(posts: readonly ReadingPost[], mentions: readonly InboundMention[], since: number, until: number, grouped?: Grouped, edition?: number, opts: DailyOptions = {}): DailyModel {
   const read = posts.filter((p) => !p.own && p.subscriptionId !== "");
-  const fresh = read.filter((p) => inWindow(postTime(p), since, until));
+  const timeOf = opts.created ? effectiveTime : postTime;
+  const fresh = read.filter((p) => inWindow(timeOf(p), since, until));
   const live = fresh.filter((p) => !p.withdrawn);
   const all = grouped ? [] : clusterPosts(live);
   const clusters = grouped ? grouped.clusters : all.filter((c) => c.posts.length >= 2);
@@ -90,8 +106,12 @@ export function buildDaily(posts: readonly ReadingPost[], mentions: readonly Inb
     })
     .sort((a, b) => b.when - a.when || (a.mention.id < b.mention.id ? -1 : 1));
 
-  const corrections = live
-    .filter((p) => p.version > 1)
+  // A correction: the reader had read an earlier version of the post and its current version was first seen by this device during the edition's own day (from its cutoff on: the window reaches
+  // back 24 hours before the cutoff, but a rise belongs to one edition only), whatever the post's creation date. Posts of the whole list count (a post created long ago has no place in the
+  // window itself); without a version map the first sight is not asked.
+  const dayStart = edition ?? since + EDITION_MS;
+  const corrections = read
+    .filter((p) => !p.withdrawn && p.readVersion !== null && p.readVersion < p.version && (!opts.versions || ((v) => v?.version === p.version && inWindow(v.firstSeenAt, dayStart, until))(opts.versions(p.remoteId))))
     .map((p): Correction => ({
       post: p,
       headline: firstSentence(ownWords(p)) || "(no text)",
@@ -101,6 +121,8 @@ export function buildDaily(posts: readonly ReadingPost[], mentions: readonly Inb
     }))
     .sort((a, b) => b.when - a.when || (a.post.remoteId < b.post.remoteId ? -1 : 1));
 
+  const beyond = clusters.slice(FRONT_PAGE_MAX);
+  const kept = opts.keepText ? beyond.filter((c) => c.hasText) : [];
   const retractions = fresh
     .filter((p) => p.withdrawn)
     .map((p): Retraction => ({ post: p, headline: firstSentence(ownWords(p)) || "(withdrawn)", when: postTime(p) }))
@@ -112,8 +134,9 @@ export function buildDaily(posts: readonly ReadingPost[], mentions: readonly Inb
     until,
     postCount: live.length,
     front: clusters.slice(0, FRONT_PAGE_MAX),
-    moreClusters: Math.max(0, clusters.length - FRONT_PAGE_MAX),
-    rest: clusters.slice(FRONT_PAGE_MAX),
+    moreClusters: Math.max(0, beyond.length - kept.length),
+    rest: opts.keepText ? beyond.filter((c) => !c.hasText) : beyond,
+    kept,
     mixed,
     letters,
     corrections,
