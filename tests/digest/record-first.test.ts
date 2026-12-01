@@ -59,7 +59,7 @@ vi.mock("obsidian", () => {
 
 import { BlygDailyView, type DigestHost } from "../../src/ui/DigestView";
 import { clearScrolls } from "../../src/digest/scrollMemory";
-import { cachedStories } from "../../src/digest/editionHost";
+import { cachedStories, type EditionInfo } from "../../src/digest/editionHost";
 import { autoDue } from "../../src/digest/autoWrite";
 import { editorIdFor, withEditor } from "../../src/digest/editorRun";
 import { cachedSections } from "../../src/digest/llm";
@@ -133,19 +133,22 @@ interface Mounted {
   facts(): PageFacts;
   /** A file of another device changed: what the host's watch tells the view. */
   changed(): void;
+  /** How many times the page asked the Studio to fetch (the Refresh's one call). */
+  studioCalls(): number;
 }
 /** Today's page of `d`: opened on `list`; Refresh returns `refreshList`. The AI layer is wired as src/digest/register.ts does (cached texts, the record's sections, the real automatic claim, the real write). */
-async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingPost[]; auto?: boolean } = {}): Promise<Mounted> {
+async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingPost[]; auto?: boolean; edition?: (read: () => Promise<EditionInfo>) => Promise<EditionInfo>; write?: (run: () => ReturnType<Device["write"]>) => ReturnType<Device["write"]> } = {}): Promise<Mounted> {
   if (o.auto) d.local.store.consent = { host: "api.example.com", model: "test-model", at: T0 };
   const voice = async () => withEditor(d.llm, editorIdFor(await d.editions.current()));
   let got: PageFacts | null = null;
+  let studioCalls = 0;
   const watchers: Array<() => void> = [];
   const host: DigestHost = {
     menu: { time: () => "07:00", pickTime: () => undefined, autoWrite: () => null, setAutoWrite: () => undefined, report: (f) => void (got = f) },
     watchSync: (fn) => (watchers.push(fn), () => undefined),
     loadList: () => Promise.resolve({ posts: list, mentions: [], savedAt: T0 }),
-    refresh: () => Promise.resolve({ ok: true as const, list: { posts: o.refreshList ?? list, mentions: [] } }),
-    edition: (posts) => d.editions.open(posts),
+    refresh: () => (studioCalls++, Promise.resolve({ ok: true as const, list: { posts: o.refreshList ?? list, mentions: [] } })),
+    edition: (posts) => (o.edition ? o.edition(() => d.editions.open(posts)) : d.editions.open(posts)),
     font: () => "serif",
     showFeed: () => Promise.resolve(),
     openPost: () => Promise.resolve(),
@@ -156,11 +159,12 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
       cachedSections: async (c, singles) => recordSections(await d.editions.current(), c, singles) ?? (await cachedSections(await voice(), c, singles)),
       autoOn: async () => o.auto === true,
       autoDue: async (c) => (o.auto === true ? d.editions.claimAuto((rec) => autoDue(SETTINGS, rec, d.local.store, c.length)) : false),
-      write: (c, singles, opts) => d.write(c, singles, opts),
+      write: (c, singles, opts) => (o.write ? o.write(() => d.write(c, singles, opts)) : d.write(c, singles, opts)),
     },
   };
   const view = new BlygDailyView({} as never, host);
   const internals = view as unknown as { working: boolean; busy: boolean; contentEl: El };
+  (internals.contentEl as unknown as { isConnected: boolean }).isConnected = true; // the fake element has none; a real one is connected while the view is open
   const settled = async (): Promise<void> => {
     for (let i = 0; i < 400 && (internals.working || internals.busy || i < 3); i++) await new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
@@ -181,6 +185,7 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
       return got as PageFacts;
     },
     changed: () => watchers.forEach((f) => f()),
+    studioCalls: () => studioCalls,
   };
 }
 /** The checks as the phone computes them: the page's facts from the view, the record as this device reads it. */
@@ -308,9 +313,8 @@ describe("record-first page: Refresh and the write path (#335)", () => {
     (m.view as unknown as { busy: boolean }).busy = true; // a write is running: the redraw for the change is skipped
     m.changed();
     await m.settled();
-    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("fail"); // must stay fail until increment 2
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("fail"); // the change is not drawn yet
     (m.view as unknown as { busy: boolean }).busy = false;
-    (m.root as unknown as { isConnected: boolean }).isConnected = true; // the fake element has none; a real one is connected while the view is open
     m.changed();
     await m.settled();
     await new Promise((r) => setTimeout(r, 100));
@@ -325,5 +329,182 @@ describe("record-first page: Refresh and the write path (#335)", () => {
     const text = digestReport(f, { version: "1", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, record: rec, runs: [], key: { bytes: null, cap: 200_000 } }, T0);
     expect(text).not.toMatch(/Writer|Ann\b|lantern|orchard|glacier/i);
     expect(text).toContain("check I1-held");
+  });
+});
+
+// Adoption without restart (#186, increment 2): a change of another device that arrives while the page is busy is drawn once the page is free, from one more read. No Studio request, no polling.
+/** A queue of gates: the n-th read of the edition waits for the n-th gate that was queued before it started. */
+function gates() {
+  const queue: Array<{ p: Promise<void>; open: () => void }> = [];
+  const make = () => {
+    let open!: () => void;
+    const p = new Promise<void>((r) => (open = r));
+    const g = { p, open };
+    queue.push(g);
+    return g;
+  };
+  return { make, next: () => queue.shift() };
+}
+const flush = async (n = 8): Promise<void> => {
+  for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
+};
+/** An edition read that counts itself and, when a gate is queued for it, waits after reading (the read has its answer; the paint comes later). */
+function watched(g: ReturnType<typeof gates>) {
+  const c = { reads: 0 };
+  return { c, edition: async (read: () => Promise<EditionInfo>): Promise<EditionInfo> => {
+    c.reads++;
+    const r = await read();
+    await g.next()?.p;
+    return r;
+  } };
+}
+const paints = (m: Mounted) => vi.spyOn(m.view as unknown as { render: (x: unknown) => void }, "render");
+
+describe("the redraw drain: a change seen while the page is busy (C9)", () => {
+  it("(1) a change during a Refresh is drawn once, after it: one more read, one more paint, the Studio asked once, I6-sync ok", async () => {
+    const t = await written();
+    const g = gates();
+    const w = watched(g);
+    const m = await mount(t.d, t.all, { edition: w.edition });
+    const r0 = w.c.reads;
+    const sent = t.prov.requests.length;
+    const draw = paints(m);
+    const hold = g.make();
+    const done = m.view.refreshNow();
+    await flush();
+    m.changed(); // a file of another device arrived while the Refresh runs
+    await flush();
+    expect(w.c.reads).toBe(r0 + 1); // nothing is read for it yet
+    hold.open();
+    await done;
+    await m.settled();
+    await flush();
+    expect(w.c.reads).toBe(r0 + 2); // the drain: one read
+    expect(draw).toHaveBeenCalledTimes(2); // the Refresh's paint and the drain's
+    expect(m.studioCalls()).toBe(1); // the Refresh's own; the drain asked nothing
+    expect(t.prov.requests.length).toBe(sent);
+    const f = m.facts();
+    expect(f.sync.paintedFrom).not.toBeNull();
+    expect((f.sync.paintedFrom ?? 0) > (f.sync.changeSeen ?? Infinity)).toBe(true);
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
+  });
+
+  it("(2) a change during a write waits for it, then is drawn once; the write's request count is not changed by the drain", async () => {
+    const t = await written();
+    const g = gates();
+    const w = watched(g);
+    let release!: () => void;
+    const wait = new Promise<void>((r) => (release = r));
+    const m = await mount(t.d, t.all, { edition: w.edition, write: async (run) => (await wait, run()) });
+    const r0 = w.c.reads;
+    const draw = paints(m);
+    void m.view.writeFromCommand(false);
+    await flush();
+    m.changed();
+    m.changed();
+    await flush();
+    expect(w.c.reads).toBe(r0); // busy: no read, no paint
+    expect(draw).not.toHaveBeenCalled();
+    const sent = t.prov.requests.length;
+    release();
+    await m.settled();
+    await flush();
+    expect(w.c.reads).toBe(r0 + 1); // repeats coalesced: one drain
+    expect(draw).toHaveBeenCalledTimes(2); // the write's paint and the drain's
+    expect(t.prov.requests.length).toBe(sent); // the settled edition had nothing to ask; the drain added nothing
+    expect(m.studioCalls()).toBe(0);
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
+  });
+
+  it("(3) three changes during a Refresh give one read and one paint after it", async () => {
+    const t = await written();
+    const g = gates();
+    const w = watched(g);
+    const m = await mount(t.d, t.all, { edition: w.edition });
+    const r0 = w.c.reads;
+    const draw = paints(m);
+    const hold = g.make();
+    const done = m.view.refreshNow();
+    await flush();
+    m.changed();
+    m.changed();
+    m.changed();
+    hold.open();
+    await done;
+    await m.settled();
+    await flush();
+    expect(w.c.reads).toBe(r0 + 2);
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it("(4) closing before the page is free drops the change: no read, no paint", async () => {
+    const t = await written();
+    const g = gates();
+    const w = watched(g);
+    const m = await mount(t.d, t.all, { edition: w.edition });
+    const r0 = w.c.reads;
+    const draw = paints(m);
+    const hold = g.make();
+    const done = m.view.refreshNow();
+    await flush();
+    m.changed();
+    await m.close();
+    hold.open();
+    await done;
+    await flush();
+    expect(w.c.reads).toBe(r0 + 1); // the Refresh's own read only
+    expect(draw).not.toHaveBeenCalled();
+    expect(m.studioCalls()).toBe(1);
+  });
+
+  it("(5) a newer change during the drained read gives a second read; the superseded read, finishing late, paints nothing", async () => {
+    const t = await written();
+    const g = gates();
+    const w = watched(g);
+    const m = await mount(t.d, t.all, { edition: w.edition });
+    const r0 = w.c.reads;
+    const draw = paints(m);
+    const hold = g.make(); // the Refresh's read
+    const done = m.view.refreshNow();
+    await flush();
+    m.changed(); // version 1 arrives while the Refresh runs
+    const drained = g.make(); // the drained read waits
+    hold.open();
+    await done;
+    await flush();
+    expect(w.c.reads).toBe(r0 + 2); // the drained read has its answer and waits
+    m.changed(); // version 2 arrives during it
+    await flush();
+    expect(w.c.reads).toBe(r0 + 3); // read again at once
+    expect(draw).toHaveBeenCalledTimes(2); // the Refresh's paint and the newest read's
+    drained.open(); // the old read finishes last
+    await m.settled();
+    await flush();
+    expect(draw).toHaveBeenCalledTimes(2); // it painted nothing
+    expect(m.studioCalls()).toBe(1);
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
+  });
+
+  it("(6) a Refresh whose read started before a change and finished after it: the facts say the paint is from before the change, until the drain draws again", async () => {
+    const t = await written();
+    const g = gates();
+    const w = watched(g);
+    const m = await mount(t.d, t.all, { edition: w.edition });
+    const hold = g.make();
+    const done = m.view.refreshNow();
+    await flush();
+    m.changed();
+    const drained = g.make(); // keep the drain from finishing: the page is as the Refresh left it
+    hold.open();
+    await done;
+    await flush();
+    const f = m.facts();
+    expect(f.sync.painted).not.toBeNull();
+    expect((f.sync.painted ?? 0) > (f.sync.changeSeen ?? Infinity)).toBe(true); // drawn after the change was seen ...
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("fail"); // ... but from a read that began before it
+    drained.open();
+    await m.settled();
+    await flush();
+    expect((await checksOf(m, t.d)).get("I6-sync")?.verdict).toBe("ok");
   });
 });
