@@ -143,6 +143,8 @@ export function recordFactsOf(rec: EditionRec | null): RecordFacts | null {
     singleIds: rec.mixed,
     linedIds: Object.keys(rec.postLines ?? {}),
     groups: [...byGroup].map(([id, posts]) => ({ id, posts })),
+    sectionOf: { ...(rec.postSections ?? {}) },
+    groupOf: { ...(rec.postGroups ?? {}) },
     order: rec.sections ?? [],
     ...(rec.auto ? { auto: rec.auto.note ?? "" } : {}),
     ...(rec.editor ? { editor: rec.editor } : {}),

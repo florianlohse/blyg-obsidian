@@ -4,6 +4,7 @@
 // The point is to compare three things that must agree: the edition's record (what every device agreed), what this device holds (its list), and what the page drew.
 
 import { digestChecks } from "./checks";
+import { checkWhy } from "./checkWhy";
 import type { KeyFacts } from "./keyFacts";
 import { undrawnStories } from "./reportFacts";
 
@@ -106,6 +107,8 @@ export interface PageFacts {
   coverage?: "complete" | "incomplete" | "none";
   /** The ids of the single posts whose line (the model's) is drawn. */
   drawnLines: readonly string[];
+  /** Where each post was drawn (`section:<name>`, `group:<id>`, `mixed`, `story:<id>`), for the "why" of a failing check (src/digest/checkWhy.ts). Absent in an older fixture. */
+  drawnWhere?: Readonly<Record<string, string>>;
   /** When the view last saw a change of another device, when it last painted, and when the read began that the last paint drew from (null: never). A change seen after `paintedFrom` is not on the page. */
   sync: { changeSeen: number | null; painted: number | null; paintedFrom: number | null };
   posts: PostFacts;
@@ -132,6 +135,9 @@ export interface RecordFacts {
   singleIds: readonly string[];
   linedIds: readonly string[];
   groups: ReadonlyArray<{ id: string; posts: readonly string[] }>;
+  /** The section and the group the record gives a single post (post id to name / group id). Absent in an older fixture. */
+  sectionOf?: Readonly<Record<string, string>>;
+  groupOf?: Readonly<Record<string, string>>;
   order: readonly string[];
   auto?: string;
   editor?: string;
@@ -213,6 +219,12 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   out.push("Checks (ok, fail, or n/a for an observation; ids and counts only)");
   for (const c of checks) out.push(`  ${c.id}: ${c.verdict}${c.detail ? ` · ${c.detail}` : ""}`);
   out.push("");
+  const why = checkWhy(page, rec);
+  if (why.length > 0) {
+    out.push("Why the failing checks fail (ids and sections only)");
+    for (const w of why) out.push(`  ${w}`);
+    out.push("");
+  }
 
   const q = page.posts;
   const gap = (g: GapBuckets): string => `<1h ${g.lt1h} · <1d ${g.lt1d} · <2d ${g.lt2d} · 2d or more ${g.ge2d}`;
@@ -283,5 +295,6 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   ];
   for (const [k, v] of facts) out.push(k.startsWith("observed_gap_") ? `facts: ${k} ${v}` : `facts: ${k}=${v}`);
   for (const c of checks) out.push(`check ${c.id} ${c.verdict} ${c.detail}`);
+  for (const w of why) out.push(`why ${w}`);
   return out.join("\n");
 }
