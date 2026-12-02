@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkWhy, drawnWhereOf, leftOutOf, whyNotLive } from "../../src/digest/checkWhy";
+import { checkWhy, drawnWhereOf, leftOutOf, liveFacts, whyNotLive } from "../../src/digest/checkWhy";
 import { digestReport, type HostFacts, type PageFacts, type RecordFacts } from "../../src/digest/report";
 import type { Section } from "../../src/digest/sections";
 import type { ReadingPost } from "../../src/studio/reading";
@@ -66,11 +66,11 @@ describe("drawnWhereOf", () => {
   it("a plain page (no sections) draws singles in the Mixed bag", () => expect(drawnWhereOf(null, [post("m")], [])).toEqual({ [id("m")]: "mixed" }));
 });
 
-const baseFacts = (): PageFacts => ({
+const baseFacts = (): PageFacts => (({
     listPosts: 6, refreshed: true, since: 0, until: 1, postCount: 6, added: 0, stories: [], singles: 6, letters: 0, corrections: 0, retractions: 0, sections: [{ name: "Garden", stories: 0, singles: 5, withLine: 5, groups: 0, groupIds: [] }],
     checking: false, viewingEarlier: false, aiOn: true, list: { ids: ["a", "b", "c", "d", "e", "f"].map(id), count: 6, cap: 200, oldestObservedAt: null, savedAt: null, bytes: 1 }, drawnLines: ["a", "b", "c", "d", "e"].map(id), drawnWhere: {},
     sync: { changeSeen: null, painted: null, paintedFrom: null }, posts: { inWindow: 0, v1: 0, v2: 0, more: 0, read: 0, revisedOlderThanSince: 0, backlog: [], createdDays: [], createdOlder: 0, createdMissing: 0, createdAfterObserved: 0, perBlyg: [], burst: { hour: { blyg: "none", n: 0 }, day: { blyg: "none", n: 0 } }, correctionCandidates: 0, unreadV2Plus: 0, gaps: { v1: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 }, v2plus: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 } } },
-  } as unknown as PageFacts);
+  }));
 
 describe("the report", () => {
   const host = { version: "x", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, runs: [], key: { bytes: 1, cap: 2 } } as unknown as HostFacts;
@@ -111,7 +111,7 @@ describe("whyNotLive", () => {
 describe("leftOutOf and the report's observation", () => {
   it("lists the recorded single posts the page leaves out, with the reason and what the record holds", () => {
     const r = rec({ sectionOf: { [id("a")]: "Garden" }, groupOf: { [id("a")]: "g1" } });
-    const out = leftOutOf({ ...(page() as object), notLive: { [id("a")]: "before-window", [id("zz")]: "own" } } as unknown as PageFacts, r);
+    const out = leftOutOf({ ...(page() as object), notLive: { [id("a")]: "before-window", [id("zz")]: "own" } }, r);
     expect(out).toEqual([{ id: id("a"), reason: "before-window", section: "Garden", group: "g1" }]); // only recorded singles
   });
   it("the report names them (an observation, not a failure) and counts them by reason in the machine block", () => {
@@ -124,5 +124,16 @@ describe("leftOutOf and the report's observation", () => {
     expect(text).toContain(`${id("f")}: before-window record_section=Garden record_group=none`);
     expect(text).toContain("facts: record_left_out=1");
     expect(text).toContain("facts: record_left_out_before-window=1");
+  });
+});
+
+describe("liveFacts", () => {
+  it("splits the held posts into the ones the page counts and the ones it leaves out, with the reason", () => {
+    const since = Date.parse("2030-03-09T07:00:00Z");
+    const until = Date.parse("2030-03-10T12:00:00Z");
+    const mk = (k: string, over: Partial<ReadingPost>): ReadingPost => ({ remoteId: id(k), subscriptionId: "s1", withdrawn: false, observedAt: "2030-03-10T08:00:00Z", created: "2030-03-10T07:00:00Z", ...over } as ReadingPost);
+    const f = liveFacts([mk("a", {}), mk("b", { created: "2030-03-01T00:00:00Z" }), mk("c", { withdrawn: true }), mk("d", { own: true })], since, until, true);
+    expect(f.liveIds).toEqual([id("a")]);
+    expect(f.notLive).toEqual({ [id("b")]: "before-window", [id("c")]: "withdrawn", [id("d")]: "own" });
   });
 });
