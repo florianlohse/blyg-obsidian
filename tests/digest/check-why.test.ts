@@ -35,21 +35,21 @@ describe("checkWhy", () => {
       sectionOf: { [id("a")]: "Garden", [id("b")]: "Garden", [id("c")]: "Town", [id("d")]: "Town" },
       groupOf: Object.fromEntries(members.map((m) => [m, "g1"])),
     });
-    const sections = [{ name: "Garden", groupIds: [] }, { name: "Town", groupIds: [] }];
+    const sections = [{ name: "Garden", groupIds: [] }, { name: "Town", groupIds: [] }] as unknown as PageFacts["sections"];
     const why = checkWhy(page({ sections, drawnLines: r.linedIds, drawnWhere: { [id("a")]: "section:Garden", [id("b")]: "section:Garden", [id("c")]: "section:Town", [id("d")]: "section:Town" } }), r);
     expect(why).toEqual(["group-not-drawn g1: members=4 held=4 record_sections=Garden:2,Town:2 lines=4 drawn_members=4"]);
   });
   it("a group that is drawn, or not wholly held, is not reported", () => {
     const members = ["a", "b", "c"].map(id);
     const r = rec({ groups: [{ id: "g1", posts: members }], sectionOf: Object.fromEntries(members.map((m) => [m, "Garden"])), groupOf: Object.fromEntries(members.map((m) => [m, "g1"])) });
-    expect(checkWhy(page({ sections: [{ name: "Garden", groupIds: ["g1"] }], drawnLines: r.linedIds }), r)).toEqual([]);
+    expect(checkWhy(page({ sections: [{ name: "Garden", groupIds: ["g1"] }] as unknown as PageFacts["sections"], drawnLines: r.linedIds }), r)).toEqual([]);
     const partial = page({ sections: [], drawnLines: r.linedIds, list: { ids: [id("a"), id("b")], count: 2, cap: 200, oldestObservedAt: 0, savedAt: 0, bytes: 1 } });
     expect(checkWhy(partial, r)).toEqual([]);
   });
   it("lists at most a few ids and counts the rest", () => {
     const ids = Array.from({ length: 12 }, (_, i) => id(`p${i}`));
     const r = rec({ singleIds: ids, linedIds: ids, sectionOf: {} });
-    const why = checkWhy(page({ drawnLines: [], list: { ids, count: 12, cap: 200, oldestObservedAt: 0, savedAt: 0, bytes: 1 } as never }), r);
+    const why = checkWhy(page({ drawnLines: [], list: { ids, count: 12, cap: 200, oldestObservedAt: 0, savedAt: 0, bytes: 1 } }), r);
     expect(why.filter((l) => l.startsWith("line-missing"))).toHaveLength(8);
     expect(why.at(-1)).toBe("… and 4 more");
   });
@@ -68,11 +68,11 @@ describe("drawnWhereOf", () => {
 
 describe("the report", () => {
   const host = { version: "x", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, runs: [], key: { bytes: 1, cap: 2 } } as unknown as HostFacts;
-  const base = (): PageFacts => ({
+  const base = (): PageFacts => (({
     listPosts: 6, refreshed: true, since: 0, until: 1, postCount: 6, added: 0, stories: [], singles: 6, letters: 0, corrections: 0, retractions: 0, sections: [{ name: "Garden", stories: 0, singles: 5, withLine: 5, groups: 0, groupIds: [] }],
     checking: false, viewingEarlier: false, aiOn: true, list: { ids: ["a", "b", "c", "d", "e", "f"].map(id), count: 6, cap: 200, oldestObservedAt: null, savedAt: null, bytes: 1 }, drawnLines: ["a", "b", "c", "d", "e"].map(id), drawnWhere: { [id("f")]: "mixed" },
     sync: { changeSeen: null, painted: null, paintedFrom: null }, posts: { inWindow: 0, v1: 0, v2: 0, more: 0, read: 0, revisedOlderThanSince: 0, backlog: [], createdDays: [], createdOlder: 0, createdMissing: 0, createdAfterObserved: 0, perBlyg: [], burst: { hour: { blyg: "none", n: 0 }, day: { blyg: "none", n: 0 } }, correctionCandidates: 0, unreadV2Plus: 0, gaps: { v1: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 }, v2plus: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 } } },
-  } as unknown as PageFacts);
+  }));
   it("prints a 'Why' block and 'why' facts only when a check fails", () => {
     const r = rec({ sectionOf: Object.fromEntries(["a", "b", "c", "d", "e"].map((k) => [id(k), "Garden"])) });
     const text = digestReport(base(), { ...host, record: r }, 5000);
