@@ -539,6 +539,30 @@ describe("the report says why I1-lines fails (real view, real record)", () => {
   });
 });
 
+describe("a recorded single the page leaves out on purpose (real view, real record)", () => {
+  it("a post recorded by another device but outside this edition's creation-date window: no failed check, and the report says it is left out and why", async () => {
+    const t = await written();
+    const rec0 = await t.d.editions.current();
+    const section = rec0?.sections?.[0] ?? "Other";
+    const old = mkPost("An older remark that another device put into the record.", { at: T0 - 1_000_000, created: new Date(T0 - 5 * 86_400_000).toISOString() });
+    await t.d.editions.update(rec0?.id ?? 0, (r) => ({ ...r, mixed: [...r.mixed, old.remoteId], seen: { ...r.seen, [old.remoteId]: T0 }, postSections: { ...(r.postSections ?? {}), [old.remoteId]: section }, postLines: { ...(r.postLines ?? {}), [old.remoteId]: "A line the other device wrote" } }));
+    const m = await mount(t.d, [...t.all, old]);
+    const f = m.facts();
+    const rec = recordFactsOf(await t.d.editions.current());
+    expect(rec?.singleIds).toContain(old.remoteId);
+    expect(f.notLive?.[old.remoteId]).toBe("before-window");
+    expect(f.liveIds).not.toContain(old.remoteId);
+    const checks = await checksOf(m, t.d);
+    expect(checks.get("I1-lines")?.verdict).toBe("ok");
+    const host = { version: "x", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, record: rec, runs: [], key: { bytes: null, cap: 200_000 } } as unknown as HostFacts;
+    const text = digestReport(f, host, T0);
+    expect(text).not.toContain("Why the failing checks fail");
+    expect(text).toContain("Recorded posts the page leaves out (observation)");
+    expect(text).toContain(`${old.remoteId}: before-window record_section=${section}`);
+    expect(text).toContain("facts: record_left_out_before-window=1");
+  });
+});
+
 // Increment 3b: no count limit on what is drawn. FRONT_PAGE_MAX limits what is asked of the model; a story with saved text is drawn as a story whatever its rank (no new request for it).
 describe("stories beyond the front page keep their saved text on the page", () => {
   /** Twenty-five stories of two posts each (a lead and a reply), every one with its own words. */

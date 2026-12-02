@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkWhy, drawnWhereOf } from "../../src/digest/checkWhy";
+import { checkWhy, drawnWhereOf, leftOutOf, whyNotLive } from "../../src/digest/checkWhy";
 import { digestReport, type HostFacts, type PageFacts, type RecordFacts } from "../../src/digest/report";
 import type { Section } from "../../src/digest/sections";
 import type { ReadingPost } from "../../src/studio/reading";
@@ -66,6 +66,12 @@ describe("drawnWhereOf", () => {
   it("a plain page (no sections) draws singles in the Mixed bag", () => expect(drawnWhereOf(null, [post("m")], [])).toEqual({ [id("m")]: "mixed" }));
 });
 
+const baseFacts = (): PageFacts => ({
+    listPosts: 6, refreshed: true, since: 0, until: 1, postCount: 6, added: 0, stories: [], singles: 6, letters: 0, corrections: 0, retractions: 0, sections: [{ name: "Garden", stories: 0, singles: 5, withLine: 5, groups: 0, groupIds: [] }],
+    checking: false, viewingEarlier: false, aiOn: true, list: { ids: ["a", "b", "c", "d", "e", "f"].map(id), count: 6, cap: 200, oldestObservedAt: null, savedAt: null, bytes: 1 }, drawnLines: ["a", "b", "c", "d", "e"].map(id), drawnWhere: {},
+    sync: { changeSeen: null, painted: null, paintedFrom: null }, posts: { inWindow: 0, v1: 0, v2: 0, more: 0, read: 0, revisedOlderThanSince: 0, backlog: [], createdDays: [], createdOlder: 0, createdMissing: 0, createdAfterObserved: 0, perBlyg: [], burst: { hour: { blyg: "none", n: 0 }, day: { blyg: "none", n: 0 } }, correctionCandidates: 0, unreadV2Plus: 0, gaps: { v1: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 }, v2plus: { lt1h: 0, lt1d: 0, lt2d: 0, ge2d: 0 } } },
+  } as unknown as PageFacts);
+
 describe("the report", () => {
   const host = { version: "x", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, runs: [], key: { bytes: 1, cap: 2 } } as unknown as HostFacts;
   const base = (): PageFacts => (({
@@ -82,5 +88,41 @@ describe("the report", () => {
     const ok = digestReport({ ...base(), drawnLines: r.linedIds }, { ...host, record: r }, 5000);
     expect(ok).not.toContain("Why the failing checks fail");
     expect(ok).not.toContain("why line-missing");
+  });
+});
+
+describe("whyNotLive", () => {
+  const since = Date.parse("2030-03-09T07:00:00Z");
+  const until = Date.parse("2030-03-10T12:00:00Z");
+  const p = (over: Partial<ReadingPost>): ReadingPost => ({ subscriptionId: "s1", withdrawn: false, observedAt: "2030-03-10T08:00:00Z", created: "2030-03-10T07:00:00Z", ...over } as ReadingPost);
+  it("names why the page does not count a held post, in the order the page decides", () => {
+    expect(whyNotLive(p({}), since, until, true)).toBeNull(); // live
+    expect(whyNotLive(p({ own: true }), since, until, true)).toBe("own");
+    expect(whyNotLive(p({ subscriptionId: "" }), since, until, true)).toBe("no-subscription");
+    expect(whyNotLive(p({ withdrawn: true }), since, until, true)).toBe("withdrawn");
+    expect(whyNotLive(p({ created: "2030-03-05T07:00:00Z" }), since, until, true)).toBe("before-window");
+    expect(whyNotLive(p({ observedAt: "2030-03-11T07:00:00Z", created: null }), since, until, true)).toBe("after-window");
+    // the older rule: by when it was first seen, whatever its creation date
+    expect(whyNotLive(p({ created: "2030-03-05T07:00:00Z" }), since, until, false)).toBeNull();
+    expect(whyNotLive(p({ observedAt: "2030-03-08T07:00:00Z", created: null }), since, until, false)).toBe("before-window");
+  });
+});
+
+describe("leftOutOf and the report's observation", () => {
+  it("lists the recorded single posts the page leaves out, with the reason and what the record holds", () => {
+    const r = rec({ sectionOf: { [id("a")]: "Garden" }, groupOf: { [id("a")]: "g1" } });
+    const out = leftOutOf({ ...(page() as object), notLive: { [id("a")]: "before-window", [id("zz")]: "own" } } as unknown as PageFacts, r);
+    expect(out).toEqual([{ id: id("a"), reason: "before-window", section: "Garden", group: "g1" }]); // only recorded singles
+  });
+  it("the report names them (an observation, not a failure) and counts them by reason in the machine block", () => {
+    const r = rec({ sectionOf: Object.fromEntries(["a", "b", "c", "d", "e", "f"].map((k) => [id(k), "Garden"])) });
+    const host = { version: "x", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, runs: [], key: { bytes: 1, cap: 2 }, record: r } as unknown as HostFacts;
+    const f = { ...baseFacts(), liveIds: ["a", "b", "c", "d", "e"].map(id), notLive: { [id("f")]: "before-window" }, drawnLines: ["a", "b", "c", "d", "e"].map(id) } as PageFacts;
+    const text = digestReport(f, host, 5000);
+    expect(text).not.toContain("Why the failing checks fail"); // nothing fails
+    expect(text).toContain("Recorded posts the page leaves out (observation)");
+    expect(text).toContain(`${id("f")}: before-window record_section=Garden record_group=none`);
+    expect(text).toContain("facts: record_left_out=1");
+    expect(text).toContain("facts: record_left_out_before-window=1");
   });
 });
