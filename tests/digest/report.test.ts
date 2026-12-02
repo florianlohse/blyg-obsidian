@@ -180,6 +180,13 @@ describe("the checks in the report", () => {
     expect(b).toContain("facts: catch_up_d4e5f6=2");
     expect(block(digestReport(base, host(), T))).toContain("facts: catch_up=0");
   });
+  it("carries the newest carried edition's own size (key diet)", () => {
+    const rec = host().record;
+    if (!rec) throw new Error("no record");
+    const b = block(digestReport(page(), host({ key: { bytes: 30_000, cap: 200_000, carries: [{ id: rec.id - 86_400_000, registers: 9, bytes: 4_000 }, { id: rec.id, registers: 197, bytes: 26_000 }] } }), T));
+    expect(b).toContain("facts: key_newest_bytes=26000");
+    expect(block(digestReport(page(), host(), T))).toContain("facts: key_newest_bytes=none");
+  });
   it("5. two reports of the same state are byte-identical in the machine block, apart from the clock", () => {
     const later = digestReport(page(), host(), T + 90 * 60_000);
     expect(later.split("\n")[0]).not.toBe(text.split("\n")[0]);

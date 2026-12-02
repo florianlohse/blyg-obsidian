@@ -96,7 +96,11 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   }
   else {
     const behind = host.key.behind === true; // an older key stays on disk when the edition no longer fits: its size looks fine, its content is stale
-    out.push(line("W-key", behind || bytes > cap * 0.9 ? "fail" : "ok", `bytes=${bytes} cap=${cap} used_pct=${Math.floor((bytes / cap) * 100)}${behind ? " behind=yes" : ""}`));
+    // The newest edition is what the key is for: older editions in a key written by an earlier build are thinned away on their own, so they do not count (when the sizes are known).
+    const newest = [...(host.key.carries ?? [])].sort((a, b) => b.id - a.id)[0]?.bytes;
+    const judged = newest ?? bytes;
+    const extra = newest === undefined ? "" : ` newest_bytes=${newest} newest_pct=${Math.floor((newest / cap) * 100)}`;
+    out.push(line("W-key", behind || judged > cap * 0.9 ? "fail" : "ok", `bytes=${bytes} cap=${cap} used_pct=${Math.floor((bytes / cap) * 100)}${extra}${behind ? " behind=yes" : ""}`));
   }
   return out;
 }

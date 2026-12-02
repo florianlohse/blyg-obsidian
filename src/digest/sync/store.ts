@@ -73,7 +73,7 @@ export class SyncedDigest {
   private migrated = false;
   /** What the other devices' keys in data.json held at the last read (and this device's own, read back): joined with the folder files. */
   private dataStates: EdState[] = [];
-  private keyInfo = new Map<string, { at: number; bytes: number; ids: number[]; registers: number[] }>();
+  private keyInfo = new Map<string, { at: number; bytes: number; ids: number[]; registers: number[]; sizes: number[] }>();
   /** Per device, the version (`at`) of its key last read and when this device first read that version; and when data.json was last read successfully. */
   private keySeen = new Map<string, { at: number; first: number }>();
   private dataReadAt: number | null = null;
@@ -151,7 +151,7 @@ export class SyncedDigest {
     this.dataReadAt = now;
     for (const k of keys) if (this.keySeen.get(k.device)?.at !== k.at) this.keySeen.set(k.device, { at: k.at, first: now });
     this.dataStates = keys.flatMap((k) => k.states);
-    this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id), registers: k.states.map((s) => Object.keys(s.regs).length) }]));
+    this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id), registers: k.states.map((s) => Object.keys(s.regs).length), sizes: k.editionBytes }]));
     this.costs = new Map(keys.map((k) => [k.device, k.cost]));
     const mine = this.costs.get(this.me.id);
     if (mine) for (const [d, n] of Object.entries(mine)) this.ownCost[d] = Math.max(this.ownCost[d] ?? 0, n); // what was written is never lost to a read that is older than the last addition
@@ -193,9 +193,9 @@ export class SyncedDigest {
   }
 
   /** The editions this device's own key carries as last read back from data.json, with the number of registers each holds; null: no key. */
-  ownKeyCarries(): Array<{ id: number; registers: number }> | null {
+  ownKeyCarries(): Array<{ id: number; registers: number; bytes: number }> | null {
     const k = this.keyInfo.get(this.me.id);
-    return k ? k.ids.map((id, i) => ({ id, registers: k.registers[i] ?? 0 })) : null;
+    return k ? k.ids.map((id, i) => ({ id, registers: k.registers[i] ?? 0, bytes: k.sizes[i] ?? 0 })) : null;
   }
   /** True when the current states did not fit the cap at the last attempt: the key on disk is older than they are. */
   ownKeyBehind(): boolean {

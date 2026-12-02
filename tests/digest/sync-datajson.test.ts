@@ -23,7 +23,7 @@ const pair = () => {
 };
 
 describe("the key", () => {
-  it("is named per device, holds the newest three editions, and carries no secret", async () => {
+  it("is named per device, holds the newest edition only, and carries no secret", async () => {
     const { a, da } = pair();
     const w = world();
     await a.editions.open(w.items);
@@ -32,14 +32,15 @@ describe("the key", () => {
     expect(JSON.stringify(da.json)).not.toMatch(/sk-|token|secret|Bearer/i);
     expect(JSON.stringify(da.json[keyOf("devAaaa")])).not.toMatch(/Secret\d notes/); // no post body
   });
-  it("is pruned to the newest three editions, by this device only", () => {
+  it("is pruned to the newest edition, by this device only", () => {
     const states: EdState[] = [1, 2, 3, 4, 5].map((i) => emptyState(i * DAY, "devAaaa", "iPhone", i));
     const built = buildPayload(states, "devAaaa");
-    expect(built?.payload.editions.map((e) => e.id)).toEqual([5, 4, 3].map((i) => i * DAY));
+    expect(built?.payload.editions.map((e) => e.id)).toEqual([5 * DAY]);
     expect(built?.payload.editions.length).toBe(KEY_EDITIONS);
+    expect(KEY_EDITIONS).toBe(1); // the key is the handover of the current edition; older ones stay in this device's own files
     expect(buildPayload([emptyState(1, "devBbbb", "x", 1)], "devAaaa")).toBeNull(); // states of other devices are never put in this device's key
   });
-  it("keeps its size under the cap: old editions are thinned first, the newest stays whole", () => {
+  it("keeps its size under the cap: the newest edition is kept whole while it fits", () => {
     const big = (id: number): EdState => {
       const s = emptyState(id, "devAaaa", "iPhone", id);
       for (let i = 0; i < 600; i++) setReg(s, `ai/k${id}-${i}`, { headline: "h".repeat(40), summary: "s".repeat(120), at: 1, posts: 2 }, i + 1);
@@ -49,7 +50,7 @@ describe("the key", () => {
     const built = buildPayload(eds, "devAaaa");
     expect(built).not.toBeNull();
     expect(built?.bytes).toBeLessThanOrEqual(MAX_KEY_BYTES);
-    expect(built?.payload.editions[0]?.id).toBe(3);
+    expect(built?.payload.editions.map((e) => e.id)).toEqual([3]);
     expect(Object.keys(built?.payload.editions[0]?.regs ?? {}).length).toBe(600); // the newest is whole
     const huge = emptyState(9, "devAaaa", "iPhone", 9);
     for (let i = 0; i < 20_000; i++) setReg(huge, `ai/k${i}`, { headline: "h".repeat(40), summary: "s".repeat(120), at: 1, posts: 2 }, i + 1);
