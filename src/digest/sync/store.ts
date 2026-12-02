@@ -73,7 +73,7 @@ export class SyncedDigest {
   private migrated = false;
   /** What the other devices' keys in data.json held at the last read (and this device's own, read back): joined with the folder files. */
   private dataStates: EdState[] = [];
-  private keyInfo = new Map<string, { at: number; bytes: number; ids: number[] }>();
+  private keyInfo = new Map<string, { at: number; bytes: number; ids: number[]; registers: number[] }>();
   /** Per device, the version (`at`) of its key last read and when this device first read that version; and when data.json was last read successfully. */
   private keySeen = new Map<string, { at: number; first: number }>();
   private dataReadAt: number | null = null;
@@ -151,7 +151,7 @@ export class SyncedDigest {
     this.dataReadAt = now;
     for (const k of keys) if (this.keySeen.get(k.device)?.at !== k.at) this.keySeen.set(k.device, { at: k.at, first: now });
     this.dataStates = keys.flatMap((k) => k.states);
-    this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id) }]));
+    this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id), registers: k.states.map((s) => Object.keys(s.regs).length) }]));
     this.costs = new Map(keys.map((k) => [k.device, k.cost]));
     const mine = this.costs.get(this.me.id);
     if (mine) for (const [d, n] of Object.entries(mine)) this.ownCost[d] = Math.max(this.ownCost[d] ?? 0, n); // what was written is never lost to a read that is older than the last addition
@@ -159,6 +159,8 @@ export class SyncedDigest {
   }
 
   /** This device's own key, written when it differs from what is on disk (so a failed write is tried again at the next read, and an unchanged key is not rewritten). */
+  /** True when the last attempt found this device's current states too big for the cap, so the key on disk (if any) is older than they are. */
+  private keyBehind = false;
   private keyWrite: Promise<void> | null = null;
   private keyAgain = false;
   private writeKey(): Promise<void> {
@@ -166,10 +168,11 @@ export class SyncedDigest {
     if (this.keyWrite) return ((this.keyAgain = true), this.keyWrite); // a change made while a write runs is written right after it
     const once = async (): Promise<void> => {
       const built = buildPayload([...this.own.values()], this.me.id, this.ownCost);
-      if (!built) return;
+      if (!built) return void (this.keyBehind = this.own.size > 0); // even the newest edition alone is over the cap: an older key stays on disk, and the report says so
       const disk = await this.data?.read();
       if (!disk) return; // damaged or mid-write: not written now
       const have = disk[keyOf(this.me.id)];
+      this.keyBehind = false;
       if (have !== undefined && JSON.stringify(have) === JSON.stringify(built.payload)) return;
       await this.data?.writeOwn(keyOf(this.me.id), built.payload);
       this.ownBytes = built.bytes;
@@ -187,6 +190,24 @@ export class SyncedDigest {
   /** The size of this device's own key in data.json (bytes); null: none written yet or no settings-file transport. */
   ownKeyBytes(): number | null {
     return this.ownBytes;
+  }
+
+  /** The editions this device's own key carries as last read back from data.json, with the number of registers each holds; null: no key. */
+  ownKeyCarries(): Array<{ id: number; registers: number }> | null {
+    const k = this.keyInfo.get(this.me.id);
+    return k ? k.ids.map((id, i) => ({ id, registers: k.registers[i] ?? 0 })) : null;
+  }
+  /** True when the current states did not fit the cap at the last attempt: the key on disk is older than they are. */
+  ownKeyBehind(): boolean {
+    return this.keyBehind;
+  }
+  /** True when the settings-file transport exists (a key can be written at all). */
+  hasKeyTransport(): boolean {
+    return this.data !== null && this.data !== undefined;
+  }
+  /** True when this device holds states of its own for the edition (so its key has something to carry). */
+  ownHolds(id: number): boolean {
+    return this.own.has(id);
   }
 
   private build(files: readonly EdState[]): Snapshot {

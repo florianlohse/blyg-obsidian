@@ -6,6 +6,7 @@ import { ensureEdition, parseEditions, windowOf, type EditionRec, type EditionSt
 import { cachedDigest, planClusters, type LlmDeps, type Outcome, type Written } from "./llm";
 import type { Cluster } from "./cluster";
 import { recordSections, withPostSections } from "./sectionRecord";
+import { newMembers } from "./newMembers";
 import { assignPosts, groupOf, type Grouped } from "./stable";
 import { WINDOW_BY_CREATED } from "./windowRule";
 
@@ -117,7 +118,7 @@ function withTextMembers(rec: EditionRec, live: readonly ReadingPost[], posts: r
 
 /**
  * The AI texts for these stories: the text the record points to (its `txt/` reference, then the cache entry under it), else the text found by the story's current post set. Posts of the
- * story that joined after the text was written are marked (the page shows "+N new posts"). A story whose text exists is never shown without it because posts are missing here.
+ * story first seen after the text was written are marked (the page shows "+N new posts"). A story whose text exists is never shown without it because posts are missing here.
  */
 export async function cachedStories(llm: Pick<LlmDeps, "settings" | "load">, rec: EditionRec | null, clusters: readonly Cluster[]): Promise<Array<Written | null>> {
   const byHash = await cachedDigest(llm, clusters);
@@ -128,9 +129,9 @@ export async function cachedStories(llm: Pick<LlmDeps, "settings" | "load">, rec
     const c = clusters[i];
     const s = c?.id ? rec.stories.find((x) => x.id === c.id) : undefined;
     if (!c || !s) return w;
-    const have = new Set(s.textPosts ?? []);
-    const fresh = s.textPosts ? { fresh: c.posts.map((p) => p.remoteId).filter((id) => !have.has(id)) } : {};
     const e = s.textKey ? store.entries[s.textKey] : undefined;
+    // New = first seen by the record after the text was written (newMembers.ts); a text found only by its post set has no time, so nothing is new.
+    const fresh = s.textPosts ? { fresh: newMembers(rec, s, c.posts.map((p) => p.remoteId), e?.at) } : {};
     if (e && s.textPosts) return { headline: e.headline, summary: e.summary, model, posts: e.posts, ...fresh };
     return w ? { ...w, ...fresh } : null;
   });

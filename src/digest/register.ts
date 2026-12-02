@@ -5,6 +5,7 @@ import { BLYG_READER_VIEW, BlygReaderView } from "../ui/ReaderView";
 import { BLYG_DAILY_VIEW, BlygDailyView, type DigestHost } from "../ui/DigestView";
 import type { InboundMention, ReadingPost } from "../studio/reading";
 import { Editions, cachedStories, recordSections } from "./editionHost";
+import { keyFactsOf } from "./keyFacts";
 import { useReaderMode, type ModeStore } from "../ui/readerMode";
 import { placedSection } from "./placement";
 import { setDigestChips } from "../ui/readerDigestChip";
@@ -27,7 +28,9 @@ import { History } from "./history";
 import { ChangeNotes, type NoteDeps } from "./changeNotes";
 import { autoDue } from "./autoWrite";
 import { createDigestRefresh, type DigestReader } from "../app/readerRefresh";
-import { noteListLoaded, sessionSync } from "../ui/readerStart";
+import { noteDigestRead } from "../app/sessionList";
+import { openFeedFor } from "../ui/readerVisitFilter";
+import { sessionSync } from "../ui/readerStart";
 import { SyncedDigest, type SyncFs } from "./sync/store";
 import { dataPort, type DataIo } from "./sync/dataPort";
 import { sharedStore, writeShared } from "./sync/aiWrite";
@@ -235,7 +238,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     loadList: async () => seedSaved(await deps.readList()),
     ...(deps.reader
       ? {
-          refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at, coverage) => (noteListLoaded({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), coverage && void pool.setCoverage(coverage)), sessionSync, async (held) => {
+          refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at, coverage) => (noteDigestRead({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), coverage && void pool.setCoverage(coverage)), sessionSync, async (held) => {
             // The window the edition on the page covers: the current edition's, or the one the next open will make.
             const cur = await editions.current();
             const now = Date.now();
@@ -255,6 +258,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     coverage: () => pool.coverage(),
     font: () => deps.font(),
     showFeed: async (leaf) => void (await leaf.setViewState({ type: BLYG_READER_VIEW, active: true })),
+    openFeed: (leaf, blyg) => openFeedFor(leaf, blyg),
     openPost: async (post, leaf, order) => {
       await leaf.setViewState({ type: BLYG_READER_VIEW, active: true });
       if (!(leaf.view instanceof BlygReaderView)) return;
@@ -315,7 +319,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     return {
       version: plugin.manifest.version,
       offsetMinutes: -new Date().getTimezoneOffset(),
-      key: { bytes: sync.ownKeyBytes(), cap: MAX_KEY_BYTES },
+      key: keyFactsOf(sync, MAX_KEY_BYTES, rec?.id ?? null),
       deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes()),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,

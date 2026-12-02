@@ -4,6 +4,12 @@ vi.mock("obsidian", () => {
   class FakeEl {
     cls = new Set<string>();
     text = "";
+    get textContent(): string {
+      return this.text;
+    }
+    set textContent(v: string) {
+      this.text = v;
+    }
     children: FakeEl[] = [];
     handlers: Array<() => void> = [];
     constructor(public tag = "div") {}

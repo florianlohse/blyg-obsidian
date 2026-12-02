@@ -107,19 +107,22 @@ describe("PostPool", () => {
     expect((await pool.retain([at(1)])).retainedOnly).toBe(0);
     expect(await pool.coverage()).toBeNull();
   });
-  it("8. a fortnight of busy days stays within budget: at most RETAIN_MAX posts and a file of a few megabytes", async () => {
+  it("8. a fortnight of busy days stays within budget: at most RETAIN_MAX posts, about 1.9 KB a post (measured on a device: 1.9 KB), so at most about 2.3 MB", async () => {
     const p = ports();
     let size = 0;
     for (let day = 0; day < 14; day++) {
       const now = NOW + day * 24 * H;
-      const list = Array.from({ length: 200 }, (_, i) => post({ observedAt: iso(now - (i % 24) * H - i * 1000), contentHtml: `<p>${"A line of a stranger's words, about four hundred characters in all. ".repeat(6)}</p>` }));
+      const list = Array.from({ length: 200 }, (_, i) => post({ observedAt: iso(now - (i % 24) * H - i * 1000), contentHtml: `<p>${"A line of a stranger's words, about seventy characters in all. ".repeat(25)}</p>` }));
       const pool = new PostPool(p, () => now);
       const r = await pool.retain(list);
       expect(r.posts.length).toBeLessThanOrEqual(list.length + RETAIN_MAX);
       size = p.size;
     }
-    expect(size).toBeLessThan(RETAIN_MAX * 1500); // the budget: a few megabytes at the most (about 1.5 KB a post here)
     const final = JSON.parse(JSON.stringify(await p.read())) as { posts: unknown[] };
     expect(final.posts.length).toBeLessThanOrEqual(RETAIN_MAX);
+    const perPost = size / final.posts.length;
+    expect(perPost).toBeGreaterThan(1700); // the fixture is of the measured size (a real post: 1.9 KB in the file), so the budget below is not a flattering one
+    expect(perPost).toBeLessThan(2100);
+    expect(size).toBeLessThan(RETAIN_MAX * 2100); // the budget: at most about 2.5 MB (1200 posts at about 1.9 KB: about 2.3 MB)
   });
 });

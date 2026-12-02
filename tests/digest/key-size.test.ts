@@ -2,6 +2,10 @@ process.env.TZ = "Europe/Berlin";
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MAX_KEY_BYTES, keyOf, KEY_EDITIONS } from "../../src/digest/sync/dataKey";
+import { keyFactsOf } from "../../src/digest/keyFacts";
+import { digestChecks } from "../../src/digest/checks";
+import { recordFactsOf } from "../../src/digest/reportFacts";
+import type { ListFacts, PageFacts } from "../../src/digest/report";
 import type { EdState } from "../../src/digest/sync/state";
 import { FILL_SYSTEM_PROMPT } from "../../src/digest/sectionFill";
 import { SECTIONS_ASSIGN_PROMPT } from "../../src/digest/sections";
@@ -88,7 +92,7 @@ async function run(days: number, posts: number) {
     }
   }
   const key = da.json[keyOf(ME)] as { editions: EdState[] } | undefined;
-  return { key, total: key ? bytes(key) : 0, requests: prov.requests.length };
+  return { key, total: key ? bytes(key) : 0, requests: prov.requests.length, d, current: await d.editions.current() };
 }
 const has = (e: EdState, prefix: string): boolean => Object.keys(e.regs).some((k) => k === prefix || k.startsWith(`${prefix}/`));
 const group = (parts: Part[], re: RegExp): number => parts.filter((p) => re.test(p.part)).reduce((n, p) => n + p.bytes, 0);
@@ -116,5 +120,33 @@ describe("what fills a device's key in data.json", () => {
     expect(newest && has(newest, "hist") && has(newest, "ai") && has(newest, "sx")).toBe(true); // the newest edition is never thinned
     // A finding, not a promise: at this size a real device's key holds fewer editions than KEY_EDITIONS (here one: the older ones no longer fit beside the newest). When the store work changes that, this line changes.
     expect(three.key?.editions.length ?? 0).toBeLessThan(KEY_EDITIONS);
+  });
+
+  // 2/3 follow-ups, item 2: an edition too large for the cap used to say "n/a" (the blind spot of #186): the second transport silently stopped carrying the newest edition.
+  it("an edition too large for the cap gives W-key fail (also when an older, smaller key is still on disk), not ok or n/a; a fitting one is ok and the facts say which editions the key carries", async () => {
+    const big = await run(1, 100);
+    // A very busy day: thousands of posts join the edition's record (about 70 bytes each: id and first-seen time), past what the cap holds.
+    const many = Array.from({ length: 4000 }, (_, i) => mkPost(`${word(++n)} ${word(++n)} remark number ${i}`, { at: T0 - 3600_000 - i * 1000, authorName: `Writer ${i % 9}` }));
+    await big.d.editions.open([...dayPosts(T0, 100), ...many]);
+    big.current = await big.d.editions.current();
+    // The key written while the edition was small stays on disk (stale): its size alone looks fine. The device knows its current state no longer fits.
+    expect(big.d.sync.ownKeyBytes()).toBeGreaterThan(0);
+    const rec = recordFactsOf(big.current);
+    expect(rec).not.toBeNull();
+    const facts = keyFactsOf(big.d.sync, MAX_KEY_BYTES, big.current?.id ?? null);
+    expect(facts).toMatchObject({ transport: true, due: true, behind: true });
+    const noList: ListFacts | null = null;
+    const page = { since: 0, until: 1, stories: [], drawnLines: [], sections: null, sync: { changeSeen: null, paintedFrom: null } } as unknown as PageFacts;
+    const checks = digestChecks(page, rec, noList, { key: facts, runs: [] } as never);
+    const wkey = checks.find((c) => c.id === "W-key");
+    expect(wkey?.verdict).toBe("fail");
+    expect(wkey?.detail).toContain("behind=yes");
+
+    const small = await run(1, 100);
+    const ok = keyFactsOf(small.d.sync, MAX_KEY_BYTES, small.current?.id ?? null);
+    expect(ok.bytes).toBeGreaterThan(0);
+    expect(ok.carries?.map((c) => c.id)).toEqual([small.current?.id]);
+    expect(ok.carries?.[0]?.registers).toBeGreaterThan(50);
+    expect(digestChecks(page, recordFactsOf(small.current), noList, { key: ok, runs: [] } as never).find((c) => c.id === "W-key")?.verdict).toBe("ok");
   });
 });

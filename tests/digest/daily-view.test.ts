@@ -313,8 +313,9 @@ describe("the Daily view with a same-author group in a section (layout C)", () =
     expect(g.all().filter((e) => has(e, "blyg-story-mixed"))).toHaveLength(0); // folded
     expect(root.all().filter((e) => e.text === "by Gia")).toHaveLength(1); // the fourth post, an ordinary row
   });
-  it("a group with no line is headed by the author's name", async () => {
-    const { root } = await mount(list(), ai(members3, ""));
+  it("a group with no line and nothing to take a heading from (no saved lines, no keywords) is headed by the author's name", async () => {
+    const bare = { posts: [...storyPosts, ...gia.map((g, i) => ({ ...g, contentHtml: `<p>${i}${i}</p>` })), hal], mentions: [], savedAt: NOW };
+    const { root } = await mount(bare, ai(members3, ""));
     const g = card(root);
     expect((g.all().find((e) => has(e, "blyg-group-headline")) as El).text).toBe("Gia");
     expect(g.all().map((e) => e.text)).toContain("3 posts \u00b7 3 unread");

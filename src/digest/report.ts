@@ -4,6 +4,7 @@
 // The point is to compare three things that must agree: the edition's record (what every device agreed), what this device holds (its list), and what the page drew.
 
 import { digestChecks } from "./checks";
+import type { KeyFacts } from "./keyFacts";
 import { undrawnStories } from "./reportFacts";
 
 /** One story as the page drew it. `held`: its posts this device holds; `heldIds`: their ids. */
@@ -65,6 +66,8 @@ export interface PostFacts {
   /** Posts read at an earlier version than they now have (`readVersion` not null and below `version`), and posts at version 2 or more that were never read. */
   correctionCandidates: number;
   unreadV2Plus: number;
+  /** Posts to catch up on (src/digest/catchUp.ts: written before the window, arrived in it, unread) per blyg hash; absent or empty: none. Only for an edition with the creation-date rule. */
+  catchUp?: ReadonlyArray<{ blyg: string; n: number }>;
   /** How far `observedAt` is after `created`, in four buckets, for posts at version 1 and at version 2 or more (does `observedAt` move with versions?). */
   gaps: { v1: GapBuckets; v2plus: GapBuckets };
 }
@@ -153,7 +156,7 @@ export interface HostFacts {
   /** The device's offset from UTC in minutes (east is positive); every time in the report is UTC. */
   offsetMinutes: number;
   /** This device's key in the settings file: its size (null: none written) and the cap. */
-  key: { bytes: number | null; cap: number };
+  key: KeyFacts;
   deviceLines: readonly string[];
   settings: { useAi: boolean; autoWrite: boolean; time: string; model: string; host: string };
   consentAt: number | null;
@@ -244,6 +247,10 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["list_oldest", page.list?.oldestObservedAt ? when(page.list.oldestObservedAt) : "none"],
     ["key_bytes", host.key.bytes ?? "none"],
     ["key_cap", host.key.cap],
+    ["key_editions", host.key.carries?.length ? host.key.carries.length : "none"],
+    ...(host.key.carries?.length ? [["key_carries", host.key.carries.map((c) => `${when(c.id)} registers=${c.registers}`).join(", ")] as [string, string]] : []),
+    ["key_behind", yes(host.key.behind === true)],
+    ["key_has_current", yes(host.record !== null && (host.key.carries ?? []).some((c) => c.id === host.record?.id))],
     ["posts_in_window", p.inWindow],
     ["versions_v1", p.v1],
     ["versions_v2", p.v2],
@@ -251,6 +258,8 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["versions_read", p.read],
     ["versions_revised_older_than_since", p.revisedOlderThanSince],
     ...p.backlog.map((b): [string, number] => [`backlog_${b.blyg}`, b.older]),
+    ["catch_up", (p.catchUp ?? []).reduce((n, c) => n + c.n, 0)],
+    ...(p.catchUp ?? []).map((c): [string, number] => [`catch_up_${c.blyg}`, c.n]),
     ...p.createdDays.map((d): [string, number] => [`created_day_${d.day}`, d.n]),
     ["created_older", p.createdOlder],
     ["created_missing", p.createdMissing],

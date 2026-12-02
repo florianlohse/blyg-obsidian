@@ -9,7 +9,7 @@ import { effectiveTime } from "./windowRule";
 
 /** How long a post is kept after its later time (3 days: the window is a day and a few hours, and a window may move on by a day). */
 export const RETAIN_MS = 3 * 24 * 3600_000;
-/** The most posts the file keeps (the newest by `observedAt`). About 1.5 KB a post: well under 2 MB. */
+/** The most posts the file keeps (the newest by `observedAt`). About 1.9 KB a post (measured on a device), so at most about 2.3 MB. Per device; a vault sync may still copy the file to the other devices. */
 export const RETAIN_MAX = 1200;
 
 const seen = (p: ReadingPost): number => Date.parse(p.observedAt) || 0;

@@ -24,6 +24,10 @@ import { MIXED_BAG, TOP_STORIES, sectionLabel } from "../digest/labels";
 import { quickPost, quickStory } from "./quickMenu";
 import { setReaderMode } from "./readerMode";
 import { drawBar } from "./DigestBar";
+import { drawNewMarker } from "./newMarker";
+import { drawCatchUp } from "./digestCatchUp";
+import { groupHeading } from "../digest/groupHeading";
+import { catchUpOf } from "../digest/catchUp";
 import { publishPlacement } from "../digest/placement";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import type { PastEdition } from "../digest/history";
@@ -62,6 +66,8 @@ export interface DigestHost {
   openPost(post: ReadingPost, leaf: WorkspaceLeaf, order?: readonly ReadingPost[]): Promise<void>;
   /** Show the reader's feed in this leaf. */
   showFeed(leaf: WorkspaceLeaf): Promise<void>;
+  /** "Open in Feed" of the catch-up line: the Feed in this leaf, showing only this blyg for this visit (src/ui/readerVisitFilter.ts). Absent: the line is drawn without the action's host and does nothing. */
+  openFeed?(leaf: WorkspaceLeaf, blyg: { id: string; name: string }): Promise<void>;
   openWeb(url: string): void;
   /** The change note of a revised post (src/digest/changeNotes.ts: read lazily, once per item and version); "" when there is none. Absent: no lookup. */
   changeNote?(post: ReadingPost): Promise<string>;
@@ -583,6 +589,7 @@ export class BlygDailyView extends ItemView {
     this.modelNow = model;
     this.idle = model ? `${plural(model.postCount, "post", "posts")} in this edition, as of ${timeOnly(model.until)}` : "";
     this.paintStatus();
+    if (model && this.windowRule === WINDOW_BY_CREATED) drawCatchUp(root, catchUpOf(this.merged, model.since, model.until), (b) => void this.host.openFeed?.(this.leaf, b));
     if (!model) {
       root.createDiv({ cls: "blyg-daily-empty", text: "There is no saved list to read yet. Open the reader and let it load, then come back." });
       return;
@@ -696,20 +703,21 @@ export class BlygDailyView extends ItemView {
 
   /**
    * A same-author group of single posts, drawn like a small story (layout C): the model's one line as a bold heading a little smaller than a story's (the author's name when it gave
-   * none), a meta line "N posts by <Author> · K unread" with the story "+" marker, folded until tapped; unfolded, the members are the ordinary rows (each opens, marks and saves on its
+   * none), a meta line "N posts by <Author> · K unread" (without "by" when the heading is the author's name) with the story "+" marker, folded until tapped; unfolded, the members are the ordinary rows (each opens, marks and saves on its
    * own) and "Mark group read" ends the list, as with stories. The group has the read look of a story, the long-press menu of one, and its fold state is remembered the same way.
    * It says nothing about replies: an editorial grouping only.
    */
   private drawGroup(into: HTMLElement, g: Drawn["groups"][number], lines: Readonly<Record<string, string>>): void {
     const card = into.createDiv({ cls: "blyg-daily-cluster blyg-story blyg-story-group" });
     const author = authorOf(g.posts[0] as ReadingPost);
-    const title = card.createEl("button", { cls: `blyg-daily-link blyg-daily-headline blyg-story-headline blyg-group-headline blyg-story-font-${this.host.font()}`, text: g.line || author });
+    const heading = groupHeading(g, lines); // the model's line, else the members' topics or keywords, else the author's name
+    const title = card.createEl("button", { cls: `blyg-daily-link blyg-daily-headline blyg-story-headline blyg-group-headline blyg-story-font-${this.host.font()}`, text: heading });
     const meta = card.createDiv({ cls: "blyg-daily-meta" });
     const metaText = meta.createSpan({ text: "" });
     const fresh = g.posts.filter((p) => this.added.has(p.remoteId)).length;
     const paintMeta = (): void => {
       const unread = g.posts.filter(isUnread).length;
-      metaText.textContent = [g.line ? `${plural(g.posts.length, "post", "posts")} by ${author}` : plural(g.posts.length, "post", "posts"), unread > 0 ? `${unread} unread` : "read", fresh > 0 ? `+${fresh} new` : ""].filter(Boolean).join(" \u00b7 ");
+      metaText.textContent = [heading !== author ? `${plural(g.posts.length, "post", "posts")} by ${author}` : plural(g.posts.length, "post", "posts"), unread > 0 ? `${unread} unread` : "read", fresh > 0 ? `+${fresh} new` : ""].filter(Boolean).join(" \u00b7 ");
     };
     paintMeta();
     this.readPainters.push(paintMeta);
@@ -904,8 +912,10 @@ export class BlygDailyView extends ItemView {
       cls: "blyg-daily-meta",
       text: [`${plural(c.posts.length, "post", "posts")} in ${plural(blygs, "blyg", "blygs")}`, authorsLine(c.posts), ai ? "" : keywordsOf(c.terms, names).join(" · ")].filter(Boolean).join(" · "),
     });
-    const fresh = new Set([...(ai?.fresh ?? []), ...c.posts.map((p) => p.remoteId).filter((id) => this.added.has(id))]);
-    if (fresh.size > 0) meta.createSpan({ cls: "blyg-story-updated", text: ` +${plural(fresh.size, "new post", "new posts")}` });
+    // A story with saved text measures "new" against the text (the record's `fresh`); one without it, against what this page's Refresh added. The row highlight keeps both.
+    const added = c.posts.map((p) => p.remoteId).filter((id) => this.added.has(id));
+    const fresh = new Set([...(ai?.fresh ?? []), ...added]);
+    drawNewMarker(meta, c.posts, new Set(ai ? ai.fresh ?? [] : added), this.readPainters);
     // Recorded members this device does not hold: one muted line, apart from a withdrawn post (that one is a retraction).
     if (ai && (c.missing ?? 0) > 0) card.createDiv({ cls: "blyg-daily-meta blyg-story-missing", text: `${plural(c.missing ?? 0, "more post", "more posts")} not in your list` });
     storyReadLook(card, c.posts, this.readPainters); // the story's read look follows its posts; "Mark story read" is the last item of its unfolded list

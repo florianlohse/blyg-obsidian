@@ -86,7 +86,17 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
 
   // W-key: this device's key in the settings file against its cap; above 90% the thinning of old editions is near.
   const { bytes, cap } = host.key;
-  if (bytes === null) out.push(line("W-key", "n/a", "no key written"));
-  else out.push(line("W-key", bytes > cap * 0.9 ? "fail" : "ok", `bytes=${bytes} cap=${cap} used_pct=${Math.floor((bytes / cap) * 100)}`));
+  // No key while an edition exists (and this device wrote to it, over a transport that can carry it) is a failure: the newest edition is then not on the second transport (the key is too big for its cap, or was never written).
+  if (bytes === null) {
+    const { transport = true, due = true } = host.key;
+    if (!record) out.push(line("W-key", "n/a", "no key written"));
+    else if (!transport) out.push(line("W-key", "n/a", "no settings-file transport"));
+    else if (!due) out.push(line("W-key", "n/a", "this device wrote nothing of its own to this edition"));
+    else out.push(line("W-key", "fail", "edition exists, no key written"));
+  }
+  else {
+    const behind = host.key.behind === true; // an older key stays on disk when the edition no longer fits: its size looks fine, its content is stale
+    out.push(line("W-key", behind || bytes > cap * 0.9 ? "fail" : "ok", `bytes=${bytes} cap=${cap} used_pct=${Math.floor((bytes / cap) * 100)}${behind ? " behind=yes" : ""}`));
+  }
   return out;
 }
