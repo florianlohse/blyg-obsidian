@@ -56,25 +56,59 @@ const strip = (s: EdState): EdState => ({ v: 2, id: s.id, device: s.device, labe
 
 const without = (s: EdState, drop: (k: string) => boolean): EdState => ({ ...s, regs: Object.fromEntries(Object.entries(s.regs).filter(([k]) => !drop(k))) });
 
+/** The steps the key gives up, in order, when an edition is over the limit: cheapest to lose first. Each step includes the ones before it. */
+export const TRIM_STEPS = ["cache", "lines", "placement", "singles", "marker"] as const;
+export type TrimStep = (typeof TRIM_STEPS)[number];
+
+const isStr = (v: unknown): v is string => typeof v === "string";
+
 /**
- * This device's key: the newest `KEY_EDITIONS` edition(s) it holds, within `MAX_KEY_BYTES`. The day-switcher record (`hist`) is never in it: it serves browsing old days and stays in this
- * device's own files. When the edition is still over the limit, the optional registers go in this order: the section cache (`sx/`), then the single posts' lines and the sections' bylines
- * (`pLine/`, `about/`); what the story texts and the record need (`place/`, `txt/`, `ai/`, `sec/` ...) is never cut. null: even that does not fit (the key is not written; the folder files still carry it).
+ * `s` with everything up to and including `step` given up (a copy; `s` is not changed):
+ *   cache      the section cache (`sx/`): another device sorts again if it ever needs it;
+ *   lines      the single posts' lines and the sections' bylines (`pLine/`, `about/`): backfilled by a later write;
+ *   placement  the single posts' sections and groups (`pSec/`, `pGrp/`, `gLine/`): they show in the Mixed bag until the device has the full state;
+ *   singles    the single posts themselves (their `place/` and first-seen time): the adopting device finds them in its own list; only stories and their members stay;
+ *   marker     the stories and their texts too: what stays says that the edition exists (its id, creator, window rule, order, usage), so no other device makes its own.
  */
-export function buildPayload(own: readonly EdState[], device: string, cost: CostRegister = {}): { payload: KeyPayload; bytes: number } | null {
+export function trimState(s: EdState, step: TrimStep): EdState {
+  const at = TRIM_STEPS.indexOf(step) + 1;
+  let regs = { ...s.regs };
+  let posts = { ...s.posts };
+  const drop = (test: (k: string) => boolean): void => void (regs = Object.fromEntries(Object.entries(regs).filter(([k]) => !test(k))));
+  if (at >= 1) drop((k) => k.startsWith("sx/"));
+  if (at >= 2) drop((k) => k.startsWith("pLine/") || k.startsWith("about/"));
+  if (at >= 3) drop((k) => k.startsWith("pSec/") || k.startsWith("pGrp/") || k.startsWith("gLine/"));
+  if (at >= 4) {
+    const stories = new Set(Object.keys(regs).filter((k) => k.startsWith("story/")).map((k) => k.slice(6)));
+    const member = (id: string): boolean => {
+      const to = regs[`place/${id}`]?.v;
+      return isStr(to) && stories.has(to);
+    };
+    posts = Object.fromEntries(Object.entries(posts).filter(([id]) => member(id)));
+    drop((k) => k.startsWith("place/") && !member(k.slice(6)));
+  }
+  if (at >= 5) {
+    posts = {};
+    drop((k) => k !== "win" && k !== "editor" && k !== "order" && !k.startsWith("usage/"));
+  }
+  return { ...s, posts, regs };
+}
+
+/**
+ * This device's key: the newest `KEY_EDITIONS` edition(s) it holds, within `cap` (`MAX_KEY_BYTES`). The day-switcher record (`hist`) is never in it: it serves browsing old days and stays in this
+ * device's own files. An edition over the limit is trimmed step by step (`TRIM_STEPS`), only as far as needed; `trim` says how far (null: not at all). The story texts are kept until the last
+ * step, the marker. null: even the marker does not fit (nothing to carry, or a limit below a few hundred bytes); the folder files still carry the edition.
+ */
+export function buildPayload(own: readonly EdState[], device: string, cost: CostRegister = {}, cap: number = MAX_KEY_BYTES): { payload: KeyPayload; bytes: number; trim: TrimStep | null } | null {
   const newest = [...own].filter((s) => s.device === device).sort((a, b) => b.id - a.id).slice(0, KEY_EDITIONS).map(strip).map((s) => without(s, (k) => k === "hist"));
   if (newest.length === 0) return null;
   const reg = boundCost(cost);
   const make = (eds: EdState[]): KeyPayload => ({ v: 1, device, at: Math.max(...eds.map((e) => e.at)), editions: eds, ...(Object.keys(reg).length > 0 ? { cost: reg } : {}) });
   const size = (p: KeyPayload): number => JSON.stringify(p).length;
-  let eds = newest;
-  const steps: Array<(s: EdState) => EdState> = [
-    (s) => without(s, (k) => k.startsWith("sx/")),
-    (s) => without(s, (k) => k.startsWith("sx/") || k.startsWith("pLine/") || k.startsWith("about/")),
-  ];
-  for (const f of [null, ...steps]) {
-    if (f) eds = eds.map(f);
-    if (size(make(eds)) <= MAX_KEY_BYTES) return { payload: make(eds), bytes: size(make(eds)) };
+  for (const step of [null, ...TRIM_STEPS]) {
+    const eds = step === null ? newest : newest.map((s) => trimState(s, step));
+    const payload = make(eds);
+    if (size(payload) <= cap) return { payload, bytes: size(payload), trim: step };
   }
   return null;
 }

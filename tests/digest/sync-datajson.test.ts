@@ -54,7 +54,8 @@ describe("the key", () => {
     expect(Object.keys(built?.payload.editions[0]?.regs ?? {}).length).toBe(600); // the newest is whole
     const huge = emptyState(9, "devAaaa", "iPhone", 9);
     for (let i = 0; i < 20_000; i++) setReg(huge, `ai/k${i}`, { headline: "h".repeat(40), summary: "s".repeat(120), at: 1, posts: 2 }, i + 1);
-    expect(buildPayload([huge], "devAaaa")).toBeNull(); // too big alone: not written
+    expect(buildPayload([huge], "devAaaa")?.trim).toBe("marker"); // too big even without its optional parts: only the marker is written (the ladder)
+    expect(buildPayload([], "devAaaa")).toBeNull(); // nothing of its own: no key
   });
 });
 

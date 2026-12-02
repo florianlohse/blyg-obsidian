@@ -250,6 +250,7 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["key_editions", host.key.carries?.length ? host.key.carries.length : "none"],
     ...(host.key.carries?.length ? [["key_carries", host.key.carries.map((c) => `${when(c.id)} registers=${c.registers}`).join(", ")] as [string, string]] : []),
     ["key_newest_bytes", [...(host.key.carries ?? [])].sort((a, b) => b.id - a.id)[0]?.bytes ?? "none"],
+    ["key_trim", host.key.trim ?? "none"],
     ["key_behind", yes(host.key.behind === true)],
     ["key_has_current", yes(host.record !== null && (host.key.carries ?? []).some((c) => c.id === host.record?.id))],
     ["posts_in_window", p.inWindow],

@@ -4,7 +4,7 @@ import { EDITIONS_KEPT, parseEditions, pruneEditions, type EditionRec, type Edit
 import { parseHistory, trimHistory, type PastEdition } from "../history";
 import { hashText, parseStore, type LlmStore } from "../llm";
 import { localDay } from "../budget";
-import { boundCost, buildPayload, keyOf, readKeys, type CostRegister } from "./dataKey";
+import { MAX_KEY_BYTES, boundCost, buildPayload, keyOf, readKeys, type CostRegister, type TrimStep } from "./dataKey";
 import type { DataPort } from "./dataPort";
 import { FILE_RE, LOCK_TTL_MS, applyChange, emptyState, fileName, joinAll, lockOf, parseState, projectEdition, projectHistory, setReg, storyIdFor, usedOnDay, type EdState, type Lock } from "./state";
 
@@ -93,6 +93,8 @@ export class SyncedDigest {
     private readonly legacy?: LegacyPorts,
     /** The second transport: this device's key in data.json and the other devices' keys. Absent: the folder only. */
     private readonly data?: DataPort,
+    /** The most bytes this device's key may hold (tests use a small one). */
+    private readonly keyCap: number = MAX_KEY_BYTES,
   ) {}
 
   /** Called when a refresh read something different from before (a file of another device changed). */
@@ -161,18 +163,21 @@ export class SyncedDigest {
   /** This device's own key, written when it differs from what is on disk (so a failed write is tried again at the next read, and an unchanged key is not rewritten). */
   /** True when the last attempt found this device's current states too big for the cap, so the key on disk (if any) is older than they are. */
   private keyBehind = false;
+  /** How far the last key written had to be trimmed (null: not at all, or none written yet). */
+  private keyTrim: TrimStep | null = null;
   private keyWrite: Promise<void> | null = null;
   private keyAgain = false;
   private writeKey(): Promise<void> {
     if (!this.data) return Promise.resolve();
     if (this.keyWrite) return ((this.keyAgain = true), this.keyWrite); // a change made while a write runs is written right after it
     const once = async (): Promise<void> => {
-      const built = buildPayload([...this.own.values()], this.me.id, this.ownCost);
-      if (!built) return void (this.keyBehind = this.own.size > 0); // even the newest edition alone is over the cap: an older key stays on disk, and the report says so
+      const built = buildPayload([...this.own.values()], this.me.id, this.ownCost, this.keyCap);
+      if (!built) return void ((this.keyBehind = this.own.size > 0), (this.keyTrim = null)); // even the newest edition alone is over the cap: an older key stays on disk, and the report says so
       const disk = await this.data?.read();
       if (!disk) return; // damaged or mid-write: not written now
       const have = disk[keyOf(this.me.id)];
       this.keyBehind = false;
+      this.keyTrim = built.trim;
       if (have !== undefined && JSON.stringify(have) === JSON.stringify(built.payload)) return;
       await this.data?.writeOwn(keyOf(this.me.id), built.payload);
       this.ownBytes = built.bytes;
@@ -196,6 +201,10 @@ export class SyncedDigest {
   ownKeyCarries(): Array<{ id: number; registers: number; bytes: number }> | null {
     const k = this.keyInfo.get(this.me.id);
     return k ? k.ids.map((id, i) => ({ id, registers: k.registers[i] ?? 0, bytes: k.sizes[i] ?? 0 })) : null;
+  }
+  /** The step the key was trimmed to at the last attempt (src/digest/sync/dataKey.ts `TRIM_STEPS`), null: whole. */
+  ownKeyTrim(): TrimStep | null {
+    return this.keyTrim;
   }
   /** True when the current states did not fit the cap at the last attempt: the key on disk is older than they are. */
   ownKeyBehind(): boolean {

@@ -123,24 +123,25 @@ describe("what fills a device's key in data.json", () => {
   });
 
   // 2/3 follow-ups, item 2: an edition too large for the cap used to say "n/a" (the blind spot of #186): the second transport silently stopped carrying the newest edition.
-  it("an edition too large for the cap gives W-key fail (also when an older, smaller key is still on disk), not ok or n/a; a fitting one is ok and the facts say which editions the key carries", async () => {
+  it("an edition far too large for the cap is carried trimmed, not dropped: the key is current (not behind), the report names the step and W-key stays ok; a fitting edition is carried whole", async () => {
     const big = await run(1, 100);
     // A very busy day: thousands of posts join the edition's record (about 70 bytes each: id and first-seen time), past what the cap holds.
     const many = Array.from({ length: 4000 }, (_, i) => mkPost(`${word(++n)} ${word(++n)} remark number ${i}`, { at: T0 - 3600_000 - i * 1000, authorName: `Writer ${i % 9}` }));
     await big.d.editions.open([...dayPosts(T0, 100), ...many]);
     big.current = await big.d.editions.current();
-    // The key written while the edition was small stays on disk (stale): its size alone looks fine. The device knows its current state no longer fits.
-    expect(big.d.sync.ownKeyBytes()).toBeGreaterThan(0);
+    // The ladder (src/digest/sync/dataKey.ts): the key follows the edition, trimmed to fit, instead of staying on the older, smaller key.
+    expect(big.d.sync.ownKeyBytes()).toBeLessThanOrEqual(MAX_KEY_BYTES);
     const rec = recordFactsOf(big.current);
     expect(rec).not.toBeNull();
     const facts = keyFactsOf(big.d.sync, MAX_KEY_BYTES, big.current?.id ?? null);
-    expect(facts).toMatchObject({ transport: true, due: true, behind: true });
+    expect(facts).toMatchObject({ transport: true, due: true, trim: "singles" });
+    expect(facts.behind).toBe(false);
     const noList: ListFacts | null = null;
     const page = { since: 0, until: 1, stories: [], drawnLines: [], sections: null, sync: { changeSeen: null, paintedFrom: null } } as unknown as PageFacts;
     const checks = digestChecks(page, rec, noList, { key: facts, runs: [] } as never);
     const wkey = checks.find((c) => c.id === "W-key");
-    expect(wkey?.verdict).toBe("fail");
-    expect(wkey?.detail).toContain("behind=yes");
+    expect(wkey?.verdict).toBe("ok");
+    expect(wkey?.detail).toContain("trim=singles");
 
     const small = await run(1, 100);
     const ok = keyFactsOf(small.d.sync, MAX_KEY_BYTES, small.current?.id ?? null);

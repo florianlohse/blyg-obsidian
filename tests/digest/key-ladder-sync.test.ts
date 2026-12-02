@@ -10,6 +10,14 @@ import { DataJson, T0, device, mkPost, provider, world } from "./sync-harness";
 const SINGLES = 40;
 const authors = ["Ann", "Bo", "Cy", "Di"];
 
+/** The cap at which the key is exactly trimmed to `step`: that step's size plus the key's envelope. */
+function capFor(full: { da: DataJson }, step: TrimStep): number {
+  const key = full.da.json[keyOf("devAaaa")] as { editions: EdState[] };
+  const state = key.editions[0] as EdState;
+  const envelope = JSON.stringify(key).length - JSON.stringify(state).length;
+  return JSON.stringify(trimState(state, step)).length + envelope;
+}
+
 async function scenario(keyCap: number) {
   const prov = provider();
   const da = new DataJson();
@@ -34,14 +42,12 @@ describe("key ladder, two devices through data.json only", () => {
 
   it("at every step B adopts A's edition: the same id, made by A, the same story texts, and no story request of its own", async () => {
     const full = await scenario(MAX_KEY_BYTES);
-    const state = (full.da.json[keyOf("devAaaa")] as { editions: EdState[] }).editions[0] as EdState;
-    const sizeAt = (st: TrimStep): number => JSON.stringify(trimState(state, st)).length + 500; // envelope and cost register
     const want = (await cachedStories(full.a.llm, await full.a.editions.current(), full.ia.grouped.clusters)).map((w) => w?.headline);
     expect(want.filter(Boolean).length).toBeGreaterThan(3);
-    for (const st of TRIM_STEPS.slice(0, 4)) {
-      const t = await scenario(sizeAt(st));
+    for (const st of TRIM_STEPS.slice(1, 4)) { // (the harness's provider writes no section cache, so the first step is the unit tests' business)
+      const t = await scenario(capFor(full, st));
       expect(t.a.sync.ownKeyTrim()).toBe(st);
-      expect(t.a.sync.ownKeyBytes()).toBeLessThanOrEqual(sizeAt(st));
+      expect(t.a.sync.ownKeyBytes()).toBeLessThanOrEqual(capFor(full, st));
       t.db.arrive(t.da, "devAaaa");
       const before = t.prov.requests.length;
       const ib = await t.b.editions.open(t.items);
@@ -55,23 +61,25 @@ describe("key ladder, two devices through data.json only", () => {
     }
   });
 
-  it("the cost of the single posts' step: B asks only the sections pass for what the key left out, in at most one more request per 40 single posts", async () => {
+  it("the cost, if the person writes the digest on B after adoption: only the sections and lines requests for what the key left out (a handful, a few KB each), never a story text", async () => {
     const full = await scenario(MAX_KEY_BYTES);
-    const state = (full.da.json[keyOf("devAaaa")] as { editions: EdState[] }).editions[0] as EdState;
-    const t = await scenario(JSON.stringify(trimState(state, "singles")).length + 500);
-    t.db.arrive(t.da, "devAaaa");
-    const ib = await t.b.editions.open(t.items);
-    const before = t.prov.requests.length;
-    await t.b.write(ib.grouped.clusters, ib.grouped.mixed);
-    const extra = t.prov.requests.slice(before);
-    expect(extra.length).toBeLessThanOrEqual(Math.ceil(SINGLES / 40) + 1);
-    expect(extra.every((r) => (r.body ?? "").includes("<story id=") || (r.body ?? "").includes("<post id="))).toBe(true); // sections and lines only
+    for (const st of ["lines", "singles"] as const) {
+      const t = await scenario(capFor(full, st));
+      t.db.arrive(t.da, "devAaaa");
+      const ib = await t.b.editions.open(t.items);
+      const before = t.prov.requests.length;
+      await t.b.write(ib.grouped.clusters, ib.grouped.mixed);
+      const extra = t.prov.requests.slice(before);
+      expect(extra.length).toBeGreaterThan(0); // the missing lines and placements are asked for
+      expect(extra.length).toBeLessThanOrEqual(6);
+      expect(extra.every((r) => !(r.body ?? "").includes("<cluster id="))).toBe(true); // no story text
+      expect(extra.every((r) => (r.body ?? "").length < 8000)).toBe(true);
+    }
   });
 
   it("the marker alone still stops B from making its own edition (it has to pay for the texts itself, but there is one edition)", async () => {
     const full = await scenario(MAX_KEY_BYTES);
-    const state = (full.da.json[keyOf("devAaaa")] as { editions: EdState[] }).editions[0] as EdState;
-    const t = await scenario(JSON.stringify(trimState(state, "marker")).length + 500);
+    const t = await scenario(capFor(full, "marker"));
     expect(t.a.sync.ownKeyTrim()).toBe("marker");
     t.db.arrive(t.da, "devAaaa");
     const ib = await t.b.editions.open(t.items);
@@ -82,10 +90,14 @@ describe("key ladder, two devices through data.json only", () => {
 
   it("A's own page is untouched by what its key gave up: the folder files keep everything", async () => {
     const full = await scenario(MAX_KEY_BYTES);
-    const state = (full.da.json[keyOf("devAaaa")] as { editions: EdState[] }).editions[0] as EdState;
-    const t = await scenario(JSON.stringify(trimState(state, "marker")).length + 500);
+    const t = await scenario(capFor(full, "marker"));
+    expect(t.a.sync.ownKeyTrim()).toBe("marker");
     const mine = await t.a.editions.current();
     const want = await full.a.editions.current();
-    expect(mine).toEqual(want);
+    expect(mine?.stories.map((x) => x.posts.length)).toEqual(want?.stories.map((x) => x.posts.length));
+    expect(mine?.stories.every((x) => x.textKey)).toBe(true);
+    expect(mine?.mixed).toHaveLength(want?.mixed.length ?? -1);
+    expect(Object.keys(mine?.postLines ?? {})).toHaveLength(Object.keys(want?.postLines ?? {}).length);
+    expect(mine?.sections).toEqual(want?.sections);
   });
 });

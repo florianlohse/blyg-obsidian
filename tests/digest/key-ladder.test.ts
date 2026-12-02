@@ -151,6 +151,35 @@ describe("the ladder", () => {
   });
 });
 
+describe("the ladder, over many shapes and limits", () => {
+  it("never exceeds the limit, takes more steps as the limit shrinks, and keeps every story with its text until the marker", () => {
+    const shapes: Shape[] = [{ stories: 0, members: 0, singles: 50 }, { stories: 3, members: 3, singles: 0 }, { stories: 12, members: 5, singles: 400 }, { stories: 60, members: 8, singles: 1500 }];
+    for (const shape of shapes) {
+      const full = edition(shape);
+      let last = -1;
+      for (const cap of [1_000_000, 200_000, 120_000, 80_000, 40_000, 20_000, 8_000, 3_000, 1_000]) {
+        const built = buildPayload([full], DEV, {}, cap);
+        if (built === null) {
+          expect(cap).toBeLessThan(700); // only a limit below the marker's own size refuses
+          continue;
+        }
+        expect(built.bytes).toBeLessThanOrEqual(cap);
+        const step = built.trim === null ? -1 : TRIM_STEPS.indexOf(built.trim);
+        expect(step).toBeGreaterThanOrEqual(last); // a smaller limit never takes fewer steps
+        last = step;
+        const e = built.payload.editions[0] as EdState;
+        if (built.trim !== "marker") {
+          expect(keys(e, "txt/")).toHaveLength(shape.stories);
+          expect(keys(e, "ai/")).toHaveLength(shape.stories);
+          expect(projectEdition(e)?.stories ?? []).toHaveLength(shape.stories);
+        }
+        const reread = JSON.parse(JSON.stringify(built.payload)) as { editions: EdState[] };
+        expect(reread.editions[0]?.id).toBe(T0); // survives the file
+      }
+    }
+  });
+});
+
 describe("W-key and the report know the step", () => {
   const rec = { id: 1000, createdAt: 1000, stories: [], singles: 0, singlesSectioned: 0, singlesLined: 0, singleIds: [], linedIds: [], groups: [], order: [] } as unknown as RecordFacts;
   const page = { since: 0, until: 1, stories: [], drawnLines: [], sections: null, sync: { changeSeen: null, paintedFrom: null } } as unknown as PageFacts;

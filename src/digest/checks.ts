@@ -100,7 +100,8 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     const newest = [...(host.key.carries ?? [])].sort((a, b) => b.id - a.id)[0]?.bytes;
     const judged = newest ?? bytes;
     const extra = newest === undefined ? "" : ` newest_bytes=${newest} newest_pct=${Math.floor((newest / cap) * 100)}`;
-    out.push(line("W-key", behind || judged > cap * 0.9 ? "fail" : "ok", `bytes=${bytes} cap=${cap} used_pct=${Math.floor((bytes / cap) * 100)}${extra}${behind ? " behind=yes" : ""}`));
+    const trim = host.key.trim ?? null; // the key gave this much up to fit; only the marker (no story, no text) is a failure
+    out.push(line("W-key", behind || trim === "marker" || judged > cap * 0.9 ? "fail" : "ok", `bytes=${bytes} cap=${cap} used_pct=${Math.floor((bytes / cap) * 100)}${extra}${trim ? ` trim=${trim}` : ""}${behind ? " behind=yes" : ""}`));
   }
   return out;
 }
