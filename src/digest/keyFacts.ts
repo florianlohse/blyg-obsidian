@@ -13,7 +13,7 @@ export interface KeyFacts {
   /** The current states did not fit the cap at the last attempt, so the key on disk is older than they are (a key written while the edition was small stays). Absent: no. */
   behind?: boolean;
   /** The editions the key carries (as read back from the file) and how many registers each holds. Absent: not known. */
-  carries?: ReadonlyArray<{ id: number; registers: number }>;
+  carries?: ReadonlyArray<{ id: number; registers: number; bytes?: number }>;
 }
 
 export function keyFactsOf(sync: Pick<SyncedDigest, "ownKeyBytes" | "ownKeyBehind" | "ownKeyCarries" | "hasKeyTransport" | "ownHolds">, cap: number, currentId: number | null): KeyFacts {

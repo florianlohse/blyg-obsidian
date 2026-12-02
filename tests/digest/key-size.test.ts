@@ -117,9 +117,9 @@ describe("what fills a device's key in data.json", () => {
     expect(group(parts, /^regs .* · key \+ stamp$/)).toBeGreaterThan(0);
     expect(three.total).toBeLessThanOrEqual(MAX_KEY_BYTES);
     const newest = three.key?.editions[0];
-    expect(newest && has(newest, "hist") && has(newest, "ai") && has(newest, "sx")).toBe(true); // the newest edition is never thinned
-    // A finding, not a promise: at this size a real device's key holds fewer editions than KEY_EDITIONS (here one: the older ones no longer fit beside the newest). When the store work changes that, this line changes.
-    expect(three.key?.editions.length ?? 0).toBeLessThan(KEY_EDITIONS);
+    expect(newest && !has(newest, "hist") && has(newest, "ai") && has(newest, "sx")).toBe(true); // the newest edition keeps its texts and section cache; the day-switcher record stays in the folder files
+    // The key is the handover of the current edition: one edition, whatever the days before it held.
+    expect(three.key?.editions.length ?? 0).toBe(KEY_EDITIONS);
   });
 
   // 2/3 follow-ups, item 2: an edition too large for the cap used to say "n/a" (the blind spot of #186): the second transport silently stopped carrying the newest edition.
