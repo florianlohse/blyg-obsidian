@@ -187,6 +187,11 @@ describe("the checks in the report", () => {
     expect(b).toContain("facts: key_newest_bytes=26000");
     expect(block(digestReport(page(), host(), T))).toContain("facts: key_newest_bytes=none");
   });
+  it("names the step the key was trimmed to (key ladder)", () => {
+    expect(block(digestReport(page(), host({ key: { bytes: 90_000, cap: 200_000, trim: "lines" } }), T))).toContain("facts: key_trim=lines");
+    expect(block(digestReport(page(), host({ key: { bytes: 90_000, cap: 200_000, trim: null } }), T))).toContain("facts: key_trim=none");
+    expect(block(digestReport(page(), host(), T))).toContain("facts: key_trim=none");
+  });
   it("5. two reports of the same state are byte-identical in the machine block, apart from the clock", () => {
     const later = digestReport(page(), host(), T + 90 * 60_000);
     expect(later.split("\n")[0]).not.toBe(text.split("\n")[0]);

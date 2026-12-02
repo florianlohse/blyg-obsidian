@@ -53,8 +53,10 @@ describe("what the key carries", () => {
     const regs = regsOf(buildPayload([small], "devAaaa")?.payload.editions[0]);
     expect(regs.filter((k) => k.startsWith("sx/")).length + regs.filter((k) => k.startsWith("pLine/")).length + regs.filter((k) => k.startsWith("about/")).length).toBe(48);
   });
-  it("an edition whose required registers alone exceed the cap is still refused (never a partial key)", () => {
-    expect(buildPayload([edition(9, [["ai/k", 1500, 160]])], "devAaaa")).toBeNull();
+  it("an edition whose stories and texts alone exceed the cap is not refused: the key falls back to the marker (the ladder, see key-ladder.test.ts)", () => {
+    const built = buildPayload([edition(9, [["ai/k", 1500, 160]])], "devAaaa");
+    expect(built?.trim).toBe("marker");
+    expect(regsOf(built?.payload.editions[0]).some((k) => k.startsWith("ai/"))).toBe(false);
   });
   it("a key read back keeps the size of each edition it carries", () => {
     const built = buildPayload([edition(9, [["place/", 50, 40]])], "devAaaa");
