@@ -512,6 +512,33 @@ describe("the redraw drain: a change seen while the page is busy (C9)", () => {
   });
 });
 
+// The report's "why": the real view hands over where it drew each post, and the record's section/group of each, so a failing I1-lines or I3-groups can be explained per id.
+describe("the report says why I1-lines fails (real view, real record)", () => {
+  it("a settled edition passes and explains nothing; a lined single whose section is lost from the record fails and is explained", async () => {
+    const t = await written();
+    const m = await mount(t.d, t.all);
+    const f = m.facts();
+    const rec = recordFactsOf(await t.d.editions.current());
+    expect(rec?.linedIds.length).toBeGreaterThan(0);
+    expect(Object.keys(f.drawnWhere ?? {}).length).toBeGreaterThan(0);
+    for (const id of rec?.linedIds ?? []) expect(f.drawnWhere?.[id]).toMatch(/^(section|group):/); // every lined single is drawn in a section (or its group)
+    const ok = digestReport(f, { version: "x", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, record: rec, runs: [], key: { bytes: null, cap: 200_000 } }, T0);
+    expect(ok).not.toContain("Why the failing checks fail");
+    await m.close();
+
+    // lose one lined single's section from the record (what a merge of two devices' registers could leave)
+    const victim = rec?.linedIds[0] ?? "";
+    await t.d.editions.update((await t.d.editions.current())?.id ?? 0, (r) => ({ ...r, postSections: { ...(r.postSections ?? {}), [victim]: "" } }));
+    const m2 = await mount(t.d, t.all);
+    const f2 = m2.facts();
+    const rec2 = recordFactsOf(await t.d.editions.current());
+    const text = digestReport(f2, { version: "x", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, record: rec2, runs: [], key: { bytes: null, cap: 200_000 } }, T0);
+    expect(text).toMatch(/I1-lines: fail/);
+    expect(text).toContain(`line-missing ${victim}: record_section=none`);
+    expect(text).toMatch(new RegExp(`line-missing ${victim}: record_section=none record_group=\\S+ drawn_as=mixed`));
+  });
+});
+
 // Increment 3b: no count limit on what is drawn. FRONT_PAGE_MAX limits what is asked of the model; a story with saved text is drawn as a story whatever its rank (no new request for it).
 describe("stories beyond the front page keep their saved text on the page", () => {
   /** Twenty-five stories of two posts each (a lead and a reply), every one with its own words. */

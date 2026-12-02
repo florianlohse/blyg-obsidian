@@ -27,6 +27,7 @@ import { drawBar } from "./DigestBar";
 import { drawNewMarker } from "./newMarker";
 import { drawCatchUp } from "./digestCatchUp";
 import { groupHeading } from "../digest/groupHeading";
+import { drawnWhereOf } from "../digest/checkWhy";
 import { catchUpOf } from "../digest/catchUp";
 import { publishPlacement } from "../digest/placement";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
@@ -349,6 +350,7 @@ export class BlygDailyView extends ItemView {
       retainedOnly: this.retainedOnly,
       coverage: this.coverage === null ? "none" : this.coverage.complete ? "complete" : "incomplete",
       drawnLines: (this.sections ?? []).flatMap((s) => (s.posts ?? []).filter((id) => s.lines?.[id])),
+      drawnWhere: drawnWhereOf(this.sections, m?.mixed ?? [], m ? storiesOf(m) : []),
       sync: { changeSeen: this.changeSeen, painted: this.painted, paintedFrom: this.paintedFrom },
       posts: postFactsOf(this.merged, m?.since ?? 0, m?.until ?? 0, this.windowRule === WINDOW_BY_CREATED),
     };
