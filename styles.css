@@ -1142,6 +1142,15 @@ body:not(.is-mobile) .blyg-passage-dock-send { flex: 0 0 auto; padding-inline: c
 .blyg-settings pre, .blyg-settings code { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 .blyg-settings table { display: block; max-width: 100%; overflow-x: auto; }
 .blyg-settings .blyg-font-preview, .blyg-settings .blyg-font-preview * { max-width: 100%; min-width: 0; box-sizing: border-box; }
+/* Narrow pane (phone, iPad split, small window; measured on the settings pane itself, not the screen): the control goes under its description and takes the whole row, so a dropdown shows its selected value, a text area keeps a readable width, and an address or repository field shows more than a few characters. */
+.blyg-settings { container-type: inline-size; }
+@container (max-width: 560px) {
+  .blyg-settings .setting-item { flex-direction: column; align-items: stretch; gap: 0.5em; }
+  .blyg-settings .setting-item-control { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .blyg-settings .setting-item-control select, .blyg-settings .setting-item-control input[type="text"], .blyg-settings .setting-item-control input[type="url"], .blyg-settings .setting-item-control input[type="password"], .blyg-settings .setting-item-control textarea { width: 100%; flex: 1 1 100%; }
+  .blyg-settings .setting-item-control textarea { min-height: 6em; }
+}
+.blyg-settings .setting-item-control textarea { min-height: 4.5em; }
 
 /* The date is the control for older editions: a button that looks like the date, with a small ▾ at the end of its last line; the list opens under the bar. */
 .blyg-daily-bar { position: sticky; }

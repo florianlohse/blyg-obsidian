@@ -6,6 +6,7 @@ import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldI
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
 import { createDataWatch } from "./app/dataWatch";
+import { createSettingsAdopter } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
 import { TM } from "./app/threadMessages";
 import { expandTemplate, newItemText, templatePath, type ItemKind, type TemplateProblem } from "./app/itemTemplate";
@@ -100,6 +101,28 @@ export default class BlygPlugin extends Plugin {
   private unloading = false;
   /** What this session has learnt about each Studio's API contract (the gate, studio/client.ts); "Check connection" asks again. */
   private readonly contractVerdicts = new Map<string, ContractVerdict>();
+
+  /** Adopts settings that Obsidian Sync changed in data.json while running (app/settingsAdopt.ts). Reads only; never writes. */
+  private readonly adopter = createSettingsAdopter<BlygSettings>({
+    read: () => this.loadData() as Promise<unknown>,
+    migrate: (raw) => migrateSettings(raw, isDevStudioLock() ? "dev" : "release"),
+    current: () => this.settings,
+    keepLocal: ["digest.useAi", "digest.autoWrite"],
+    apply: (merged) => {
+      this.settings = merged;
+      this.keepSettingsCopy();
+      setLiveStudioAllowed(this.settings.dev.allowLiveStudio);
+      this.studioFacts.invalidate();
+      this.studioWarnings.invalidate();
+      this.refreshPanels();
+      this.settingTab?.update();
+    },
+  });
+
+  /** Obsidian calls this when data.json was changed outside the plugin (Sync). */
+  override async onExternalSettingsChange(): Promise<void> {
+    await this.adopter.adopt();
+  }
 
   override async onload(): Promise<void> {
     // The development build ("blyg-dev") may only talk to test Studios: switched on before anything reads an address (studio/devLock.ts).
@@ -296,6 +319,7 @@ export default class BlygPlugin extends Plugin {
       this.keepSettingsCopy();
     }
     setLiveStudioAllowed(this.settings.dev.allowLiveStudio);
+    this.adopter.remember();
     this.settingsLocked = loaded.fromNewerVersion;
     if (this.settingsLocked) {
       new Notice(
@@ -318,6 +342,7 @@ export default class BlygPlugin extends Plugin {
     setLiveStudioAllowed(this.settings.dev.allowLiveStudio);
     if (this.settingsLocked) return;
     this.keepSettingsCopy();
+    this.adopter.remember();
     // Merged into what is on disk, so the other keys of data.json (the published records, which Obsidian Sync may have updated since
     // this device loaded) are kept.
     await this.updateData((data) => void Object.assign(data, this.settings));
