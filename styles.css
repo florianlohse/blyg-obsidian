@@ -967,7 +967,9 @@ button.blyg-daily-link.blyg-correction-note { font-size: inherit; }
 .blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) { padding-top: var(--blyg-sp-2); }
 .blyg-story > button.blyg-story-headline, .blyg-story > button.blyg-story-summary { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .blyg-story > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.5); line-height: 1.15; letter-spacing: -0.01em; }
-.blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.9); line-height: 1.1; }
+/* #363: one hierarchy, the same in every section: a story's headline 1.5, a group's 1.25, a single post's line at the UI size. Only the page's lead (the first story of the front block) is larger. */
+.blyg-story-group > button.blyg-story-headline.blyg-group-headline { font-size: calc(var(--font-text-size, 16px) * 1.25); line-height: 1.22; letter-spacing: -0.005em; }
+.blyg-sections-lead > .blyg-daily-cluster.blyg-story:not(.blyg-story-group):not(.blyg-story + .blyg-story) > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.9); line-height: 1.1; }
 .blyg-story > button.blyg-story-summary { font-family: inherit; font-size: var(--font-text-size, 16px); line-height: 1.5; margin-top: var(--blyg-sp-2); color: var(--text-normal); }
 .blyg-story > .blyg-daily-meta { margin-top: var(--blyg-sp-2); font-style: italic; font-size: var(--font-ui-smaller); letter-spacing: 0.02em; }
 /* Read posts stay where they are, in a muted colour (never opacity or a strike-through, so the text keeps its contrast and stays tappable); a story whose posts are all read has its headline and summary muted too. The hover colour below still wins. */

@@ -617,6 +617,7 @@ export class BlygDailyView extends ItemView {
     const shown = storiesOf(m);
     if (shown.length > 0 || m.mixed.length > 0) {
       const s = this.section(root, TOP_STORIES, postsIn(shown));
+      s.addClass("blyg-sections-lead"); // the plain page's front block is the lead, too
       if (shown.length === 0) s.createDiv({ cls: "blyg-daily-empty", text: "No stories with several posts yet." });
       shown.forEach((c, i) => this.drawCluster(s, c, this.written[i] ?? null));
       const made = this.written.filter((w): w is Written => w !== null);
@@ -840,18 +841,21 @@ export class BlygDailyView extends ItemView {
         if (c) this.drawCluster(box, c, this.written[i] ?? null);
       }
       const lines = sections.find((x) => x.name === sec.name)?.lines ?? {};
+      // Stories first (above), then the groups, then the single posts: the same order in every section (#363). Each tier keeps its own order (a group stands where its first member stood).
+      const grouped = new Set<string>();
+      for (const g of sec.groups) for (const p of g.posts) grouped.add(p.remoteId);
       const groupOf = new Map<string, Drawn["groups"][number]>();
       for (const g of sec.groups) for (const p of g.posts) groupOf.set(p.remoteId, g);
       const drawnGroups = new Set<Drawn["groups"][number]>();
       for (const p of sec.singles) {
         const g = groupOf.get(p.remoteId);
-        if (!g) this.drawSingle(box, p, lines[p.remoteId]);
-        else if (!drawnGroups.has(g)) {
+        if (g && !drawnGroups.has(g)) {
           drawnGroups.add(g);
           this.drawGroup(box, g, lines);
         }
-        placed.add(p.remoteId);
       }
+      for (const p of sec.singles) if (!grouped.has(p.remoteId)) this.drawSingle(box, p, lines[p.remoteId]);
+      for (const p of sec.singles) placed.add(p.remoteId);
     }
     const made = this.written.filter((w): w is Written => w !== null);
     const tail = root.createDiv({ cls: "blyg-daily-section" });
