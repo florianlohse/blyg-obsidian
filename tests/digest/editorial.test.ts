@@ -123,3 +123,78 @@ describe("#362: posts inside Stories and Groups are drawn alike", () => {
     expect(shape(rows(g)[0] as El)).toEqual(shape(rows(st)[0] as El));
   });
 });
+
+describe("#188: one quiet read indicator per item", () => {
+  const marks = (e: El): El[] => e.all().filter((x) => x.cls.has("blyg-readmark"));
+  const own = (e: El): El[] => e.children.filter((x) => x.cls.has("blyg-readmark")); // the card's own mark, not its posts'
+  const card = (root: El, group: boolean): El => root.all().find((e) => e.cls.has("blyg-story") && e.cls.has("blyg-story-group") === group) as El;
+  const single = (root: El): El => root.all().find((e) => e.cls.has("blyg-story-mixed")) as El;
+  const stateOf = (m: El | undefined): string => m?.attrs["data-state"] ?? "";
+  const open = (root: El, group: boolean): El => (card(root, group).all().find((e) => e.cls.has("blyg-story-headline"))?.click(), card(root, group));
+  const toggle = (row: El): void => (row.all().find((e) => e.tag === "button" && e.cls.has("blyg-mark")) as El).click();
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 5));
+
+  it("a story, a group and a single post each carry exactly one indicator of their own, with a name for a screen reader that does not rest on colour", async () => {
+    const { root } = await mount(all, full);
+    for (const item of [card(root, false), card(root, true)]) {
+      expect(own(item)).toHaveLength(1);
+      expect(own(item)[0]?.attrs["role"]).toBe("img");
+      expect(own(item)[0]?.attrs["aria-label"]).toMatch(/unread/i);
+    }
+    expect(marks(single(root))).toHaveLength(1);
+    expect(stateOf(marks(single(root))[0])).toBe("unread");
+    expect(marks(card(root, false))).toHaveLength(1); // folded: nothing doubled
+  });
+  it("the glyph of a single post lies inside its toggle button: one mark, not a mark and a toggle", async () => {
+    const { root } = await mount(all, full);
+    const btn = single(root).all().find((e) => e.tag === "button" && e.cls.has("blyg-mark")) as El;
+    expect(marks(btn)).toHaveLength(1);
+    expect(marks(btn)[0]?.attrs["aria-hidden"]).toBe("true"); // the button names itself ("Mark read"); the glyph is not read twice
+    expect(btn.attrs["aria-pressed"]).toBe("false");
+  });
+  it("a story goes unread, partial, read as its posts are read, and back to partial; the new-post marker keeps following", async () => {
+    const { root, live } = await mount(all, full);
+    const st = open(root, false);
+    const rows = (): El[] => card(root, false).all().filter((e) => e.cls.has("blyg-daily-member"));
+    expect(stateOf(own(st)[0])).toBe("unread");
+    toggle(rows()[0] as El);
+    expect(stateOf(own(card(root, false))[0])).toBe("partial");
+    expect(own(card(root, false))[0]?.attrs["aria-label"]).toMatch(/partly read.*1 of 3/i);
+    expect(stateOf(marks(rows()[0] as El)[0])).toBe("read");
+    expect(stateOf(marks(rows()[1] as El)[0])).toBe("unread");
+    toggle(rows()[1] as El);
+    toggle(rows()[2] as El);
+    expect(stateOf(own(card(root, false))[0])).toBe("read");
+    expect(card(root, false).cls.has("blyg-is-read")).toBe(true);
+    await settle();
+    toggle(rows()[2] as El); // back
+    expect(stateOf(own(card(root, false))[0])).toBe("partial");
+    expect(live.filter((x) => x.readVersion !== null).length).toBeGreaterThan(0);
+  });
+  it("a group follows its posts too, and a reopened page draws the partial state from the list", async () => {
+    const first = await mount(all, full);
+    open(first.root, true);
+    toggle(card(first.root, true).all().find((e) => e.cls.has("blyg-daily-member")) as El);
+    expect(stateOf(own(card(first.root, true))[0])).toBe("partial");
+    const again = await mount(all.map((x) => (x.remoteId === id("g1") ? { ...x, readVersion: 1 } : x)), full);
+    expect(stateOf(own(card(again.root, true))[0])).toBe("partial");
+    expect(own(card(again.root, true))).toHaveLength(1);
+  });
+  it("a single post shows read and unread by its own toggle's glyph, once", async () => {
+    const { root } = await mount(all, full);
+    toggle(single(root));
+    expect(marks(single(root))).toHaveLength(1);
+    expect(stateOf(marks(single(root))[0])).toBe("read");
+    expect(single(root).all().find((e) => e.tag === "button" && e.cls.has("blyg-mark"))?.attrs["aria-pressed"]).toBe("true");
+  });
+});
+
+describe("#188: the style sheet", () => {
+  const css = require("node:fs").readFileSync("styles.css", "utf8") as string;
+  it("no leading disc is put before a headline any more; size and weight are variables; the target stays at 44px", () => {
+    expect(css).not.toMatch(/blyg-story-headline::before/);
+    expect(css).not.toMatch(/blyg-story-line::before/);
+    for (const v of ["--blyg-readmark-size", "--blyg-readmark-ring", "--blyg-readmark-check"]) expect(css).toContain(`${v}:`);
+    expect(css).toMatch(/button\.blyg-mark \{[^}]*min-width: 44px[^}]*min-height: 44px/);
+  });
+});
