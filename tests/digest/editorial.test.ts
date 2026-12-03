@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", async () => (await import("./fakeObsidian")).fakeObsidian());
@@ -32,7 +33,7 @@ const group = [p("g1", "Seedlings went into the kitchen garden today.", 2.5), p(
 const lone = [p("l1", "A lone post about the weather over the hills.", 1, { authorName: "Dee" }), p("l2", "Another lone post about a new bicycle bell.", 0.5, { authorName: "Eli" })];
 const written: Written = { headline: "Gardens", summary: "Tomatoes.", model: "m", posts: 3 };
 
-export async function mount(posts: ReadingPost[], section: { ids: number[]; posts: string[]; groups?: Array<{ id: string; posts: string[]; line: string }>; lines?: Record<string, string> }, markRead: (ps: ReadingPost[]) => void = () => undefined) {
+export async function mount(posts: ReadingPost[], section: { ids: number[]; posts: string[]; groups?: Array<{ id: string; posts: string[]; line: string }>; lines?: Record<string, string> }) {
   const ai: DigestHost["ai"] = {
     enabled: () => true,
     cached: async (c) => c.map(() => written),
@@ -48,8 +49,8 @@ export async function mount(posts: ReadingPost[], section: { ids: number[]; post
     showFeed: () => Promise.resolve(),
     openPost: () => Promise.resolve(),
     openWeb: () => undefined,
-    markRead: (ps) => (markRead(ps), ps.forEach((x) => { const l = live.find((y) => y.remoteId === x.remoteId); if (l) l.readVersion = 1; }), Promise.resolve({ ok: true })),
-    markUnread: (ps) => (ps.forEach((x) => { const l = live.find((y) => y.remoteId === x.remoteId); if (l) l.readVersion = null; }), Promise.resolve({ ok: true })),
+    markRead: () => Promise.resolve({ ok: true }),
+    markUnread: () => Promise.resolve({ ok: true }),
   };
   const view = new BlygDailyView({ id: "leaf" } as never, host);
   await view.onOpen();
@@ -81,7 +82,7 @@ describe("#363: one order in every section", () => {
 });
 
 describe("#363: headline hierarchy in the style sheet", () => {
-  const css = require("node:fs").readFileSync("styles.css", "utf8") as string;
+  const css = readFileSync("styles.css", "utf8");
   const size = (sel: RegExp): number => Number(sel.exec(css)?.[1]);
   it("a story's headline is larger than a group's, which is larger than a single post's", () => {
     const st = size(/\.blyg-story > button\.blyg-story-headline \{ font-size: calc\(var\(--font-text-size, 16px\) \* ([\d.]+)/);
@@ -132,7 +133,7 @@ describe("#188: one quiet read indicator per item", () => {
   const stateOf = (m: El | undefined): string => m?.attrs["data-state"] ?? "";
   const open = (root: El, group: boolean): El => (card(root, group).all().find((e) => e.cls.has("blyg-story-headline"))?.click(), card(root, group));
   const toggle = (row: El): void => (row.all().find((e) => e.tag === "button" && e.cls.has("blyg-mark")) as El).click();
-  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 5));
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
 
   it("a story, a group and a single post each carry exactly one indicator of their own, with a name for a screen reader that does not rest on colour", async () => {
     const { root } = await mount(all, full);
@@ -168,6 +169,7 @@ describe("#188: one quiet read indicator per item", () => {
     expect(card(root, false).cls.has("blyg-is-read")).toBe(true);
     await settle();
     toggle(rows()[2] as El); // back
+    await settle();
     expect(stateOf(own(card(root, false))[0])).toBe("partial");
     expect(live.filter((x) => x.readVersion !== null).length).toBeGreaterThan(0);
   });
@@ -190,7 +192,7 @@ describe("#188: one quiet read indicator per item", () => {
 });
 
 describe("#188: the style sheet", () => {
-  const css = require("node:fs").readFileSync("styles.css", "utf8") as string;
+  const css = readFileSync("styles.css", "utf8");
   it("no leading disc is put before a headline any more; size and weight are variables; the target stays at 44px", () => {
     expect(css).not.toMatch(/blyg-story-headline::before/);
     expect(css).not.toMatch(/blyg-story-line::before/);

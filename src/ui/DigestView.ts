@@ -1,6 +1,6 @@
 // The Daily: today's digest, drawn as a newspaper. Drawing only; what goes where is decided in src/digest.
 // Posts are other people's words: everything is put on the page with createEl({ text }) (textContent), never as HTML, and nothing is written to the vault.
-import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
+import { ItemView, type WorkspaceLeaf } from "obsidian";
 import type { Cluster } from "../digest/cluster";
 import type { Outcome, Written } from "../digest/llm";
 import { leadCount, OTHER_NAME, type Section } from "../digest/sections";
@@ -39,6 +39,7 @@ import type { PageFacts } from "../digest/report";
 import { listFactsOf, postFactsOf } from "../digest/reportFacts";
 import { drawStoryMark, keepSavedMark, storyReadLook } from "./digestStory";
 import type { ShelfFacade, ShelfResult } from "../app/shelfService";
+import { drawGlyph, drawPostStatus, drawStatusMark } from "./readMark";
 import { drawSaving } from "./savingLine";
 import type { ReaderFont } from "./readerFonts";
 
@@ -725,6 +726,7 @@ export class BlygDailyView extends ItemView {
     };
     paintMeta();
     this.readPainters.push(paintMeta);
+    drawStatusMark(card, g.posts, "group", this.readPainters);
     storyReadLook(card, g.posts, this.readPainters);
     for (const p of g.posts) this.seen(p); // folded or not, the group's posts are on the page
     const list = card.createDiv({ cls: "blyg-daily-members" });
@@ -785,10 +787,10 @@ export class BlygDailyView extends ItemView {
       slot.empty();
       const q = this.queue();
       const back = q && this.host.markUnread ? unmarkable(posts) : [];
-      if (!q || (unread.length === 0 && back.length === 0)) return;
+      if (!q || (unread.length === 0 && back.length === 0)) return drawPostStatus(slot, posts); // nothing to toggle: the same mark, as a status
       const read = unread.length === 0; // every post that can be marked is read: the symbol shows it, a tap puts it back
       const btn = slot.createEl("button", { cls: `blyg-mark clickable-icon${read ? " is-read" : ""}`, attr: { "aria-label": read ? "Mark unread" : "Mark read", title: read ? "Read: mark this post unread again" : "Mark this post read", "aria-pressed": String(read) } });
-      setIcon(btn, read ? "check-circle-2" : "circle");
+      drawGlyph(btn, posts);
       btn.addEventListener("click", (e) => {
         e?.stopPropagation?.();
         void (read ? q.enqueueUnread(posts) : q.enqueue(posts));
@@ -946,6 +948,7 @@ export class BlygDailyView extends ItemView {
     drawNewMarker(meta, c.posts, new Set(ai ? ai.fresh ?? [] : added), this.readPainters);
     // Recorded members this device does not hold: one muted line, apart from a withdrawn post (that one is a retraction).
     if (ai && (c.missing ?? 0) > 0) card.createDiv({ cls: "blyg-daily-meta blyg-story-missing", text: `${plural(c.missing ?? 0, "more post", "more posts")} not in your list` });
+    drawStatusMark(card, c.posts, "story", this.readPainters);
     storyReadLook(card, c.posts, this.readPainters); // the story's read look follows its posts; "Mark story read" is the last item of its unfolded list
     const list = card.createDiv({ cls: "blyg-daily-members" });
     const story = c.id ?? c.headline;
