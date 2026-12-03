@@ -200,3 +200,115 @@ describe("#188: the style sheet", () => {
     expect(css).toMatch(/button\.blyg-mark \{[^}]*min-width: 44px[^}]*min-height: 44px/);
   });
 });
+
+// #330 / #331 / #328: Letters first, a legible Contents, one catch-all section. Presentation only: the edition's record and section names are not changed.
+type Sec = { name: string; ids: number[]; posts: string[] };
+async function mountMany(posts: ReadingPost[], sections: Sec[], mentions: unknown[] = []): Promise<{ root: El; sections: Sec[] }> {
+  const ai: DigestHost["ai"] = {
+    enabled: () => true,
+    cached: async (c) => c.map(() => written),
+    cachedSections: async () => sections,
+    write: async () => ({ written: [], status: "ok" }),
+  };
+  const host: DigestHost = {
+    loadList: () => Promise.resolve({ posts: posts.map((x) => ({ ...x })), mentions: mentions as never[], savedAt: NOW }),
+    edition: () => Promise.resolve({ since: NOW - 6 * 3600_000, until: NOW }),
+    ai,
+    font: () => "serif",
+    showFeed: () => Promise.resolve(),
+    openPost: () => Promise.resolve(),
+    openWeb: () => undefined,
+    markRead: () => Promise.resolve({ ok: true }),
+    markUnread: () => Promise.resolve({ ok: true }),
+  };
+  const view = new BlygDailyView({ id: "leaf" } as never, host);
+  await view.onOpen();
+  return { root: (view as unknown as { contentEl: El }).contentEl, sections };
+}
+const stories3 = [...story, ...more("m", "Harbour boats", 5.5), ...more("n", "Library roof", 5.4)];
+const TOPICS: Record<string, string> = { x1: "Mushrooms grow quietly under old oak trees.", x2: "Trains were late again today for everyone.", x3: "A bakery opened near the quiet canal.", x4: "Kayaks drifted slowly beneath the stone bridge.", x5: "Violins rehearsed inside the empty chapel." };
+const loose = (k: string, h: number): ReadingPost => p(k, TOPICS[k] ?? "Unrelated words.", h, { authorName: `Au${k}` });
+const heads = (root: El): string[] => root.all().filter((e) => e.tag === "h3").map((e) => e.text);
+const tocRows = (root: El): Array<[string, string]> => {
+  const names = root.all().filter((e) => e.cls.has("blyg-toc-name")).map((e) => e.text);
+  const counts = root.all().filter((e) => e.cls.has("blyg-toc-count")).map((e) => e.text);
+  return names.map((n, i): [string, string] => [n, counts[i] ?? ""]);
+};
+const at = (root: El, pred: (e: El) => boolean): number => root.all().findIndex(pred);
+const mention = { id: "m1", targetItemId: id("a"), relation: "stub", status: "verified", hidden: false, sourceOrigin: null, sourceId: null, sourcePage: null, sourceAuthorName: "Sam", firstSeen: new Date(NOW - 2 * 3600_000).toISOString() };
+
+describe("#330: Letters sit directly below the masthead, above Contents", () => {
+  it("with sections: Letters, then Contents, then Top stories; the letter keeps its text and opens as before", async () => {
+    const { root } = await mountMany([...stories3, ...lone], [{ name: "Garden", ids: [0, 1, 2], posts: lone.map((x) => x.remoteId) }], [mention]);
+    const letters = at(root, (e) => e.tag === "h3" && e.text === "Letters");
+    const toc = at(root, (e) => e.cls.has("blyg-toc"));
+    const top = at(root, (e) => e.tag === "h3" && e.text === "Top stories");
+    expect(letters).toBeGreaterThan(-1);
+    expect(letters).toBeLessThan(toc);
+    expect(toc).toBeLessThan(top);
+    expect(heads(root).filter((h) => h === "Letters")).toHaveLength(1);
+    expect(root.all().some((e) => e.text.startsWith("Sam "))).toBe(true);
+  });
+  it("on the plain page too; without letters nothing changes", async () => {
+    const plain = await mountMany([...stories3.slice(0, 6), ...lone], [], [mention]);
+    expect(at(plain.root, (e) => e.tag === "h3" && e.text === "Letters")).toBeLessThan(at(plain.root, (e) => e.tag === "h3" && e.text === "Top stories"));
+    const none = await mountMany([...stories3, ...lone], [{ name: "Garden", ids: [0, 1, 2], posts: [] }]);
+    expect(heads(none.root)).not.toContain("Letters");
+  });
+  it("the style sheet gives the Letters block its own quiet look, with no new headline size", () => {
+    const css = readFileSync("styles.css", "utf8");
+    expect(css).toMatch(/\.blyg-letters \{[^}]*background/);
+    expect(css).not.toMatch(/\.blyg-letters h3 \{[^}]*font-size: calc\(var\(--font-text-size, 16px\) \* [2-9]/);
+  });
+});
+
+describe("#331: Contents reads as a navigational overview", () => {
+  const css = readFileSync("styles.css", "utf8");
+  const LONG = "A very long section name about gardens, harbours, libraries and the weather over the hills";
+  it("has a visible title (also when there are few sections), and a long label is kept whole in its row", async () => {
+    const { root } = await mountMany([...stories3, ...lone], [{ name: LONG, ids: [0, 1, 2], posts: lone.map((x) => x.remoteId) }]);
+    expect(root.all().filter((e) => e.cls.has("blyg-toc-title")).map((e) => e.text)).toEqual(["Contents"]);
+    expect(tocRows(root).map(([n]) => n)).toContain(LONG);
+  });
+  it("rows are 44px tall and the name wraps (no clipping, no nowrap) while the count stays on one line", () => {
+    expect(css).toMatch(/button\.blyg-daily-link\.blyg-toc-row \{[^}]*min-height: 44px/);
+    expect(css).toMatch(/\.blyg-toc-name \{[^}]*overflow-wrap: anywhere/);
+    expect(css).not.toMatch(/\.blyg-toc-name \{[^}]*(nowrap|text-overflow)/);
+    expect(css).toMatch(/\.blyg-toc-title \{[^}]*font-size: var\(--font-ui-medium\)/);
+  });
+  it("each entry's count is the posts drawn under its heading; together they are every post once", async () => {
+    const singles = [loose("x1", 1), loose("x2", 1.1), loose("x3", 1.2)];
+    const { root } = await mountMany([...stories3, ...singles], [{ name: "Garden", ids: [0, 1, 2], posts: [singles[0]!.remoteId] }]);
+    const rows = tocRows(root);
+    expect(rows).toEqual([["Top stories", "6 items"], ["Garden", "4 items"], ["Other posts", "2 items"]]);
+    expect(rows.reduce((k, [, c]) => k + Number.parseInt(c, 10), 0)).toBe(stories3.length + singles.length);
+  });
+});
+
+describe("#328: one catch-all section", () => {
+  const singles = [loose("x1", 1), loose("x2", 1.1), loose("x3", 1.2), loose("x4", 1.3), loose("x5", 1.4)];
+  const secs = (): Sec[] => [
+    { name: "Garden", ids: [0, 1, 2], posts: [] },
+    { name: "Other", ids: [], posts: [singles[0]!.remoteId] },
+    { name: "Others", ids: [], posts: [singles[1]!.remoteId] },
+    { name: "Mixed bag", ids: [], posts: [singles[2]!.remoteId] },
+  ]; // x4 and x5 are in no section
+  it("Other, Others, Mixed bag and the posts no section holds are one heading, one Contents entry, every post once", async () => {
+    const { root, sections } = await mountMany([...stories3, ...singles], secs());
+    expect(heads(root).filter((h) => /other|mixed/i.test(h))).toEqual(["Other posts"]);
+    expect(tocRows(root).filter(([n]) => /other|mixed/i.test(n))).toEqual([["Other posts", "5 items"]]);
+    expect(tocRows(root).map(([n]) => n)).toEqual(heads(root));
+    expect(root.all().filter((e) => e.cls.has("blyg-story-mixed"))).toHaveLength(5);
+    expect(tocRows(root).reduce((k, [, c]) => k + Number.parseInt(c, 10), 0)).toBe(stories3.length + singles.length);
+    expect(heads(root).at(-1)).toBe("Other posts"); // last, as "Other" always was
+    expect(sections.map((s) => s.name)).toEqual(["Garden", "Other", "Others", "Mixed bag"]); // the synced record keeps its own names
+  });
+  it("a story no section holds joins the same heading", async () => {
+    const { root } = await mountMany([...stories3, ...singles], [{ name: "Garden", ids: [0, 1], posts: [] }, { name: "Other", ids: [], posts: [singles[0]!.remoteId] }]);
+    expect(tocRows(root)).toEqual([["Top stories", "6 items"], ["Other posts", "8 items"]]); // the third story (3), the single in Other (1), the four in no section
+  });
+  it("no empty catch-all: when every post has a section there is no such heading", async () => {
+    const { root } = await mountMany([...stories3, ...singles.slice(0, 2)], [{ name: "Garden", ids: [0, 1, 2], posts: singles.slice(0, 2).map((x) => x.remoteId) }]);
+    expect(heads(root).filter((h) => /other|mixed/i.test(h))).toEqual([]);
+  });
+});

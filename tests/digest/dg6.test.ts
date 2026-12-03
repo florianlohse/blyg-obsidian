@@ -525,8 +525,8 @@ describe("DG11: the contents are the headings the page draws, in the order drawn
     const toc = contents(root);
     expect(toc.map(([n]) => n)).toEqual(headings(root)); // the same lines in the same order as the headings
     expect(toc[0]).toEqual(["Top stories", "4 items"]); // the lead block: 2 stories of 2 posts; it is the FIRST entry
-    expect(toc.map(([n]) => n)).toContain("Mixed bag");
-    expect(toc.at(-1)).toEqual(["Mixed bag", "1 item"]); // the singles no section holds
+    expect(toc.map(([n]) => n)).not.toContain("Mixed bag");
+    expect(toc.at(-1)).toEqual(["Other posts", "1 item"]); // the singles no section holds: the one catch-all (#328)
     // a section's counter: its stories' posts plus its single posts, equal to what its card says
     const garden = toc.find(([n]) => n === "Garden");
     expect(garden?.[1]).toBe("5 items");
@@ -550,7 +550,7 @@ describe("DG11: the contents are the headings the page draws, in the order drawn
     const root = await mountList({ posts: [lone], mentions: [], savedAt: NOW }, undefined, [sectioned, plain, old]);
     const go = (n: number): void => root.all().filter((e) => cls(e, "blyg-daily-edition"))[n]?.click(); // the n-th entry of the list under the date (0 is today)
     go(1);
-    expect(contents(root)).toEqual([["Garden", "6 items"], ["Other", "2 items"], ["Mixed bag", "1 item"]]); // Garden: 2 + 3 + 1; the story no section holds is under Other; one single is not in any section
+    expect(contents(root)).toEqual([["Garden", "6 items"], ["Other posts", "3 items"]]); // Garden: 2 + 3 + 1; the story no section holds and the single no section holds share the one catch-all (#328)
     expect(contents(root).map(([n]) => n)).toEqual(headings(root));
     go(2);
     expect(contents(root)).toEqual([["Top stories", "2 items"], ["Mixed bag", "1 item"]]);
