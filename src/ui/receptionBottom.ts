@@ -6,7 +6,7 @@ import { drawReceptionRow } from "./receptionView";
 
 /** What the section says about itself: a stable text for the widget to compare and for tests to read. */
 export function receptionTitle(rec: ReceptionPanel): string {
-  return rec.status === "ready" && rec.rows.length > 0 ? `Reception (${rec.rows.length}${rec.incomplete ? "+" : ""})` : "Reception";
+  return rec.status === "ready" && rec.rows.length > 0 ? `BLYG reception (${rec.rows.length}${rec.incomplete ? "+" : ""})` : "BLYG reception";
 }
 
 /** A signature of what the section shows, so a redraw is only made when it changed. */
@@ -15,7 +15,7 @@ export function receptionSignature(rec: ReceptionPanel): string {
 }
 
 export function drawReceptionSection(parent: HTMLElement, rec: ReceptionPanel, now: number): HTMLElement {
-  const box = parent.createDiv({ cls: "blyg-reception-section", attr: { role: "region", "aria-label": "Reception" } });
+  const box = parent.createDiv({ cls: "blyg-reception-section", attr: { role: "region", "aria-label": "BLYG reception" } });
   box.createDiv({ cls: "blyg-reception-title", text: receptionTitle(rec) });
   if (rec.status === "loading") box.createDiv({ cls: "blyg-reception-note", text: "Looking up who quoted this…" });
   else if (rec.status === "failed") box.createDiv({ cls: "blyg-pane-warn", text: "The Studio could not be asked, so nothing is known about who quoted this. It tries again in a minute." });

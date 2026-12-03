@@ -1084,7 +1084,7 @@ body button.blyg-menurow[disabled] { opacity: 0.6; cursor: default; }
 }
 
 /* HK3 Marginalia: the Reception section at the end of a note (editor block widget). */
-.blyg-reception-widget { margin: var(--size-4-4) 0 var(--size-4-8); user-select: text; }
+.blyg-reception-widget { margin: var(--size-4-8) 0 var(--size-4-2); user-select: text; }
 .blyg-reception-section { padding-top: var(--size-4-3); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-medium); }
 .blyg-reception-title { font-weight: var(--nav-item-weight, var(--font-normal)); font-size: var(--nav-item-size, var(--font-ui-small)); color: var(--nav-item-color, var(--text-muted)); } /* G: the same style as the "Linked mentions" heading (Obsidian's own navigation-item variables) */
 .blyg-reception-group { margin-top: var(--size-4-3); color: var(--text-muted); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; }
