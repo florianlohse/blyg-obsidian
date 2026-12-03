@@ -93,3 +93,33 @@ describe("#363: headline hierarchy in the style sheet", () => {
     expect(css).not.toMatch(/blyg-story\):not\(\.blyg-story \+ \.blyg-story\) > button\.blyg-story-headline/);
   });
 });
+
+describe("#362: posts inside Stories and Groups are drawn alike", () => {
+  const unfold = (root: El, cls: string): El => {
+    const pick = (): El => root.all().find((e) => e.cls.has("blyg-story") && (cls === "story" ? !e.cls.has("blyg-story-group") : e.cls.has(cls))) as El;
+    pick().all().find((e) => e.cls.has("blyg-story-headline"))?.click();
+    return pick();
+  };
+  const rows = (card: El): El[] => card.all().filter((e) => e.cls.has("blyg-daily-member"));
+  const shape = (row: El): string[] => row.all().map((e) => `${e.tag}.${[...e.cls].filter((c) => /^blyg-(daily-who|daily-preview|story-line|story-by|mark)$/.test(c)).sort().join(".")}`).filter((x) => !x.endsWith("."));
+  it("a group's posts have the author as headline and their own words under it, like a story's; no bold content line, no 'by' line", async () => {
+    const { root } = await mount(all, { ...full, ids: [0, 1, 2], lines: { [id("g1")]: "Gia on seedlings", [id("g2")]: "Bean shoots" } });
+    const group = root.all().find((e) => e.cls.has("blyg-story-group")) as El;
+    group.all().find((e) => e.cls.has("blyg-group-headline"))?.click();
+    const g = root.all().find((e) => e.cls.has("blyg-story-group")) as El;
+    expect(rows(g)).toHaveLength(3);
+    expect(g.all().filter((e) => e.cls.has("blyg-story-line") || e.cls.has("blyg-story-by"))).toHaveLength(0);
+    for (const r of rows(g)) expect(r.all().filter((e) => e.cls.has("blyg-daily-who"))).toHaveLength(1);
+    // a saved line is reused as the words under the name (nothing new is asked for), with the post's own first words as the honest fallback
+    const previews = rows(g).map((r) => (r.all().find((e) => e.cls.has("blyg-daily-preview")) as El).text);
+    expect(previews).toContain("Seedlings");
+    expect(previews.some((t) => t.startsWith("Netting went over"))).toBe(true);
+  });
+  it("a story's posts and a group's posts have the same row shape", async () => {
+    const { root } = await mount(all, full);
+    const st = unfold(root, "story");
+    const g = unfold(root, "blyg-story-group");
+    expect(rows(st).length).toBeGreaterThan(0);
+    expect(shape(rows(g)[0] as El)).toEqual(shape(rows(st)[0] as El));
+  });
+});

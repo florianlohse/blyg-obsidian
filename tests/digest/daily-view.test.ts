@@ -324,12 +324,12 @@ describe("the Daily view with a same-author group in a section (layout C)", () =
     const { root, opened } = await mount(list(), ai(members3), marking);
     (card(root).all().find((e) => has(e, "blyg-group-headline")) as El).click();
     const g = card(root);
-    const rows = g.all().filter((e) => has(e, "blyg-story-mixed"));
+    const rows = g.all().filter((e) => has(e, "blyg-daily-member")); // #362: the same rows as a story's posts
     expect(rows).toHaveLength(3);
     expect(g.all().map((e) => e.text).filter((t) => t === "by Gia")).toEqual([]); // the author is in the meta line
     const list3 = g.all().find((e) => has(e, "blyg-daily-members")) as unknown as { children: El[] };
     expect(list3.children.at(-1)!.all().some((e) => e.text === "Mark group read")).toBe(true);
-    g.all().filter((e) => has(e, "blyg-story-line"))[0]?.click();
+    g.all().filter((e) => has(e, "blyg-daily-who"))[0]?.click();
     expect(opened).toHaveLength(1);
     expect(members3).toContain(opened[0]);
     // the + folds it again
@@ -351,7 +351,7 @@ describe("the Daily view with a same-author group in a section (layout C)", () =
     const first = await mount(list(), ai(members3));
     (card(first.root).all().find((e) => has(e, "blyg-story-more")) as El).click();
     const again = await mount(list(), ai(members3));
-    expect(card(again.root).all().filter((e) => has(e, "blyg-story-mixed"))).toHaveLength(3);
+    expect(card(again.root).all().filter((e) => has(e, "blyg-daily-member"))).toHaveLength(3);
   });
   it("a group that lost members (fewer than three of them on the page) is drawn as ordinary rows", async () => {
     const { root } = await mount(list(), ai([id("g1"), id("g2"), id("gone")]));
