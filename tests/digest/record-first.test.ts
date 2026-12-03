@@ -330,7 +330,7 @@ describe("record-first page: Refresh and the write path (#335)", () => {
     const f = m.facts();
     const rec = recordFactsOf(await t.d.editions.current());
     const text = digestReport(f, { version: "1", offsetMinutes: 0, deviceLines: [], settings: { useAi: true, autoWrite: true, time: "07:00", model: "m", host: "h" }, consentAt: null, record: rec, runs: [], key: { bytes: null, cap: 200_000 } }, T0);
-    expect(text).not.toMatch(/Writer|Ann\b|lantern|orchard|glacier/i);
+    expect(text).not.toMatch(/Writer\b|Ann\b|lantern|orchard|glacier/i);
     expect(text).toContain("check I1-held");
   });
 });
@@ -586,7 +586,7 @@ describe("stories beyond the front page keep their saved text on the page", () =
     const m = await mount(d, posts);
     expect(headlines(m.root)).toHaveLength(25);
     const c = await checksOf(m, d);
-    expect(c.get("I1-cap")).toMatchObject({ verdict: "ok", detail: "beyond=0 held=0" });
+    expect(c.get("I1-cap")).toMatchObject({ verdict: "ok", detail: "beyond=0 held=0 refreshed=no" });
     expect(c.get("I1-held")?.verdict).toBe("ok");
     expect(prov.requests.length).toBe(sent); // drawing them asks for nothing
     expect(m.facts().stories).toHaveLength(25);

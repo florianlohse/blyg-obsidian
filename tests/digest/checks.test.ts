@@ -172,7 +172,31 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "W-runs", "W-key"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
+  });
+
+  it("I2-writers: the devices that paid on this edition (an observation); more than one says a text may have been paid twice", () => {
+    const l = list(["m1a", "m1b"]);
+    const one = record([recStory(1)], { usageBy: [{ device: "devAaaa", tokens: 900 }] });
+    expect(run(page([pageStory(1)], l), one, l).get("I2-writers")).toEqual({ id: "I2-writers", verdict: "n/a", detail: "devices=1 ids=devA" });
+    const two = record([recStory(1)], { usageBy: [{ device: "devAaaa", tokens: 900 }, { device: "devBbbb", tokens: 400 }] });
+    expect(run(page([pageStory(1)], l), two, l).get("I2-writers")).toMatchObject({ verdict: "n/a", detail: "devices=2 ids=devA,devB paid_twice=possible" });
+    expect(run(page([pageStory(1)], l), record([recStory(1)]), l).get("I2-writers")?.detail).toBe("not known");
+    expect(run(page([], null), null, null).get("I2-writers")?.detail).toBe("no record");
+  });
+
+  it("I5-inputs and I1-cap keep their verdicts and say refreshed=no only when no Refresh has answered on this page", () => {
+    const l = list(["m1a", "m1b"]);
+    const rec = record([recStory(1)]);
+    const before = run(page([pageStory(1)], l, { refreshed: false }), rec, l);
+    expect(before.get("I5-inputs")).toMatchObject({ verdict: "ok" });
+    expect(before.get("I5-inputs")?.detail).toMatch(/ refreshed=no$/);
+    expect(before.get("I1-cap")).toMatchObject({ verdict: "ok", detail: "beyond=0 held=0 refreshed=no" });
+    const after = run(page([pageStory(1)], l, { refreshed: true }), rec, l);
+    expect(after.get("I5-inputs")?.detail).not.toContain("refreshed");
+    expect(after.get("I1-cap")?.detail).toBe("beyond=0 held=0");
+    const missing = run(page([pageStory(1)], list(["m1a"]), { refreshed: false }), rec, list(["m1a"]));
+    expect(missing.get("I5-inputs")?.verdict).toBe("fail");
   });
 });

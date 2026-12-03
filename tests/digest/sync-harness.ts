@@ -110,7 +110,7 @@ export function device(id: string, _label: string, prov: Provider, start: number
   let now = start;
   const local = { store: emptyStore() };
   const sync = new SyncedDigest(disk.fs(), DIR, { id, ...(opts.build !== undefined ? { build: opts.build } : {}) }, () => now, opts.legacy, opts.data?.port(), opts.keyCap);
-  const editions = new Editions({ read: async () => null, write: async () => undefined, sync: { load: () => sync.load(), save: (s) => sync.save(s), ...(opts.hold ? { hold: (id: number) => sync.hold(id) } : {}) }, now: () => now, time: () => opts.time ?? "07:00" });
+  const editions = new Editions({ read: async () => null, write: async () => undefined, sync: { load: () => sync.load(), save: (s, cov) => sync.save(s, cov), ...(opts.hold ? { hold: (id: number) => sync.hold(id) } : {}) }, now: () => now, time: () => opts.time ?? "07:00" });
   const history = new History({ read: async () => null, write: async () => undefined, sync: { list: () => sync.history(), put: (r) => sync.putHistory(r) } });
   const shared = sharedStore(sync, editions, { load: async () => structuredClone(local.store), save: async (s) => void (local.store = structuredClone(s)) });
   const llm: LlmDeps = {

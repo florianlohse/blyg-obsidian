@@ -17,7 +17,7 @@ export interface EditionPorts {
   /** The setting "Digest time", "HH:MM". */
   time: () => string;
   /** The synced store (src/digest/sync): when present it replaces `read`/`write`: every device's files are read and joined, only this device's are written. */
-  sync?: { load: () => Promise<EditionStore>; save: (store: EditionStore) => Promise<void>; hold?: (id: number) => boolean };
+  sync?: { load: () => Promise<EditionStore>; save: (store: EditionStore, coverage?: ReadonlySet<string>) => Promise<void>; hold?: (id: number) => boolean };
 }
 
 export interface EditionInfo {
@@ -53,8 +53,8 @@ export class Editions {
       return parseEditions(null);
     }
   }
-  private async save(store: EditionStore): Promise<void> {
-    if (this.ports.sync) return void (await this.ports.sync.save(store).catch(() => undefined));
+  private async save(store: EditionStore, coverage?: ReadonlySet<string>): Promise<void> {
+    if (this.ports.sync) return void (await this.ports.sync.save(store, coverage).catch(() => undefined));
     await this.ports.write(JSON.stringify(store)).catch(() => undefined);
   }
 
@@ -79,15 +79,15 @@ export class Editions {
     });
   }
 
-  /** Change the current edition's record; saved. */
-  update(id: number, fn: (e: EditionRec) => EditionRec): Promise<void> {
+  /** Change the current edition's record; saved. `coverage`: the post ids the change was made from (a run's view); the synced store leaves what it holds for other posts as it is. */
+  update(id: number, fn: (e: EditionRec) => EditionRec, coverage?: ReadonlySet<string>): Promise<void> {
     return this.queue(async () => {
       const store = await this.load();
       const i = store.editions.findIndex((e) => e.id === id);
       const cur = store.editions[i];
       if (!cur) return;
       store.editions[i] = fn(cur);
-      await this.save(store);
+      await this.save(store, coverage);
     });
   }
 
@@ -152,7 +152,7 @@ export async function keptStories(llm: Pick<LlmDeps, "settings" | "load">, rec: 
 }
 
 /** After "Write the digest": remember per story the text's key and the posts it was written from, and the story's section; per single post its section. */
-export async function rememberWrite(llm: Pick<LlmDeps, "settings">, editions: Editions, id: number, clusters: readonly Cluster[], o: Outcome, singles: readonly ReadingPost[] = [], kept: ReadonlySet<number> = new Set()): Promise<void> {
+export async function rememberWrite(llm: Pick<LlmDeps, "settings">, editions: Editions, id: number, clusters: readonly Cluster[], o: Outcome, singles: readonly ReadingPost[] = [], kept: ReadonlySet<number> = new Set(), coverage?: ReadonlySet<string>): Promise<void> {
   if (o.status !== "ok") return;
   const plan = planClusters(clusters, llm.settings().model.trim(), llm.settings().editor);
   await editions.update(id, (rec) => withPostSections({
@@ -166,7 +166,7 @@ export async function rememberWrite(llm: Pick<LlmDeps, "settings">, editions: Ed
       if (kept.has(i)) return sec ? { ...s, section: sec } : s; // a kept story keeps its text and the posts it was written from; only its section follows the run
       return { ...s, textKey: it.cacheKey, textPosts: c.posts.map((p) => p.remoteId), ...(sec ? { section: sec } : {}) };
     }),
-  }, singles, o.sections));
+  }, singles, o.sections), coverage);
 }
 
 export { recordSections };

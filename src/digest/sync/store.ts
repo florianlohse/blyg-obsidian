@@ -6,7 +6,7 @@ import { hashText, parseStore, type LlmStore } from "../llm";
 import { localDay } from "../budget";
 import { MAX_KEY_BYTES, boundCost, buildPayload, keyOf, readKeys, type CostRegister, type TrimStep } from "./dataKey";
 import type { DataPort } from "./dataPort";
-import { FILE_RE, LOCK_TTL_MS, applyChange, emptyState, fileName, joinAll, lockOf, parseState, projectEdition, projectHistory, setReg, storyIdFor, usedOnDay, type EdState, type Lock } from "./state";
+import { FILE_RE, LOCK_TTL_MS, applyChange, emptyState, fileName, joinAll, lockOf, parseState, projectEdition, projectHistory, setReg, storyIdFor, usageByDevice, usedOnDay, type EdState, type Lock } from "./state";
 
 export interface SyncFs {
   /** The file paths in the folder (not recursive); [] when it does not exist. */
@@ -243,6 +243,10 @@ export class SyncedDigest {
   ownKeyBehind(): boolean {
     return this.keyBehind;
   }
+  /** The devices that paid for AI runs on this edition, and what each paid in tokens (from the synced `usage/<device>` registers). */
+  usageDevices(id: number): Array<{ device: string; tokens: number }> {
+    return usageByDevice(this.snapshot.joined.get(id));
+  }
   /** True when the settings-file transport exists (a key can be written at all). */
   hasKeyTransport(): boolean {
     return this.data !== null && this.data !== undefined;
@@ -322,14 +326,14 @@ export class SyncedDigest {
     return structuredClone(this.loaded); // the caller changes what it gets; `loaded` stays what the changes are measured against
   }
 
-  /** Save what the code changed: only the facts that differ from what `load()` returned become registers of this device's own files. */
-  async save(next: EditionStore): Promise<void> {
+  /** Save what the code changed: only the facts that differ from what `load()` returned become registers of this device's own files. `coverage`: the post ids the change was made from; a clear or replacement for another post is not written (sync/state.ts `applyChange`). */
+  async save(next: EditionStore, coverage?: ReadonlySet<string>): Promise<void> {
     const base = new Map(this.loaded.editions.map((e) => [e.id, e]));
     const counter = this.counter();
     const touched: EdState[] = [];
     for (const e of next.editions) {
       const s = this.stateFor(e.id);
-      if (applyChange(s, base.get(e.id) ?? null, e, counter, localDay(this.now()))) touched.push(s);
+      if (applyChange(s, base.get(e.id) ?? null, e, counter, localDay(this.now()), coverage)) touched.push(s);
     }
     for (const s of touched) await this.persist(s);
     this.snap = this.build([...this.parsedStates()]);

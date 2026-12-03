@@ -96,7 +96,7 @@ export async function writeShared(env: WriteEnv, c: readonly Cluster[], singles:
     const keep = rec ? await keptStories(run, rec, c) : new Map();
     const o = await writeDigest(run, c, { singles, keep, existing: existingSections(rec, c, singles), resort: opts?.resort === true, ...(auto && st ? { confirm: false, gate: (e) => sharedCeilingRefusal(env.settings(), used, e) } : {}) });
     if (rec) {
-      await rememberWrite(run, editions, rec.id, c, o, singles, new Set(keep.keys()));
+      await rememberWrite(run, editions, rec.id, c, o, singles, new Set(keep.keys()), new Set([...singles.map((p) => p.remoteId), ...c.flatMap((x) => x.posts.map((p) => p.remoteId))])); // the posts this run saw
       if (o.status === "ok") {
         if (o.written.some(Boolean)) await editions.update(rec.id, ({ editor: _was, ...e }) => (voice === NEUTRAL ? e : { ...e, editor: voice }));
         if (o.tokens) await editions.update(rec.id, (e) => ({ ...e, usage: addUsage(e.usage, o.tokens ?? 0, o.cost ?? null) }));

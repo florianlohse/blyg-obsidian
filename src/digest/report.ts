@@ -147,6 +147,8 @@ export interface RecordFacts {
   autoBy?: string;
   editor?: string;
   usage?: { tokens: number; cost: number | null };
+  /** The devices that paid for runs on this edition (each device's own usage register); absent: not known. */
+  usageBy?: ReadonlyArray<{ device: string; tokens: number }>;
 }
 
 export interface RunFacts {

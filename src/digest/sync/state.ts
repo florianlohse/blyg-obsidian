@@ -228,9 +228,11 @@ export function setReg(own: EdState, key: string, v: unknown, counter: number): 
  * an older concurrent change of another device is not overridden by accident. Nothing is ever removed (an old key is harmless: only posts that exist are looked up).
  * Returns true if `own` changed.
  */
-export function applyChange(own: EdState, base: EditionRec | null, next: EditionRec, counter: number, day = ""): boolean {
+export function applyChange(own: EdState, base: EditionRec | null, next: EditionRec, counter: number, day = "", coverage?: ReadonlySet<string>): boolean {
   let changed = false;
   const set = (k: string, v: unknown): void => void (changed = setReg(own, k, v, counter) || changed);
+  // A change made from a partial view (`coverage`: the posts it was made from) may fill a gap but never clears or replaces what the edition already says about a post it did not see.
+  const unseen = (post: string): boolean => coverage !== undefined && !coverage.has(post);
   // Only the device that makes an edition (nothing of it was known) claims it; a device that adopts an edition leaves `created` to the one who made it.
   if (!base && !own.created) {
     own.created = { at: next.createdAt, d: own.device };
@@ -244,7 +246,7 @@ export function applyChange(own: EdState, base: EditionRec | null, next: Edition
     if (!was.has(s.id)) set(`story/${s.id}`, 1);
     const b = was.get(s.id);
     for (const p of s.posts) if (placeOf.get(p) !== s.id) set(`place/${p}`, s.id);
-    if (s.section && s.section !== b?.section) set(`sec/${s.id}`, s.section);
+    if (s.section && s.section !== b?.section && !(b?.section !== undefined && [...s.posts, ...(b.posts ?? [])].every(unseen))) set(`sec/${s.id}`, s.section);
     if (s.textKey && (s.textKey !== b?.textKey || JSON.stringify(s.textPosts) !== JSON.stringify(b?.textPosts))) set(`txt/${s.id}`, { key: s.textKey, posts: s.textPosts ?? [] });
   }
   for (const p of next.mixed) if (!placeOf.has(p) && !(base?.mixed ?? []).includes(p)) set(`place/${p}`, "");
@@ -255,9 +257,10 @@ export function applyChange(own: EdState, base: EditionRec | null, next: Edition
     ["pGrp/", next.postGroups, base?.postGroups],
     ["gLine/", next.groupLines, base?.groupLines],
   ];
-  for (const [prefix, n, b] of maps) for (const [k, v] of Object.entries(n ?? {})) if (b?.[k] !== v) set(`${prefix}${k}`, v);
+  const perPost = new Set(["pSec/", "pLine/", "pGrp/"]);
+  for (const [prefix, n, b] of maps) for (const [k, v] of Object.entries(n ?? {})) if (b?.[k] !== v && !(perPost.has(prefix) && b?.[k] !== undefined && unseen(k))) set(`${prefix}${k}`, v);
   // A group a re-sort dissolved: its members' registers are set empty (an empty value reads as absent), so another device does not keep showing it.
-  for (const k of Object.keys(base?.postGroups ?? {})) if (!(k in (next.postGroups ?? {}))) set(`pGrp/${k}`, "");
+  for (const k of Object.keys(base?.postGroups ?? {})) if (!(k in (next.postGroups ?? {})) && !unseen(k)) set(`pGrp/${k}`, "");
   if (next.sections && JSON.stringify(next.sections) !== JSON.stringify(base?.sections)) set("order", next.sections);
   // The automatic attempt: set when it is first made and whenever its value changes later (a failure note); the claimant (`by`) stays the one the base has.
   if (next.auto) {
@@ -278,6 +281,13 @@ export function applyChange(own: EdState, base: EditionRec | null, next: Edition
     set(`usage/${own.device}`, { tokens: Math.max(0, mine.tokens + dt), cost: mine.cost === null || dc === null ? null : Math.max(0, mine.cost + dc), ...(Object.keys(days).length ? { days: Object.fromEntries(Object.entries(days).sort().slice(-3)) } : {}) });
   }
   return changed;
+}
+
+/** The tokens each device paid on this edition (the `usage/<device>` registers of the joined state), devices with none left out. */
+export function usageByDevice(j: EdState | undefined): Array<{ device: string; tokens: number }> {
+  const out: Array<{ device: string; tokens: number }> = [];
+  for (const [k, r] of Object.entries(j?.regs ?? {})) if (k.startsWith("usage/") && isObj(r.v) && fin(r.v.tokens) !== null && (r.v.tokens as number) > 0) out.push({ device: k.slice(6), tokens: r.v.tokens as number });
+  return out.sort((a, b) => (a.device < b.device ? -1 : 1));
 }
 
 /** The device's own usage of this edition is the difference between the sum it wrote and the sum now (the code adds to the sum). */

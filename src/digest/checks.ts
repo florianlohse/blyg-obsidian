@@ -4,7 +4,7 @@ import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
 import { drawable } from "./checkWhy";
 
 export type Verdict = "ok" | "fail" | "n/a";
-export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "W-runs" | "W-key";
+export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "W-runs" | "W-key";
 export interface CheckLine {
   id: CheckId;
   verdict: Verdict;
@@ -25,6 +25,8 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   const held = new Set(list?.ids ?? []);
   const drawn = new Map(page.stories.map((s) => [s.id, s]));
   const out: CheckLine[] = [];
+  // A verdict read before any Refresh has answered on this page is read from the list this device had at start; say so.
+  const noRefresh = page.refreshed ? "" : " refreshed=no";
 
   // I1: saved text stays visible. A recorded story with text and at least one held member must be drawn as a story, with its saved text.
   const withText = (record?.stories ?? []).filter((s) => s.textKey && s.posts.some((p) => held.has(p)));
@@ -38,7 +40,7 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     const beyondAll = (record.stories ?? []).filter((s) => s.textKey && !drawn.has(s.id));
     const beyond = beyondAll.map((s) => s.id);
     const heldBeyond = beyondAll.filter((s) => s.posts.some((p) => held.has(p))).length;
-    out.push(line("I1-cap", beyond.length ? "fail" : "ok", withIds(`beyond=${beyond.length} held=${heldBeyond}`, beyond)));
+    out.push(line("I1-cap", beyond.length ? "fail" : "ok", withIds(`beyond=${beyond.length} held=${heldBeyond}`, beyond) + noRefresh));
   }
   if (!record || !list) out.push(line("I1-lines", "n/a", record ? "no list on this device" : "no record"));
   else {
@@ -48,6 +50,14 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     const need = record.linedIds.filter((p) => singles.has(p) && held.has(p) && can(p));
     const missing = need.filter((p) => !drawnLines.has(p));
     out.push(line("I1-lines", missing.length ? "fail" : "ok", withIds(`checked=${need.length} missing=${missing.length}`, missing)));
+  }
+
+  // I2: paid text is never replaced because of absence. Tests cover one device; across devices, a key that arrives late lets a second device write and its text wins the join. An observation: the devices that paid on this edition.
+  if (!record) out.push(line("I2-writers", "n/a", "no record"));
+  else if (!record.usageBy) out.push(line("I2-writers", "n/a", "not known"));
+  else {
+    const who = record.usageBy.map((u) => u.device.slice(0, 4));
+    out.push(line("I2-writers", "n/a", `devices=${who.length}${who.length ? ` ids=${who.join(",")}` : ""}${who.length > 1 ? " paid_twice=possible" : ""}`));
   }
 
   // I4: the section vocabulary. The names drawn come from the record's order, and there are at most seven.
@@ -77,7 +87,7 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     const recorded = new Set([...record.stories.flatMap((s) => s.posts), ...record.singleIds]);
     const missing = [...recorded].filter((p) => !held.has(p));
     const reach = list.oldestObservedAt === null ? "oldest_minus_since_h=none" : `oldest_minus_since_h=${Math.round(((list.oldestObservedAt - page.since) / 3600_000) * 10) / 10}`;
-    out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap && (list.oldestObservedAt === null || list.oldestObservedAt > page.since) ? "yes" : "no"} ${reach}`));
+    out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap && (list.oldestObservedAt === null || list.oldestObservedAt > page.since) ? "yes" : "no"} ${reach}${noRefresh}`));
   }
 
   // I6: a change of another device seen after the read the last paint drew from was never drawn (a paint that finished after the change but read before it is stale).
