@@ -3,7 +3,7 @@
 import type { PastEdition } from "../digest/history";
 import { authorOf } from "../digest/storyMeta";
 import type { ReadingPost } from "../studio/reading";
-import { byLine, topicOf } from "../digest/singleLine";
+import { byLine, pastLine, topicOf } from "../digest/singleLine";
 import { drawToc, type TocEntry } from "./DigestToc";
 import { addStoryMark } from "./storyOpen";
 import { CATCH_ALL, isCatchAll } from "../digest/catchAll";
@@ -104,7 +104,9 @@ export function drawPast(root: HTMLElement, rec: PastEdition, byId: ReadonlyMap<
       if (text) main.createDiv({ cls: "blyg-story-by", text: byLine(p) });
       r.addEventListener("click", () => open(p));
     } else {
-      main.createDiv({ cls: "blyg-daily-who", text: line ?? rec.who[id] ?? "A post" });
+      const gone = pastLine(line, rec.who[id]); // the topic as the headline and the author below it, as for a post still held
+      main.createDiv({ cls: "blyg-daily-who", text: gone.head });
+      if (gone.by) main.createDiv({ cls: "blyg-story-by", text: gone.by });
       main.createDiv({ cls: "blyg-daily-meta blyg-past-gone", text: `(${NOT_IN_LIST})` });
     }
     return 1;

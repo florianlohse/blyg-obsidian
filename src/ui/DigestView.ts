@@ -16,6 +16,7 @@ import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
 import { byLine, contentLine, topicOf } from "../digest/singleLine";
+import { isImageOnly } from "../digest/quotes";
 import { markable, realSleep, unmarkable, sharedMarks, watchMarks, type MarkQueue } from "../digest/markQueue";
 import { forgetScroll, recalledScroll, rememberScroll, scrollKey, setStoryUnfolded, storyUnfolded, takeJump } from "../digest/scrollMemory";
 import { CATCH_ALL, mergeCatchAll } from "../digest/catchAll";
@@ -342,6 +343,7 @@ export class BlygDailyView extends ItemView {
       stories: (m ? storiesOf(m) : []).map((c, i) => ({ id: c.id ?? "", held: c.posts.length, heldIds: c.posts.map((p) => p.remoteId), fresh: this.written[i]?.fresh?.length ?? 0, written: this.written[i] != null, headline: this.written[i]?.headline ?? "", section: secOf(i) })),
       singles: m?.mixed.length ?? 0,
       catchAllHeadings: this.toc.filter((t) => t.name === CATCH_ALL).length,
+      imageOnly: { singles: (m?.mixed ?? []).filter(isImageOnly).length, inStories: (m ? storiesOf(m) : []).reduce((k, c) => k + c.posts.filter(isImageOnly).length, 0) },
       letters: m?.letters.length ?? 0,
       corrections: m?.corrections.length ?? 0,
       retractions: m?.retractions.length ?? 0,

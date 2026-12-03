@@ -2,7 +2,6 @@
 // Invented names and example.com addresses only.
 import { describe, expect, it } from "vitest";
 import { clusterPosts } from "../../src/digest/cluster";
-import { digestChecks } from "../../src/digest/checks";
 import { contentLine, pastLine } from "../../src/digest/singleLine";
 import { isImageOnly } from "../../src/digest/quotes";
 import { MAX_LINE_CHARS, plainLine } from "../../src/digest/sections";

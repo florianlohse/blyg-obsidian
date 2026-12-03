@@ -7,6 +7,7 @@ import { graphemePrefix } from "../core/textContent";
 import type { ReadingPost } from "../studio/reading";
 import { API_VERSION, authorAttr, hashText, CutOffError, LlmError, neutralise, normaliseEndpoint, plain, answerText, type DigestAiSettings } from "./llm";
 import { ownWords } from "./quotes";
+import { cutAtBoundary } from "./truncate";
 import { authorKey, authorOf } from "./storyMeta";
 
 /** Raise when the prompt or the answer format changes: old cached sections no longer apply. */
@@ -222,7 +223,7 @@ export function plainLine(raw: unknown, author: string): string {
   const t = plain(raw, 300).replace(/[*_#`~|>\\"“”„«»]/g, " ").replace(/\s+/g, " ").trim();
   const name = graphemePrefix(neutralise(author).replace(/["'&`]/g, " ").replace(/\s+/g, " ").trim(), 60);
   if (name === "" || URLISH.test(t) || !t.startsWith(`${name} on `) || t.length <= name.length + 4) return "";
-  return t.length <= MAX_LINE_CHARS ? t : cutWords(t, MAX_LINE_CHARS);
+  return t.length <= MAX_LINE_CHARS ? t : cutAtBoundary(t, MAX_LINE_CHARS - 1); // a cut line ends in "…" (never mid-phrase without a sign); the one character is the room for it
 }
 
 /** What became of one group the answer proposed, for the event log. `positions` are 1-based as in the request; `verdict` is "accepted" or the reason it was refused. */

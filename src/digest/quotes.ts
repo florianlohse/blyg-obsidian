@@ -26,3 +26,8 @@ export function ownWords(post: ReadingPost): string {
   const without = plainTextFromHtml(post.contentHtml.replace(TRANSCLUSION, " "));
   return without !== "" ? without : plainTextFromHtml(post.contentHtml);
 }
+
+/** A post that is only pictures: no words of its own (a quote's words count as words) and at least one image. Pure; nothing is loaded, the markup is only read. */
+export function isImageOnly(post: ReadingPost): boolean {
+  return ownWords(post) === "" && /<img\b/i.test(post.contentHtml);
+}

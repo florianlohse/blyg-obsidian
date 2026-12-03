@@ -107,6 +107,8 @@ export interface PageFacts {
   coverage?: "complete" | "incomplete" | "none";
   /** How many catch-all headings ("Other posts" and its older names) the page drew: at most one (#328). Absent in an older fixture. */
   catchAllHeadings?: number;
+  /** Posts of the page that are only pictures (#352): single rows and story members; each is drawn and counted like any post, labelled "Image post". Absent in an older fixture. */
+  imageOnly?: { singles: number; inStories: number };
   /** The ids of the single posts whose line (the model's) is drawn. */
   drawnLines: readonly string[];
   /** Where each post was drawn (`section:<name>`, `group:<id>`, `mixed`, `story:<id>`), for the "why" of a failing check (src/digest/checkWhy.ts). Absent in an older fixture. */
