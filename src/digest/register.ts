@@ -26,7 +26,7 @@ import { TextModal } from "../ui/TextModal";
 import { emptyStore, parseStore, type LlmDeps, type LlmStore } from "./llm";
 import { History } from "./history";
 import { ChangeNotes, type NoteDeps } from "./changeNotes";
-import { autoDue } from "./autoWrite";
+import { autoDue, keyUsable } from "./autoWrite";
 import { createDigestRefresh, type DigestReader } from "../app/readerRefresh";
 import { noteDigestRead } from "../app/sessionList";
 import { openFeedFor } from "../ui/readerVisitFilter";
@@ -111,14 +111,14 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     },
   };
   const meId = deviceId(local, (n) => crypto.getRandomValues(new Uint8Array(n)));
-  const me = { id: meId };
+  const me = { id: meId, build: plugin.manifest.version };
   const readJson = async (p: string): Promise<unknown> => ((await adapter.exists(p)) ? (JSON.parse(await adapter.read(p)) as unknown) : null);
   const sync = new SyncedDigest(fs, normalizePath(`${base()}/digest`), me, () => Date.now(), {
     editions: () => readJson(normalizePath(`${base()}/digest-editions.json`)),
     history: () => readJson(normalizePath(`${base()}/digest-history.json`)),
     entries: async () => (await loadLocal()).entries,
   }, deps.data ? dataPort(deps.data) : undefined);
-  setSyncCheck(async () => ({ devices: await sync.devicesSeen(), ownKeyBytes: sync.ownKeyBytes() }));
+  setSyncCheck(async () => ({ devices: await sync.devicesSeen(), ownKeyBytes: sync.ownKeyBytes(), ownBuild: plugin.manifest.version }));
   const storePath = (): string => normalizePath(`${plugin.manifest.dir ?? `${plugin.app.vault.configDir}/plugins/${plugin.manifest.id}`}/digest-ai.json`);
   const loadLocal = async (): Promise<LlmStore> => {
     try {
@@ -197,7 +197,9 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
             },
             autoDue: async (c) => {
               const st = await loadStore();
-              return editions.claimAuto((rec) => autoDue(llmSettings(), rec, st, c.length));
+              // Only a device that can send claims the edition's one automatic attempt (a keyless device would use it up for the others); the claim names this device.
+              const canSend = keyUsable(llm.getKey());
+              return editions.claimAuto((rec) => autoDue(llmSettings(), rec, st, c.length, canSend), meId);
             },
             write: (c, singles, opts) => writeShared({ llm, settings: llmSettings, editions, history, sync, now: () => Date.now(), voiceOf: (rec) => editorIdFor(rec), withVoice: withEditor }, c, singles, opts),
           },
@@ -320,7 +322,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       version: plugin.manifest.version,
       offsetMinutes: -new Date().getTimezoneOffset(),
       key: keyFactsOf(sync, MAX_KEY_BYTES, rec?.id ?? null),
-      deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes()),
+      deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes(), plugin.manifest.version),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,
       record: recordFactsOf(rec),

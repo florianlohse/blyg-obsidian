@@ -146,7 +146,7 @@ describe("two devices through data.json only", () => {
     const seen = await b.sync.devicesSeen();
     expect(seen.map((d) => [d.device, d.mine, d.via])).toEqual([["devBbbb", true, ["folder", "settings"]], ["devAaaa", false, ["settings"]]]);
     const lines = checkLines(seen, b.sync.ownKeyBytes());
-    expect(lines.join("\n")).toMatch(/Another device devA · via settings file/);
+    expect(lines.join("\n")).toMatch(/Another device devA · build unknown · via settings file/);
     expect(lines.join("\n")).toMatch(/This device's key in the settings file: \d+\.\d KB/);
     expect(lines.join("\n")).not.toMatch(/No other device/);
   });

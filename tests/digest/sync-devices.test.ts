@@ -363,7 +363,7 @@ describe("the Sync check (DG17)", () => {
     const a = device("devA", "iPhone", prov, T0);
     const b = device("devB", "iPad", prov, T0 + 3600_000);
     expect((await a.sync.devicesSeen()).map((d) => [d.mine, d.newestEdition])).toEqual([[true, null]]);
-    expect(checkLines(await a.sync.devicesSeen())).toEqual([expect.stringMatching(/^This device · nothing seen yet · newest edition none yet · file none yet$/), "This device's key in the settings file: not written yet.", "No other device's files seen yet."]);
+    expect(checkLines(await a.sync.devicesSeen())).toEqual([expect.stringMatching(/^This device · build unknown · nothing seen yet · newest edition none yet · file none yet$/), "This device's key in the settings file: not written yet.", "No other device's files seen yet."]);
     const ia = await a.editions.open(w.items);
     expect(checkLines(await a.sync.devicesSeen()).at(-1)).toBe("No other device's files seen yet.");
     ship(a, b);
@@ -374,7 +374,7 @@ describe("the Sync check (DG17)", () => {
     const lines = checkLines(seen);
     expect(lines.length).toBe(3); // two devices and the line about this device's key
     expect(lines[0]).toMatch(/^This device/);
-    expect(lines[1]).toMatch(/^Another device devA · via digest folder · newest edition .+ · file .+/);
+    expect(lines[1]).toMatch(/^Another device devA · build unknown · via digest folder · newest edition .+ · file .+/);
     expect(lines.join("\n")).not.toMatch(/No other device/);
   });
 });

@@ -43,6 +43,8 @@ export interface DeviceSeen {
   /** For a key in the settings file: when this device first read this version of it from disk, and when it last read the file at all (null: not seen there). Tells a late Sync from a missed read. */
   firstRead: number | null;
   lastRead: number | null;
+  /** The plugin build the device's key in the settings file says it was written by; null: not known (no key seen, or a key of an older build). */
+  build: string | null;
 }
 
 export interface SyncInfo {
@@ -73,7 +75,7 @@ export class SyncedDigest {
   private migrated = false;
   /** What the other devices' keys in data.json held at the last read (and this device's own, read back): joined with the folder files. */
   private dataStates: EdState[] = [];
-  private keyInfo = new Map<string, { at: number; bytes: number; ids: number[]; registers: number[]; sizes: number[] }>();
+  private keyInfo = new Map<string, { at: number; bytes: number; ids: number[]; registers: number[]; sizes: number[]; build: string | null }>();
   /** Per device, the version (`at`) of its key last read and when this device first read that version; and when data.json was last read successfully. */
   private keySeen = new Map<string, { at: number; first: number }>();
   private dataReadAt: number | null = null;
@@ -88,7 +90,7 @@ export class SyncedDigest {
   constructor(
     private readonly fs: SyncFs,
     private readonly dir: string,
-    private readonly me: { id: string },
+    private readonly me: { id: string; /** The plugin's version, written into this device's key. */ build?: string },
     private readonly now: () => number,
     private readonly legacy?: LegacyPorts,
     /** The second transport: this device's key in data.json and the other devices' keys. Absent: the folder only. */
@@ -153,7 +155,7 @@ export class SyncedDigest {
     this.dataReadAt = now;
     for (const k of keys) if (this.keySeen.get(k.device)?.at !== k.at) this.keySeen.set(k.device, { at: k.at, first: now });
     this.dataStates = keys.flatMap((k) => k.states);
-    this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id), registers: k.states.map((s) => Object.keys(s.regs).length), sizes: k.editionBytes }]));
+    this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id), registers: k.states.map((s) => Object.keys(s.regs).length), sizes: k.editionBytes, build: k.build }]));
     this.costs = new Map(keys.map((k) => [k.device, k.cost]));
     const mine = this.costs.get(this.me.id);
     if (mine) for (const [d, n] of Object.entries(mine)) this.ownCost[d] = Math.max(this.ownCost[d] ?? 0, n); // what was written is never lost to a read that is older than the last addition
@@ -171,7 +173,7 @@ export class SyncedDigest {
     if (!this.data) return Promise.resolve();
     if (this.keyWrite) return ((this.keyAgain = true), this.keyWrite); // a change made while a write runs is written right after it
     const once = async (): Promise<void> => {
-      const built = buildPayload([...this.own.values()], this.me.id, this.ownCost, this.keyCap);
+      const built = buildPayload([...this.own.values()], this.me.id, this.ownCost, this.keyCap, this.me.build);
       if (!built) return void ((this.keyBehind = this.own.size > 0), (this.keyTrim = null)); // even the newest edition alone is over the cap: an older key stays on disk, and the report says so
       const disk = await this.data?.read();
       if (!disk) return; // damaged or mid-write: not written now
@@ -436,15 +438,15 @@ export class SyncedDigest {
     const at = (device: string, id: number | null, modified: number | null, via: "settings" | "folder"): void => {
       const cur = by.get(device);
       const reads = via === "settings" ? { firstRead: this.keySeen.get(device)?.first ?? null, lastRead: this.dataReadAt } : { firstRead: null, lastRead: null };
-      if (!cur) return void by.set(device, { device, newestEdition: id, modified, mine: device === this.me.id, via: [via], ...reads });
-      if (via === "settings") Object.assign(cur, reads);
+      if (!cur) return void by.set(device, { device, newestEdition: id, modified, mine: device === this.me.id, via: [via], ...reads, build: via === "settings" ? (this.keyInfo.get(device)?.build ?? null) : null });
+      if (via === "settings") Object.assign(cur, reads, { build: this.keyInfo.get(device)?.build ?? null });
       cur.newestEdition = id === null ? cur.newestEdition : Math.max(cur.newestEdition ?? 0, id);
       cur.modified = modified === null ? cur.modified : Math.max(cur.modified ?? 0, modified);
       if (!cur.via.includes(via)) cur.via.push(via);
     };
     for (const v of this.parsed.values()) if (v.state) at(v.state.device, v.state.id, v.mtime, "folder");
     for (const [device, k] of this.keyInfo) at(device, k.ids.length > 0 ? Math.max(...k.ids) : null, k.at || null, "settings");
-    if (!by.has(this.me.id)) by.set(this.me.id, { device: this.me.id, newestEdition: null, modified: null, mine: true, via: [], firstRead: null, lastRead: null });
+    if (!by.has(this.me.id)) by.set(this.me.id, { device: this.me.id, newestEdition: null, modified: null, mine: true, via: [], firstRead: null, lastRead: null, build: null });
     return [...by.values()].sort((a, b) => Number(b.mine) - Number(a.mine) || (b.modified ?? 0) - (a.modified ?? 0));
   }
 

@@ -7,7 +7,7 @@
 //   - every other fact is a register under a key such as `place/<post id>` (which story a post is in, "" = Mixed bag), `sec/<story id>`, `txt/<story id>`, `pSec/<post id>`,
 //     `pLine/<post id>`, `about/<section>`, `order`, `auto`, `lock`, `usage/<device>` (each device sums its own, so adding up never double counts), `hist`, `ai/<key>`, `sx/<key>`.
 // Names, ids and the AI's own texts only: never a post body. Story ids come from CONTENT (`storyIdFor`), not from a counter, so two devices name one story alike.
-import type { EditionRec, StoryRec } from "../edition";
+import { autoOf, type EditionRec, type StoryRec } from "../edition";
 import { hashText } from "../llm";
 import { parseHistory, type PastEdition } from "../history";
 import { localDay } from "../budget";
@@ -184,7 +184,7 @@ export function projectEdition(j: EdState): EditionRec | null {
     seen: { ...j.posts },
     ...(typeof ed === "string" && /^[a-z0-9-]{1,40}$/.test(ed) ? { editor: ed } : {}),
     ...(win === WINDOW_BY_CREATED ? { win: WINDOW_BY_CREATED } : {}),
-    ...(au !== undefined && au !== null && isObj(au) ? { auto: typeof au.note === "string" ? { note: au.note.slice(0, 200) } : {} } : {}),
+    ...(au !== undefined && au !== null && isObj(au) ? { auto: autoOf(au) } : {}),
     ...(used ? { usage: { tokens, cost } } : {}),
     ...(Object.keys(postSections).length ? { postSections } : {}),
     ...(names.length ? { sections: names } : {}),

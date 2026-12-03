@@ -125,14 +125,14 @@ describe("automatic write: when it is due (pure rules)", () => {
   const store = (host = "api.example.com"): LlmStore => ({ ...emptyStore(), consent: { host, model: "m", at: 1 } });
   const s = { useAi: true, autoWrite: true, endpoint: "https://api.example.com", dailyTokenCeiling: 2_000_000 };
   it("is due only with every condition", () => {
-    expect(autoDue(s, rec(), store(), 1)).toBe(true);
-    expect(autoDue({ ...s, autoWrite: false }, rec(), store(), 1)).toBe(false); // setting off
-    expect(autoDue({ ...s, useAi: false }, rec(), store(), 1)).toBe(false); // AI off
-    expect(autoDue(s, rec(), emptyStore(), 1)).toBe(false); // no consent
-    expect(autoDue(s, rec(), store("other.example.com"), 1)).toBe(false); // consent for another host
-    expect(autoDue(s, rec(), store(), 0)).toBe(false); // no story to write
-    expect(autoDue(s, null, store(), 1)).toBe(false);
-    expect(autoDue(s, rec({ stories: [{ id: "s1", posts: [], textKey: "k" }] }), store(), 1)).toBe(false); // already written by hand: updates stay manual
+    expect(autoDue(s, rec(), store(), 1, true)).toBe(true);
+    expect(autoDue({ ...s, autoWrite: false }, rec(), store(), 1, true)).toBe(false); // setting off
+    expect(autoDue({ ...s, useAi: false }, rec(), store(), 1, true)).toBe(false); // AI off
+    expect(autoDue(s, rec(), emptyStore(), 1, true)).toBe(false); // no consent
+    expect(autoDue(s, rec(), store("other.example.com"), 1, true)).toBe(false); // consent for another host
+    expect(autoDue(s, rec(), store(), 0, true)).toBe(false); // no story to write
+    expect(autoDue(s, null, store(), 1, true)).toBe(false);
+    expect(autoDue(s, rec({ stories: [{ id: "s1", posts: [], textKey: "k" }] }), store(), 1, true)).toBe(false); // already written by hand: updates stay manual
   });
   it("the ceiling is enforced for automatic runs and counts today's tally", () => {
     const st = { ...store(), tally: addTokens(null, NOW, 1_900_000) };

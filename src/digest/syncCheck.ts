@@ -5,6 +5,8 @@ export interface SyncCheckResult {
   devices: DeviceSeen[];
   /** The size of this device's own key in data.json (bytes); null: none yet. */
   ownKeyBytes: number | null;
+  /** This device's plugin version, so the lines can mark a device on an older build. */
+  ownBuild: string | null;
 }
 export type SyncCheck = () => Promise<SyncCheckResult>;
 let check: SyncCheck | null = null;

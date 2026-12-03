@@ -12,9 +12,15 @@ export interface AutoSettings {
   dailyTokenCeiling: number;
 }
 
-/** Is an automatic write due now? True only if nothing speaks against it. Nothing is sent and nothing asked here. */
-export function autoDue(s: AutoSettings, rec: EditionRec | null, store: LlmStore, storyCount: number): boolean {
-  if (!s.useAi || !s.autoWrite || !rec || rec.auto || storyCount === 0) return false;
+/** True when this device has a usable AI key (the keychain gave a non-blank value). */
+export const keyUsable = (key: string | null): boolean => (key ?? "").trim() !== "";
+
+/**
+ * Is an automatic write due now? True only if nothing speaks against it. Nothing is sent and nothing asked here. `hasKey`: this device can send (a key is set): the edition's one
+ * automatic attempt is claimed only by a device that can use it, so a device without a key can never use it up for the others.
+ */
+export function autoDue(s: AutoSettings, rec: EditionRec | null, store: LlmStore, storyCount: number, hasKey: boolean): boolean {
+  if (!s.useAi || !s.autoWrite || !hasKey || !rec || rec.auto || storyCount === 0) return false;
   const host = normaliseEndpoint(s.endpoint)?.host;
   if (!host || store.consent?.host !== host) return false; // no consent: never automatic, and never asked for automatically
   if (rec.sections || rec.stories.some((x) => x.textKey)) return false; // already written (by hand): later updates stay manual

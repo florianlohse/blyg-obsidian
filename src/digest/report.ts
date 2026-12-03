@@ -143,6 +143,8 @@ export interface RecordFacts {
   groupOf?: Readonly<Record<string, string>>;
   order: readonly string[];
   auto?: string;
+  /** The device that made the automatic attempt (its id; the report shows four characters). Absent: not known (a claim of an older build). */
+  autoBy?: string;
   editor?: string;
   usage?: { tokens: number; cost: number | null };
 }
@@ -213,7 +215,7 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   if (!rec) out.push("  none");
   else {
     out.push(`  edition ${when(rec.id)} (id ${rec.id}) · made ${when(rec.createdAt)} · stories ${rec.stories.length} (${rec.stories.filter((s) => s.textKey).length} with text) · single posts ${rec.singles} (${rec.singlesSectioned} with a section, ${rec.singlesLined} with a line)`);
-    out.push(`  section order: ${rec.order.length ? rec.order.join(" | ") : "(none)"} · automatic attempt: ${rec.auto === undefined ? "not tried" : rec.auto || "tried"} · voice: ${rec.editor ?? "plain"} · usage: ${rec.usage ? `${rec.usage.tokens} tokens, ${rec.usage.cost === null ? "cost unknown" : `about $${rec.usage.cost.toFixed(4)}`}` : "none"}`);
+    out.push(`  section order: ${rec.order.length ? rec.order.join(" | ") : "(none)"} · automatic attempt${rec.autoBy ? ` by ${rec.autoBy.slice(0, 4)}` : ""}: ${rec.auto === undefined ? "not tried" : rec.auto || "tried"} · voice: ${rec.editor ?? "plain"} · usage: ${rec.usage ? `${rec.usage.tokens} tokens, ${rec.usage.cost === null ? "cost unknown" : `about $${rec.usage.cost.toFixed(4)}`}` : "none"}`);
   }
   out.push("");
 
