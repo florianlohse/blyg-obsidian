@@ -47,7 +47,13 @@ export interface KeyPayload {
   editions: EdState[];
   /** The cost register of this device (absent while it is empty). */
   cost?: CostRegister;
+  /** The plugin build that wrote this key (its version string); absent in a key of an older build. Lets the report say which devices still run an older one. */
+  build?: string;
 }
+
+const BUILD_RE = /^[0-9A-Za-z.+-]{1,40}$/;
+/** A build string as read from a key: only a plain version-like string; anything else is "unknown" (null). */
+export const parseBuild = (raw: unknown): string | null => (typeof raw === "string" && BUILD_RE.test(raw) ? raw : null);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -68,7 +74,8 @@ const isStr = (v: unknown): v is string => typeof v === "string";
  *   lines      the single posts' lines and the sections' bylines (`pLine/`, `about/`): backfilled by a later write;
  *   placement  the single posts' sections and groups (`pSec/`, `pGrp/`, `gLine/`): they show in the Mixed bag until the device has the full state;
  *   singles    the single posts themselves (their `place/` and first-seen time): the adopting device finds them in its own list; only stories and their members stay;
- *   marker     the stories and their texts too: what stays says that the edition exists (its id, creator, window rule, order, usage), so no other device makes its own.
+ *   marker     the stories and their texts too: what stays says that the edition exists (its id, creator, window rule, order, usage) and that its one automatic attempt was made (`auto`) and who
+ *              holds the write (`lock`), so no other device makes its own edition or pays for the texts again.
  */
 export function trimState(s: EdState, step: TrimStep): EdState {
   const at = TRIM_STEPS.indexOf(step) + 1;
@@ -89,7 +96,7 @@ export function trimState(s: EdState, step: TrimStep): EdState {
   }
   if (at >= 5) {
     posts = {};
-    drop((k) => k !== "win" && k !== "editor" && k !== "order" && !k.startsWith("usage/"));
+    drop((k) => k !== "win" && k !== "editor" && k !== "order" && k !== "auto" && k !== "lock" && !k.startsWith("usage/"));
   }
   return { ...s, posts, regs };
 }
@@ -99,11 +106,11 @@ export function trimState(s: EdState, step: TrimStep): EdState {
  * device's own files. An edition over the limit is trimmed step by step (`TRIM_STEPS`), only as far as needed; `trim` says how far (null: not at all). The story texts are kept until the last
  * step, the marker. null: even the marker does not fit (nothing to carry, or a limit below a few hundred bytes); the folder files still carry the edition.
  */
-export function buildPayload(own: readonly EdState[], device: string, cost: CostRegister = {}, cap: number = MAX_KEY_BYTES): { payload: KeyPayload; bytes: number; trim: TrimStep | null } | null {
+export function buildPayload(own: readonly EdState[], device: string, cost: CostRegister = {}, cap: number = MAX_KEY_BYTES, build?: string): { payload: KeyPayload; bytes: number; trim: TrimStep | null } | null {
   const newest = [...own].filter((s) => s.device === device).sort((a, b) => b.id - a.id).slice(0, KEY_EDITIONS).map(strip).map((s) => without(s, (k) => k === "hist"));
   if (newest.length === 0) return null;
   const reg = boundCost(cost);
-  const make = (eds: EdState[]): KeyPayload => ({ v: 1, device, at: Math.max(...eds.map((e) => e.at)), editions: eds, ...(Object.keys(reg).length > 0 ? { cost: reg } : {}) });
+  const make = (eds: EdState[]): KeyPayload => ({ v: 1, device, at: Math.max(...eds.map((e) => e.at)), editions: eds, ...(Object.keys(reg).length > 0 ? { cost: reg } : {}), ...(build !== undefined && parseBuild(build) !== null ? { build } : {}) });
   const size = (p: KeyPayload): number => JSON.stringify(p).length;
   for (const step of [null, ...TRIM_STEPS]) {
     const eds = step === null ? newest : newest.map((s) => trimState(s, step));
@@ -122,6 +129,8 @@ export interface KeyRead {
   editionBytes: number[];
   /** This device's cost register; null when the key holds one that cannot be read. */
   cost: CostRegister | null;
+  /** The plugin build that wrote the key; null: the key does not say (a key of an older build). */
+  build: string | null;
 }
 
 /** Every device's key found in the parsed data.json (this device's too). Keys that do not parse are ignored here (and kept untouched when writing). */
@@ -139,7 +148,7 @@ export function readKeys(data: Record<string, unknown>): KeyRead[] {
         editionBytes.push(text.length);
       }
     }
-    out.push({ device: v.device, at: typeof v.at === "number" && Number.isFinite(v.at) ? v.at : 0, bytes: JSON.stringify(v).length, states, editionBytes, cost: parseCost(v.cost) });
+    out.push({ device: v.device, at: typeof v.at === "number" && Number.isFinite(v.at) ? v.at : 0, bytes: JSON.stringify(v).length, states, editionBytes, cost: parseCost(v.cost), build: parseBuild(v.build) });
   }
   return out;
 }

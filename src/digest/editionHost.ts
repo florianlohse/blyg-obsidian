@@ -91,13 +91,13 @@ export class Editions {
     });
   }
 
-  /** The one automatic attempt of the current edition: true (and the edition is marked as tried, saved) only if `allowed` says so and no attempt was made before. */
-  claimAuto(allowed: (e: EditionRec) => boolean): Promise<boolean> {
+  /** The one automatic attempt of the current edition: true (and the edition is marked as tried, saved, with `by`: the claiming device) only if `allowed` says so and no attempt was made before. */
+  claimAuto(allowed: (e: EditionRec) => boolean, by?: string): Promise<boolean> {
     return this.queue(async () => {
       const store = await this.load();
       const cur = store.editions.at(-1);
       if (!cur || cur.auto || !allowed(cur)) return false;
-      store.editions[store.editions.length - 1] = { ...cur, auto: {} };
+      store.editions[store.editions.length - 1] = { ...cur, auto: by ? { by } : {} };
       await this.save(store);
       return true;
     });

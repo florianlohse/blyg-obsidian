@@ -146,7 +146,7 @@ export function recordFactsOf(rec: EditionRec | null): RecordFacts | null {
     sectionOf: { ...(rec.postSections ?? {}) },
     groupOf: { ...(rec.postGroups ?? {}) },
     order: rec.sections ?? [],
-    ...(rec.auto ? { auto: rec.auto.note ?? "" } : {}),
+    ...(rec.auto ? { auto: rec.auto.note ?? "", ...(rec.auto.by ? { autoBy: rec.auto.by } : {}) } : {}),
     ...(rec.editor ? { editor: rec.editor } : {}),
     ...(rec.usage ? { usage: rec.usage } : {}),
   };

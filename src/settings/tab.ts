@@ -308,7 +308,7 @@ export class BlygSettingTab extends PluginSettingTab {
               out.empty();
               const seen = await runSyncCheck().catch(() => null);
               if (!seen) return void out.createDiv({ text: "The Daily is not available on this device." });
-              for (const line of checkLines(seen.devices, seen.ownKeyBytes)) out.createDiv({ text: line });
+              for (const line of checkLines(seen.devices, seen.ownKeyBytes, seen.ownBuild)) out.createDiv({ text: line });
             };
             setting.addButton((b) => b.setButtonText("Check").onClick(() => void run()));
           },
