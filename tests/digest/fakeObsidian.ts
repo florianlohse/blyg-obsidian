@@ -26,20 +26,21 @@ export function fakeObsidian() {
     removeAttribute(k: string) {
       delete this.attrs[k];
     }
-    private make(tag: string, o?: { cls?: string; text?: string }) {
+    private make(tag: string, o?: { cls?: string; text?: string; attr?: Record<string, string> }) {
       const el = new FakeEl(tag);
       if (o?.cls) o.cls.split(" ").forEach((c) => el.cls.add(c));
       if (o?.text) el.text = o.text;
+      Object.assign(el.attrs, o?.attr ?? {});
       this.children.push(el);
       return el;
     }
-    createDiv(o?: { cls?: string; text?: string }) {
+    createDiv(o?: { cls?: string; text?: string; attr?: Record<string, string> }) {
       return this.make("div", o);
     }
-    createSpan(o?: { cls?: string; text?: string }) {
+    createSpan(o?: { cls?: string; text?: string; attr?: Record<string, string> }) {
       return this.make("span", o);
     }
-    createEl(tag: string, o?: { cls?: string; text?: string }) {
+    createEl(tag: string, o?: { cls?: string; text?: string; attr?: Record<string, string> }) {
       return this.make(tag, o);
     }
     addEventListener(_t: string, fn: () => void) {
