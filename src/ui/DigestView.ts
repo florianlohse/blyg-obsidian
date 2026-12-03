@@ -15,7 +15,7 @@ import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
-import { byLine, contentLine } from "../digest/singleLine";
+import { byLine, contentLine, topicOf } from "../digest/singleLine";
 import { markable, realSleep, unmarkable, sharedMarks, watchMarks, type MarkQueue } from "../digest/markQueue";
 import { forgetScroll, recalledScroll, rememberScroll, scrollKey, setStoryUnfolded, storyUnfolded, takeJump } from "../digest/scrollMemory";
 import { drawToc, type TocEntry } from "./DigestToc";
@@ -686,7 +686,7 @@ export class BlygDailyView extends ItemView {
   }
 
   /** A single post: its content line in bold (the AI line's topic, else its first sentence), "by <Author>" in italics under it, and a small "Mark read". A tap on the row opens it in the reader; Back returns here. */
-  private drawSingle(into: HTMLElement, p: ReadingPost, line?: string, inGroup = false): void {
+  private drawSingle(into: HTMLElement, p: ReadingPost, line?: string): void {
     this.seen(p);
     const row = into.createDiv({ cls: `blyg-daily-row blyg-story-mixed${this.added.has(p.remoteId) ? " blyg-is-new" : ""}` });
     const main = row.createDiv({ cls: "blyg-story-main" });
@@ -697,7 +697,7 @@ export class BlygDailyView extends ItemView {
       e?.stopPropagation?.();
       this.openEntry(p);
     });
-    const by = text && !inGroup ? main.createDiv({ cls: "blyg-story-by", text: byLine(p) }) : null; // in a group the author is in the heading
+    const by = text ? main.createDiv({ cls: "blyg-story-by", text: byLine(p) }) : null;
     keepSavedMark(by ?? lineBtn, p, this.host.shelf, this.savedPainters); // the saved mark, before the line that names the author
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
@@ -739,11 +739,32 @@ export class BlygDailyView extends ItemView {
       paintOpen(now);
       setStoryUnfolded(key, id, now);
       if (!now) return;
-      for (const p of g.posts) this.drawSingle(list, p, lines[p.remoteId], true);
+      for (const p of g.posts) this.drawMember(list, p, this.added.has(p.remoteId), lines[p.remoteId]);
       drawStoryMark(list, g.posts, sq, this.host.markUnread !== undefined, this.readPainters, "group");
     };
     toggle(open);
     title.addEventListener("click", () => toggle((open = !open)));
+  }
+
+  /**
+   * One post inside an unfolded story or group, drawn the same way in both (#362): the author's name as its headline, the post's own words under it (a group's saved line for the post when it
+   * has one, else the post's first lines: the text is the one already saved, nothing is asked for), the saved mark, the read mark at the right. A tap anywhere on the row opens the post.
+   */
+  private drawMember(list: HTMLElement, p: ReadingPost, isNew: boolean, line?: string): void {
+    const row = list.createDiv({ cls: `blyg-daily-row blyg-daily-member${isNew ? " blyg-is-new" : ""}` });
+    const main = row.createDiv({ cls: "blyg-story-main" });
+    const who = main.createEl("button", { cls: "blyg-daily-link blyg-daily-who", text: `${p.authorName ?? p.subscriptionTitle}${p.isReply ? " (reply)" : ""}` });
+    who.addEventListener("click", (e) => {
+      e?.stopPropagation?.();
+      this.openEntry(p);
+    });
+    const saved = line ? topicOf(line, p) : "";
+    const preview = saved !== "" ? saved : previewOf(p);
+    if (preview) main.createDiv({ cls: "blyg-daily-preview", text: preview });
+    keepSavedMark(who, p, this.host.shelf, this.savedPainters);
+    row.addEventListener("click", () => this.openEntry(p));
+    this.quick(row, p);
+    this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]);
   }
 
   /** The quick menu (long press or right click) of a post's row; marks go through the same queue as the read symbol. */
@@ -938,21 +959,7 @@ export class BlygDailyView extends ItemView {
       paintOpen(open);
       setStoryUnfolded(key, story, open);
       if (!open) return;
-      for (const p of c.posts) {
-        const row = list.createDiv({ cls: `blyg-daily-row blyg-daily-member${fresh.has(p.remoteId) ? " blyg-is-new" : ""}` });
-        const main = row.createDiv({ cls: "blyg-story-main" });
-        const who = main.createEl("button", { cls: "blyg-daily-link blyg-daily-who", text: `${p.authorName ?? p.subscriptionTitle}${p.isReply ? " (reply)" : ""}` });
-        who.addEventListener("click", (e) => {
-          e?.stopPropagation?.();
-          this.openEntry(p);
-        });
-        const preview = previewOf(p);
-        if (preview) main.createDiv({ cls: "blyg-daily-preview", text: preview });
-        keepSavedMark(who, p, this.host.shelf, this.savedPainters);
-        row.addEventListener("click", () => this.openEntry(p)); // a tap anywhere on the post's area opens it
-        this.quick(row, p);
-        this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]); // the same read mark as a single post's, at the right of the row
-      }
+      for (const p of c.posts) this.drawMember(list, p, fresh.has(p.remoteId));
       drawStoryMark(list, c.posts, sq, this.host.markUnread !== undefined, this.readPainters);
     };
     let open = storyUnfolded(key, story);
