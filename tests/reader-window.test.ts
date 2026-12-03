@@ -136,4 +136,35 @@ describe("OlderPosts", () => {
     await t.older.load();
     expect(t.asked).toBe(0);
   });
+  describe("what the foot says (it must not stay silent)", () => {
+    type Fake = { cls: string; text: string; kids: Fake[] };
+    const el = (cls = "", text = ""): Fake & HTMLElement => {
+      const self = { cls, text, kids: [] as Fake[], addEventListener: () => {} } as unknown as Fake & HTMLElement;
+      Object.assign(self, { createDiv: (o: { cls?: string; text?: string }) => { const k = el(o.cls, o.text); self.kids.push(k); return k; }, createEl: (_t: string, o: { cls?: string; text?: string }) => { const k = el(o.cls, o.text); self.kids.push(k); return k; } });
+      return self;
+    };
+    const texts = (f: Fake): string[] => f.kids.flatMap((k) => [k.text, ...texts(k)]).filter((t) => t !== "");
+    const foot = (older: OlderPosts): string[] => { const into = el(); older.draw(into); return texts(into); };
+    const make = (answer: OlderResult) => new OlderPosts({ load: () => Promise.resolve(answer), data: () => ({ posts: [post("a", 19)], mentions: [], note: "", studioOrigin: null }), replace: () => {}, redraw: () => {} });
+    it("the last press says how many came and that the list ends there", async () => {
+      const older = make({ ok: true, posts: [post("b", 18), post("c", 17)], more: false, capped: false });
+      older.setMore(true);
+      await older.load();
+      expect(foot(older).join(" ")).toMatch(/2 older posts/);
+      expect(foot(older).join(" ")).toMatch(/no more|nothing older|end/i);
+    });
+    it("a press whose posts are all held already says so, and the button stays for another try", async () => {
+      const older = make({ ok: true, posts: [post("a", 19)], more: true, capped: false });
+      older.setMore(true);
+      await older.load();
+      expect(foot(older).join(" ")).toMatch(/No new older posts/);
+      expect(foot(older)).toContain("Load older posts");
+    });
+    it("a press that brought posts says how many (they may all be hidden by a filter)", async () => {
+      const older = make({ ok: true, posts: [post("b", 18)], more: true, capped: false });
+      older.setMore(true);
+      await older.load();
+      expect(foot(older).join(" ")).toMatch(/Loaded 1 older post\b/);
+    });
+  });
 });
