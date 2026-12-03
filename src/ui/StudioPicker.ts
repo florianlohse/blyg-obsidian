@@ -19,6 +19,10 @@ export interface StudioPickerSource {
    * address, so the words are searched for.
    */
   lookup?(query: string): Promise<{ ok: true; pick: StudioPick } | { ok: false; error: string } | null>;
+  /** The list for an empty search (the posts viewed most recently first, then a fixed fallback); absent: the Studio's own answer to an empty search. */
+  emptyPicks?(): Promise<StudioPick[]>;
+  /** Typed words: order the rows by relevance, then recency. Absent: the order they came in. */
+  rank?(picks: StudioPick[], query: string): StudioPick[];
   /** Is the text an address? Then a line says "Looking up…" until the lookup answers; the list stays where it is. */
   isAddress?(query: string): boolean;
 }
@@ -66,11 +70,16 @@ export function promptForStudioItem(app: App, source: StudioPickerSource, placeh
 
       override async getSuggestions(query: string): Promise<StudioPick[]> {
         const ticket = ++this.latest;
+        const rank = (rows: StudioPick[]): StudioPick[] => (source.rank ? source.rank(rows, query) : rows);
         this.setStatus(null);
         const own = filterVault(source.own, query);
+        if (query.trim() === "" && source.emptyPicks) {
+          this.emptyStateText = DEFAULT_EMPTY;
+          return source.emptyPicks().catch(() => own);
+        }
         await new Promise<void>((done) => window.setTimeout(done, DEBOUNCE_MS));
         // Typing went on: a newer call will answer; this one only keeps the list from flickering.
-        if (ticket !== this.latest) return own;
+        if (ticket !== this.latest) return rank(own);
         if (source.lookup && source.isAddress?.(query)) this.setStatus(LOOKING_UP);
         let byAddress: Awaited<ReturnType<NonNullable<StudioPickerSource["lookup"]>>> = null;
         try {
@@ -79,7 +88,7 @@ export function promptForStudioItem(app: App, source: StudioPickerSource, placeh
           // A newer call owns the line from here on: it clears or sets it itself.
           if (ticket === this.latest) this.setStatus(null);
         }
-        if (ticket !== this.latest) return own;
+        if (ticket !== this.latest) return rank(own);
         if (byAddress) {
           // A pasted address: it names one item, found by the Studio. A failure is said in the empty list, where the eye is.
           this.emptyStateText = byAddress.ok ? DEFAULT_EMPTY : byAddress.error;
@@ -87,13 +96,13 @@ export function promptForStudioItem(app: App, source: StudioPickerSource, placeh
         }
         this.emptyStateText = DEFAULT_EMPTY;
         const found = await source.search(query);
-        if (ticket !== this.latest) return own;
+        if (ticket !== this.latest) return rank(own);
         if (!found.ok) {
           if (!this.warned) new Notice(found.error, 8000);
           this.warned = true;
-          return own;
+          return rank(own);
         }
-        return mergePicks(own, found.picks);
+        return rank(mergePicks(own, found.picks));
       }
 
       override renderSuggestion(pick: StudioPick, el: HTMLElement): void {

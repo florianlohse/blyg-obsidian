@@ -65,7 +65,7 @@ export interface ChangeMarks {
 
 export interface ReaderHost extends FollowHost, ShelfHost {
   /** The plugin's own version, shown at the foot of the feed so you can tell which build a device runs. */
-  version: string;
+  version: string; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
   /** Load the stream and the mentions, or say in words why not. */
   load(
     onProgress?: (postsSoFar: ReadingPost[]) => void,
@@ -709,7 +709,7 @@ export class BlygReaderView extends ItemView {
     if (!this.data) this.useSaved(heldList()); // the place in the feed is known when the header is first drawn: nothing moves when the list arrives
     if (via === "feed" || via === "digest") this.stepKeys = null; // the order to step through is taken from the feed as it is when a post is opened from it
     this.responsesEl = null;
-    this.shown = p;
+    this.shown = p; this.host.viewed?.(p);
     this.selected = ""; if (this.busyCount === 0) this.setStatus(this.afterReadText()); // a message about the last post ("Saved for later.") does not follow to the next
     this.drawHeader();
     this.drawBody();

@@ -3,6 +3,7 @@
 // owner reads, written as `id | label`). Pure: the window is src/ui/StudioPicker.ts, the network is src/studio/client.ts.
 import type { PickerCandidate, PickerEntry } from "../app/threadCommands";
 import { pickerCandidates } from "../app/threadCommands";
+import { cleanPreview } from "./recentPicks";
 import { cleanLabel } from "./text";
 import { sameOrigin } from "./record";
 import type { StudioHit, StudioItemKind } from "./types";
@@ -44,12 +45,12 @@ export function vaultPicks(notes: StudioVaultNote[], opts: { activePath: string 
     source: "vault",
     id: c.id,
     kind: kinds.get(c.path) ?? null,
-    title: c.excerpt === "" ? c.name : c.excerpt,
+    title: cleanPreview(c.excerpt) === "" ? c.name : cleanPreview(c.excerpt),
     detail: `Your note “${c.name}”`,
     path: c.path,
     name: c.name,
     subscriptionId: null,
-    label: cleanLabel(c.excerpt === "" ? c.name : c.excerpt),
+    label: cleanLabel(cleanPreview(c.excerpt) === "" ? c.name : cleanPreview(c.excerpt)),
     origin: null,
   }));
 }
@@ -62,7 +63,7 @@ export function hitPick(hit: StudioHit): StudioPick {
     source: "studio",
     id: hit.id,
     kind: hit.kind,
-    title: hit.excerpt !== "" ? hit.excerpt : text,
+    title: cleanPreview(hit.excerpt !== "" ? hit.excerpt : text),
     detail: own ? `In your Studio · ${hit.kind}` : `${hit.sourceTitle ?? "Another blyg"} · ${hit.kind}`,
     subscriptionId: own ? null : hit.subscriptionId,
     label: cleanLabel(!own && hit.sourceTitle ? `${hit.sourceTitle}: ${text}` : text),

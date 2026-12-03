@@ -45,7 +45,7 @@ import { isStudioOnly } from "./settings/studioOnly";
 import { BlygSettingTab } from "./settings/tab";
 import { BLYG_PANEL_VIEW, BlygPanelView, type PanelHost } from "./ui/BlygPanelView";
 import { promptForItem, promptForQuote } from "./ui/QuotePicker";
-import { promptForStudioItem } from "./ui/StudioPicker";
+import { promptForStudioItem } from "./ui/StudioPicker"; import { RecentViews } from "./studio/recentStore";
 import { isEmptySettingsData, readMirror } from "./settings/mirror";
 import type { StudioListedItem } from "./studio/types";
 import { replyPreviewExtension } from "./editor/replyPreviewExtension";
@@ -893,7 +893,7 @@ export default class BlygPlugin extends Plugin {
   private readerCachePath(): string {
     return normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/reader-cache.json`);
   }
-  private readerCacheTimer: number | null = null;
+  private readerCacheTimer: number | null = null; private readonly recent = new RecentViews(this.app.vault.adapter, () => normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recent-views.json`), () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, (l) => this.logger().warn(l)); // ids of the posts opened last, for the quote picker (src/studio/recentStore.ts)
 
   /**
    * The list from the last session, so the feed shows at once and is brought up to date behind it. It lives in the plugin's own folder (inside the vault's
@@ -1034,7 +1034,7 @@ export default class BlygPlugin extends Plugin {
       },
       ...this.readerService, // the reader's Studio conversation (app/readerService.ts)
       readCache: () => this.readReaderCache(),
-      writeCache: (data) => this.writeReaderCache(data),
+      writeCache: (data) => this.writeReaderCache(data), viewed: (post) => void this.recent.viewed(post),
       openWeb: (url) => window.open(url, "_blank"),
       replyTo: async (post: ReadingPost, wanted?: string) => {
         this.rememberPosts([post]); // the note this starts shows this post's words at once
@@ -1515,7 +1515,7 @@ export default class BlygPlugin extends Plugin {
     return promptForStudioItem(
       this.app,
       {
-        own,
+        own, ...this.recent.pickerHooks(own, selfId, async () => (await this.readReaderCache())?.posts ?? []),
         search: async (query) => {
           const found = await runStudioSearch(env, query);
           if (!found.ok) return { ok: false, error: found.outcome.notices.join(" ") };

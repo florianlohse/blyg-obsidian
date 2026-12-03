@@ -14,7 +14,7 @@ describe("note footer reception (#334)", () => {
   it("is headed 'BLYG reception', with the count when there are rows", () => {
     expect(receptionTitle(empty)).toBe("BLYG reception");
     expect(receptionTitle(populated)).toBe("BLYG reception (2)");
-    expect(receptionTitle({ ...populated, incomplete: true } as ReceptionPanel)).toBe("BLYG reception (2+)");
+    expect(receptionTitle({ ...populated, incomplete: true })).toBe("BLYG reception (2+)");
   });
   it("has more room above the divider and a smaller gap below than before", () => {
     const m = /margin:\s*var\(--size-4-(\d+)\) 0 var\(--size-4-(\d+)\)/.exec(rule(".blyg-reception-widget"));
