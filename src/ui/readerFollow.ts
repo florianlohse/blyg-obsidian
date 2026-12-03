@@ -11,6 +11,8 @@ export interface FollowHost {
   openSettings?(): void;
   /** Follow the blyg at this address (a plain blyg at once; anything else is said to need the full screen). */
   followBlyg(origin: string): Promise<FollowOutcome>;
+  /** The id of the subscription that reads this blyg's post now (a peek); null when none or unknown. Used once after a follow (ui/readerHeld.ts). */
+  subscriptionOf?(origin: string, remoteId: string): Promise<string | null>;
 }
 
 /** A post of a blyg this Studio does not read (a mention's post, a quoted source, an address that was opened): not your own, and no subscription holds it. */
@@ -27,7 +29,7 @@ export function drawFollowedButton(parent: HTMLElement, version: string): void {
 }
 
 /** Under an open post of an unfollowed blyg: one small muted line that says what that means, with a "Follow" link at its end. Nothing for any other post. */
-export function drawFollowNote(parent: HTMLElement, p: ReadingPost, host: FollowHost): HTMLElement | null {
+export function drawFollowNote(parent: HTMLElement, p: ReadingPost, host: FollowHost, onFollowed?: () => void): HTMLElement | null {
   if (!isUnfollowedPost(p) || p.origin === null) return null;
   const origin = p.origin;
   const note = parent.createDiv({ cls: "blyg-reader-follownote", attr: { title: followText.replyTitleUnfollowed } });
@@ -40,10 +42,12 @@ export function drawFollowNote(parent: HTMLElement, p: ReadingPost, host: Follow
         case "followed":
           text.setText(followText.followingRow);
           button.remove();
+          onFollowed?.();
           return;
         case "already":
           text.setText(followText.already);
           button.remove();
+          onFollowed?.();
           return;
         case "modal":
           button.disabled = false;

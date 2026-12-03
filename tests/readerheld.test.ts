@@ -36,7 +36,7 @@ describe("after a follow (#323)", () => {
       const el = (): unknown => ({ createDiv: el, createSpan: el, createEl: () => ({ ...(el() as object), addEventListener: (_: string, h: () => void) => handlers.push(h), setText() {}, remove() {}, disabled: false }), setText() {} });
       const handlers: Array<() => void> = [];
       const out = kind === "problem" ? { kind, message: "no" } : { kind, title: "T" };
-      drawFollowNote(el() as HTMLElement, post(), { openFollowed() {}, followBlyg: async () => out as never }, cb);
+      drawFollowNote(el() as HTMLElement, post(), { openFollowed() {}, followBlyg: async () => out }, cb);
       handlers.forEach((h) => h());
       await new Promise((r) => setTimeout(r, 0));
       expect(cb).toHaveBeenCalledTimes(called);
