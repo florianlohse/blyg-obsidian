@@ -147,6 +147,8 @@ export interface RecordFacts {
   autoBy?: string;
   editor?: string;
   usage?: { tokens: number; cost: number | null };
+  /** The devices that paid for runs on this edition (each device's own usage register); absent: not known. */
+  usageBy?: ReadonlyArray<{ device: string; tokens: number }>;
 }
 
 export interface RunFacts {
@@ -308,7 +310,9 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   const byReason = new Map<string, number>();
   for (const l of leftOut) byReason.set(l.reason, (byReason.get(l.reason) ?? 0) + 1);
   facts.push(["record_left_out", leftOut.length], ...[...byReason].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([r, n]): [string, number] => [`record_left_out_${r}`, n]));
-  for (const [k, v] of facts) out.push(k.startsWith("observed_gap_") ? `facts: ${k} ${v}` : `facts: ${k}=${v}`);
+  const kw = host.key.write;
+  if (kw) facts.push(["key_write_line", `key_disk_at=${kw.diskAt === null ? "none" : when(kw.diskAt)} state_at=${kw.stateAt === null ? "none" : when(kw.stateAt)} last_key_write=${kw.last ?? "none"}${kw.at === null ? "" : ` @${when(kw.at)}`}`]);
+  for (const [k, v] of facts) out.push(k.startsWith("observed_gap_") ? `facts: ${k} ${v}` : k === "key_write_line" ? `facts: ${v}` : `facts: ${k}=${v}`);
   for (const c of checks) out.push(`check ${c.id} ${c.verdict} ${c.detail}`);
   for (const w of why) out.push(`why ${w}`);
   return out.join("\n");

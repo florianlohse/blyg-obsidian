@@ -6,7 +6,7 @@ import { hashText, parseStore, type LlmStore } from "../llm";
 import { localDay } from "../budget";
 import { MAX_KEY_BYTES, boundCost, buildPayload, keyOf, readKeys, type CostRegister, type TrimStep } from "./dataKey";
 import type { DataPort } from "./dataPort";
-import { FILE_RE, LOCK_TTL_MS, applyChange, emptyState, fileName, joinAll, lockOf, parseState, projectEdition, projectHistory, setReg, storyIdFor, usedOnDay, type EdState, type Lock } from "./state";
+import { FILE_RE, LOCK_TTL_MS, applyChange, emptyState, fileName, joinAll, lockOf, parseState, projectEdition, projectHistory, setReg, storyIdFor, usageByDevice, usedOnDay, type EdState, type Lock } from "./state";
 
 export interface SyncFs {
   /** The file paths in the folder (not recursive); [] when it does not exist. */
@@ -63,6 +63,9 @@ interface Snapshot {
   unreadable: number;
 }
 
+/** What the last key write did: written (`ok`), already what the file holds (`same`), data.json could not be read or the write was refused, or even the newest edition alone is over the cap. */
+export type KeyWriteResult = "ok" | "same" | "unreadable" | "error" | "over-cap";
+const atOf = (key: unknown): number | null => (typeof key === "object" && key !== null && typeof (key as { at?: unknown }).at === "number" ? (key as { at: number }).at : null);
 const isJson = (p: string): boolean => p.endsWith(".json") && FILE_RE.test(p.slice(p.lastIndexOf("/") + 1));
 
 export class SyncedDigest {
@@ -157,6 +160,7 @@ export class SyncedDigest {
     this.dataStates = keys.flatMap((k) => k.states);
     this.keyInfo = new Map(keys.map((k) => [k.device, { at: k.at, bytes: k.bytes, ids: k.states.map((s) => s.id), registers: k.states.map((s) => Object.keys(s.regs).length), sizes: k.editionBytes, build: k.build }]));
     this.costs = new Map(keys.map((k) => [k.device, k.cost]));
+    this.keyDiskAt = this.keyInfo.get(this.me.id)?.at ?? this.keyDiskAt;
     const mine = this.costs.get(this.me.id);
     if (mine) for (const [d, n] of Object.entries(mine)) this.ownCost[d] = Math.max(this.ownCost[d] ?? 0, n); // what was written is never lost to a read that is older than the last addition
     this.ownBytes = this.keyInfo.get(this.me.id)?.bytes ?? null;
@@ -169,29 +173,56 @@ export class SyncedDigest {
   private keyTrim: TrimStep | null = null;
   private keyWrite: Promise<void> | null = null;
   private keyAgain = false;
+  /** What the last key write did, and when (the report's `last_key_write`); null: none tried yet. */
+  private keyLast: { last: KeyWriteResult; at: number } | null = null;
+  /** The `at` of this device's own key as last read back from data.json (null: never read). */
+  private keyDiskAt: number | null = null;
   private writeKey(): Promise<void> {
     if (!this.data) return Promise.resolve();
     if (this.keyWrite) return ((this.keyAgain = true), this.keyWrite); // a change made while a write runs is written right after it
-    const once = async (): Promise<void> => {
+    const data = this.data;
+    const once = async (): Promise<KeyWriteResult> => {
       const built = buildPayload([...this.own.values()], this.me.id, this.ownCost, this.keyCap, this.me.build);
-      if (!built) return void ((this.keyBehind = this.own.size > 0), (this.keyTrim = null)); // even the newest edition alone is over the cap: an older key stays on disk, and the report says so
-      const disk = await this.data?.read();
-      if (!disk) return; // damaged or mid-write: not written now
+      if (!built) return ((this.keyBehind = this.own.size > 0), (this.keyTrim = null), "over-cap"); // even the newest edition alone is over the cap: an older key stays on disk, and the report says so
+      const disk = await data.read();
+      if (!disk) return "unreadable"; // damaged or mid-write: not written now
       const have = disk[keyOf(this.me.id)];
+      this.keyDiskAt = atOf(have) ?? this.keyDiskAt;
       this.keyBehind = false;
       this.keyTrim = built.trim;
-      if (have !== undefined && JSON.stringify(have) === JSON.stringify(built.payload)) return;
-      await this.data?.writeOwn(keyOf(this.me.id), built.payload);
+      if (have !== undefined && JSON.stringify(have) === JSON.stringify(built.payload)) return "same";
+      try {
+        await data.writeOwn(keyOf(this.me.id), built.payload);
+      } catch {
+        return "error";
+      }
       this.ownBytes = built.bytes;
+      this.keyDiskAt = atOf((await data.read())?.[keyOf(this.me.id)]) ?? this.keyDiskAt; // read back, not assumed
+      return "ok";
     };
     const run = async (): Promise<void> => {
-      do {
-        this.keyAgain = false;
-        await once().catch(() => undefined);
-      } while (this.keyAgain);
+      try {
+        do {
+          this.keyAgain = false;
+          const r = await once().catch((): KeyWriteResult => "error");
+          this.keyLast = { last: r, at: this.now() };
+        } while (this.keyAgain);
+      } finally {
+        this.keyWrite = null; // in the same tick as the last check: a call that comes after it starts a write of its own
+      }
     };
-    this.keyWrite = run().finally(() => void (this.keyWrite = null));
-    return this.keyWrite;
+    return (this.keyWrite = run());
+  }
+
+  /** What the report says about the last key write: the key on disk (as read back) against the newest state of this device, and what the last attempt did. */
+  keyWriteFacts(): { diskAt: number | null; stateAt: number | null; last: KeyWriteResult | null; at: number | null } {
+    const ats = [...this.own.values()].map((s) => s.at);
+    return { diskAt: this.keyDiskAt, stateAt: ats.length ? Math.max(...ats) : null, last: this.keyLast?.last ?? null, at: this.keyLast?.at ?? null };
+  }
+
+  /** This device's id (the one its files and key are named by). */
+  deviceId(): string {
+    return this.me.id;
   }
 
   /** The size of this device's own key in data.json (bytes); null: none written yet or no settings-file transport. */
@@ -211,6 +242,10 @@ export class SyncedDigest {
   /** True when the current states did not fit the cap at the last attempt: the key on disk is older than they are. */
   ownKeyBehind(): boolean {
     return this.keyBehind;
+  }
+  /** The devices that paid for AI runs on this edition, and what each paid in tokens (from the synced `usage/<device>` registers). */
+  usageDevices(id: number): Array<{ device: string; tokens: number }> {
+    return usageByDevice(this.snapshot.joined.get(id));
   }
   /** True when the settings-file transport exists (a key can be written at all). */
   hasKeyTransport(): boolean {
@@ -291,14 +326,14 @@ export class SyncedDigest {
     return structuredClone(this.loaded); // the caller changes what it gets; `loaded` stays what the changes are measured against
   }
 
-  /** Save what the code changed: only the facts that differ from what `load()` returned become registers of this device's own files. */
-  async save(next: EditionStore): Promise<void> {
+  /** Save what the code changed: only the facts that differ from what `load()` returned become registers of this device's own files. `coverage`: the post ids the change was made from; a clear or replacement for another post is not written (sync/state.ts `applyChange`). */
+  async save(next: EditionStore, coverage?: ReadonlySet<string>): Promise<void> {
     const base = new Map(this.loaded.editions.map((e) => [e.id, e]));
     const counter = this.counter();
     const touched: EdState[] = [];
     for (const e of next.editions) {
       const s = this.stateFor(e.id);
-      if (applyChange(s, base.get(e.id) ?? null, e, counter, localDay(this.now()))) touched.push(s);
+      if (applyChange(s, base.get(e.id) ?? null, e, counter, localDay(this.now()), coverage)) touched.push(s);
     }
     for (const s of touched) await this.persist(s);
     this.snap = this.build([...this.parsedStates()]);

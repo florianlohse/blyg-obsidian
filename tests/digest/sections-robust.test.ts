@@ -108,7 +108,7 @@ describe("an answer cut off at max_tokens", () => {
     const { res } = await run(() => cutText({ body: JSON.stringify({ messages: [{ content: "" }] }) } as RawRequest), { n: 10, existing: ex, resort: true });
     expect(res.sections?.map((s) => s.name)).toEqual(["Old"]);
     expect(res.sections?.[0]?.ids).toHaveLength(15);
-    expect(res.note).toMatch(/could not be re-sorted.*Keeping the sections as they were\./);
+    expect(res.note).toMatch(/^Re-sort incomplete; kept the previous sections\. .*Tried \d+ requests?/);
   });
 });
 

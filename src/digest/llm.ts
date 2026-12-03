@@ -533,7 +533,7 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
   const pre = sectionsPrecheck(store, storyList().map(toStory), spec, model);
   // Sections are asked for when there are enough items and the cache or the record has no answer (with stories still to write, a full pass is only known afterwards: counted in the estimate).
   const needSections = pre.need;
-  if (missing.length === 0 && !needSections) return { written, sections: pre.cached, status: plan.length === 0 && pre.cached === null ? "nothing-to-send" : "ok" };
+  if (missing.length === 0 && !needSections) return { written, sections: pre.cached, status: plan.length === 0 && pre.cached === null ? "nothing-to-send" : "ok", ...(pre.note ? { note: pre.note } : {}) };
 
   const key = (deps.getKey() ?? "").trim();
   // The run's event log (shown in "Show what the digest sent"): plain lines, no key, no post text.
@@ -617,7 +617,7 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
   }
   // The sections pass: only when every story has its headline and summary. Any problem leaves the plain front page (or, for a later run, the sections as they were).
   let sections: Section[] | null = pre.cached;
-  let sectionsNote = "";
+  let sectionsNote = pre.note ?? "";
   if (needSections && !firstError) {
     const stories = storyList().map(toStory);
     if (stories.some((w) => w === null)) sectionsNote = "Sections were skipped: some stories came back without a headline.";

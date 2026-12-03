@@ -5,7 +5,7 @@ import type { Cluster } from "../cluster";
 import type { EditionRec } from "../edition";
 import { NEUTRAL } from "../editors";
 import type { ReadingPost } from "../../studio/reading";
-import { addUsage, sharedCeilingRefusal } from "../autoWrite";
+import { addUsage, keyUsable, sharedCeilingRefusal } from "../autoWrite";
 import { Editions, cachedStories, keptStories, rememberWrite } from "../editionHost";
 import { usedToday } from "../budget";
 import { buildPast, type History } from "../history";
@@ -96,14 +96,14 @@ export async function writeShared(env: WriteEnv, c: readonly Cluster[], singles:
     const keep = rec ? await keptStories(run, rec, c) : new Map();
     const o = await writeDigest(run, c, { singles, keep, existing: existingSections(rec, c, singles), resort: opts?.resort === true, ...(auto && st ? { confirm: false, gate: (e) => sharedCeilingRefusal(env.settings(), used, e) } : {}) });
     if (rec) {
-      await rememberWrite(run, editions, rec.id, c, o, singles, new Set(keep.keys()));
+      await rememberWrite(run, editions, rec.id, c, o, singles, new Set(keep.keys()), new Set([...singles.map((p) => p.remoteId), ...c.flatMap((x) => x.posts.map((p) => p.remoteId))])); // the posts this run saw
       if (o.status === "ok") {
         if (o.written.some(Boolean)) await editions.update(rec.id, ({ editor: _was, ...e }) => (voice === NEUTRAL ? e : { ...e, editor: voice }));
         if (o.tokens) await editions.update(rec.id, (e) => ({ ...e, usage: addUsage(e.usage, o.tokens ?? 0, o.cost ?? null) }));
         if (o.tokens && o.cost) await sync.addCost(env.now(), o.cost).catch(() => undefined); // the month's total (the menu's billing row): one addition per write, to this device's own register
         // The history record is made when something was written, not when the texts were only read from the files of another device.
         if (o.written.some(Boolean) && (o.tokens || !(await history.list()).editions.some((e) => e.id === rec.id))) await history.put({ ...buildPast(rec.id, c, o, singles, env.now()), ...(voice === NEUTRAL ? {} : { editor: voice }) });
-      } else if (auto) await editions.update(rec.id, (e) => ({ ...e, auto: { ...e.auto, note: o.status === "failed" ? `The automatic write did not work: ${o.note ?? "no reason given"}` : (o.note ?? "Not written automatically.") } }));
+      } else if (auto && keyUsable(llm.getKey())) await editions.update(rec.id, (e) => ({ ...e, auto: { by: sync.deviceId(), ...e.auto, note: o.status === "failed" ? `The automatic write did not work: ${o.note ?? "no reason given"}` : (o.note ?? "Not written automatically.") } }));
     }
     return o;
   } finally {

@@ -206,3 +206,28 @@ describe("A4: the key carries the plugin build; the device lines show it", () =>
     expect(buildPayload([s], "devAaaa")?.payload.build).toBeUndefined();
   });
 });
+
+describe("A2b: the write after a Refresh (which does not go through claimAuto) follows the same rules", () => {
+  it("a keyless device's automatic-rules write leaves `auto` unset, so a keyed device still writes once", async () => {
+    const prov = provider();
+    const items = itemsOf();
+    const a = withConsent(device("devAaaa", "keyless", prov, T0, { key: null }));
+    const b = withConsent(device("devBbbb", "keyed", prov, T0 + 60_000));
+    const ia = await a.editions.open(items);
+    const o = await a.write(ia.grouped.clusters, ia.grouped.mixed, { auto: true }); // what Refresh -> writeMissing runs
+    expect(o.status).toBe("failed");
+    expect((await a.editions.current())?.auto).toBeUndefined();
+    ship(a, b);
+    expect(await autoStep(b, 5, items)).toBe(true);
+  });
+
+  it("a failed or refused automatic-rules write on a device with a key still marks the attempt, and names the device", async () => {
+    const prov = provider();
+    const items = itemsOf();
+    const b = withConsent(device("devBbbb", "keyed", prov, T0, { ceiling: 1 })); // the daily ceiling refuses the run
+    const ib = await b.editions.open(items);
+    const o = await b.write(ib.grouped.clusters, ib.grouped.mixed, { auto: true });
+    expect(o.status).not.toBe("ok");
+    expect((await b.editions.current())?.auto?.by).toBe("devBbbb");
+  });
+});

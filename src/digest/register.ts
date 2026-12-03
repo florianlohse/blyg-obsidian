@@ -135,7 +135,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
   const editions = new Editions({
     read: async () => null, // the synced store replaces it; the old digest-editions.json is read once by the migration and stays where it is
     write: () => Promise.resolve(),
-    sync: { load: () => sync.load(), save: (s) => sync.save(s), hold: (id) => sync.hold(id) },
+    sync: { load: () => sync.load(), save: (s, cov) => sync.save(s, cov), hold: (id) => sync.hold(id) },
     now: () => Date.now(),
     time: () => deps.time(),
   });
@@ -193,7 +193,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
             autoOn: async () => {
               const s = llmSettings();
               const h = normaliseEndpoint(s.endpoint)?.host;
-              return s.useAi && s.autoWrite && !!h && (await loadStore()).consent?.host === h;
+              return s.useAi && s.autoWrite && !!h && keyUsable(llm.getKey()) && (await loadStore()).consent?.host === h; // a device that cannot send does not try, so it cannot mark the edition
             },
             autoDue: async (c) => {
               const st = await loadStore();
@@ -325,7 +325,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes(), plugin.manifest.version),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,
-      record: recordFactsOf(rec),
+      record: ((r) => (r && rec ? { ...r, usageBy: sync.usageDevices(rec.id) } : r))(recordFactsOf(rec)),
       runs: st.trail.map((t) => ({ at: t.at, status: t.status, model: t.model, stories: t.clusters, posts: t.postIds.length, ...(t.requests !== undefined ? { requests: t.requests } : {}), ...(t.tokens !== undefined ? { tokens: t.tokens } : {}), ...(t.cost !== undefined ? { cost: t.cost } : {}), ...(t.note ? { note: t.note } : {}) })),
     };
   };

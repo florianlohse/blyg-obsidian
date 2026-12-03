@@ -32,6 +32,8 @@ export interface ExistingSections {
   /** The groups already kept: post id to group id, group id to its line. Never changed by a later run. */
   groups?: Record<string, string>;
   groupLines?: Record<string, string>;
+  /** How many single posts the record has a section for that this device does not hold. Absent: none. */
+  unseen?: number;
 }
 
 export interface PassSpec {
@@ -49,6 +51,10 @@ export interface Step {
   singles: number[];
   names?: string[];
 }
+
+/** A re-sort on a device that does not hold every single post the record has sorted: its names would stand beside the old names of the posts it did not see, so it is not run. */
+const partialResort = (spec: Pick<PassSpec, "existing" | "resort">): boolean => spec.resort && (spec.existing?.unseen ?? 0) > 0;
+export const PARTIAL_RESORT_NOTE = "Re-sort skipped: this device does not hold every post the sections cover. Refresh the Daily, or re-sort on a device that holds them; the previous sections stay.";
 
 const isFull = (spec: Pick<PassSpec, "existing" | "resort">): boolean => spec.resort || !spec.existing || spec.existing.names.length === 0;
 
@@ -97,7 +103,7 @@ export function planSteps(storyChars: readonly number[], singles: ReadonlyArray<
 }
 
 const stepsFor = (stories: ReadonlyArray<SectionStory | null>, spec: PassSpec): Step[] =>
-  stories.length + spec.singles.length < MIN_STORIES_FOR_SECTIONS
+  stories.length + spec.singles.length < MIN_STORIES_FOR_SECTIONS || partialResort(spec)
     ? []
     : planSteps(stories.map((s) => (s ? storyBlock(s, 0).length : EST_CHARS_PER_STORY)), spec.singles.map((p) => ({ id: p.id, chars: singleBlock(p, 0).length })), spec);
 
@@ -156,8 +162,12 @@ export function cachedPass(store: LlmStore, written: ReadonlyArray<SectionStory 
   return stories && e && sectionsFit(e.sections, stories.length, singles.map((p) => p.id)) ? e.sections : null;
 }
 
+/** The arrangement the record already holds, for the items of this run (what a re-sort that does not apply leaves in place). */
+const previousPlacement = (spec: PassSpec, storyCount: number): Section[] | null => (spec.existing ? sectionsOf(accOf({ ...spec, resort: false }), storyCount, spec.singles) : null);
+
 /** Before anything is sent: does the run need sections requests, and what does the cache or the record already hold? */
-export function sectionsPrecheck(store: LlmStore, written: ReadonlyArray<SectionStory | null>, spec: PassSpec, model: string): { need: boolean; cached: Section[] | null; steps: Step[] } {
+export function sectionsPrecheck(store: LlmStore, written: ReadonlyArray<SectionStory | null>, spec: PassSpec, model: string): { need: boolean; cached: Section[] | null; steps: Step[]; note?: string } {
+  if (partialResort(spec)) return { need: false, cached: previousPlacement(spec, written.length), steps: [], note: PARTIAL_RESORT_NOTE };
   const steps = stepsFor(written, spec);
   if (steps.length > 0 && steps[0]?.mode !== "full") return { need: true, cached: null, steps };
   if (steps.length > 0) {
@@ -269,6 +279,10 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now" | "
   const lg = (line: string): void => void res.log.push(`${logClock(deps.now())} ${line}`);
   const steps = stepsFor(stories, spec);
   const acc = accOf(spec);
+  if (partialResort(spec)) {
+    lg(`sections: re-sort not run: ${spec.existing?.unseen} recorded single posts are not held on this device`);
+    return { ...res, sections: previousPlacement(spec, stories.length), note: PARTIAL_RESORT_NOTE };
+  }
   if (steps.length === 0) {
     lg(`sections: no request needed (${stories.length + spec.singles.length} items; fewer than ${MIN_STORIES_FOR_SECTIONS}, or nothing new)`);
     res.sections = sectionsOf(acc, stories.length, spec.singles);
@@ -285,7 +299,7 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now" | "
       return { ...res, sections: hit };
     }
   }
-  const oldPlacement = (): Section[] | null => (spec.resort && spec.existing ? sectionsOf(accOf({ ...spec, resort: false }), stories.length, spec.singles) : null);
+  const oldPlacement = (): Section[] | null => (spec.resort ? previousPlacement(spec, stories.length) : null);
   let requests = 0;
   let cut = 0;
   let retried = 0;
@@ -400,8 +414,14 @@ export async function runSectionPass(deps: Pick<LlmDeps, "transport" | "now" | "
   lg(`result: ${res.sections?.length ?? 0} sections, ${(res.sections ?? []).reduce((k, x) => k + (x.groups?.length ?? 0), 0)} groups after ${plural(requests, "request")}`);
   const lostFirst = full && !acc.order.length;
   if (stopped || failed > 0) {
-    const keep = lostFirst ? oldPlacement() : res.sections;
+    // A re-sort applies only when every batch worked: a part of it would stand beside the old names of the posts it did not place (two sets of names on one page).
+    const previous = spec.resort ? oldPlacement() : null;
+    const keep = lostFirst || (spec.resort && previous) ? previous : res.sections;
     res.sections = keep;
+    if (spec.resort && previous) {
+      res.note = `Re-sort incomplete; kept the previous sections. ${why} ${tried}`;
+      return res;
+    }
     res.note = lostFirst
       ? `Sections could not be ${spec.resort ? "re-sorted" : "made"}: ${why} ${tried} ${keep ? "Keeping the sections as they were." : "Showing the front page."}`
       : `Sections were only partly ${full ? "made" : "updated"} (${ok} of ${total} ${total === 1 ? "batch" : "batches"} worked): ${why} ${tried} The rest is shown under Other or in the Mixed bag.`;
