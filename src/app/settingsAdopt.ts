@@ -61,3 +61,23 @@ export function createSettingsAdopter<S>(deps: SettingsAdopterDeps<S>): { rememb
     },
   };
 }
+
+/** What the adopter needs from the plugin (main.ts), kept here so main.ts stays small. */
+export interface AdoptHost<S> {
+  settings: S;
+  loadData(): Promise<unknown>;
+  afterAdopt(): void;
+}
+
+export function adoptFromDisk<S>(host: AdoptHost<S>, migrate: (raw: unknown) => { settings: S; fromNewerVersion: boolean }) {
+  return createSettingsAdopter<S>({
+    read: () => host.loadData(),
+    migrate,
+    current: () => host.settings,
+    keepLocal: ["digest.useAi", "digest.autoWrite"],
+    apply: (merged) => {
+      host.settings = merged;
+      host.afterAdopt();
+    },
+  });
+}

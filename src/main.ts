@@ -6,7 +6,7 @@ import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldI
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
 import { createDataWatch } from "./app/dataWatch";
-import { createSettingsAdopter } from "./app/settingsAdopt";
+import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
 import { TM } from "./app/threadMessages";
 import { expandTemplate, newItemText, templatePath, type ItemKind, type TemplateProblem } from "./app/itemTemplate";
@@ -102,28 +102,10 @@ export default class BlygPlugin extends Plugin {
   /** What this session has learnt about each Studio's API contract (the gate, studio/client.ts); "Check connection" asks again. */
   private readonly contractVerdicts = new Map<string, ContractVerdict>();
 
-  /** Adopts settings that Obsidian Sync changed in data.json while running (app/settingsAdopt.ts). Reads only; never writes. */
-  private readonly adopter = createSettingsAdopter<BlygSettings>({
-    read: () => this.loadData() as Promise<unknown>,
-    migrate: (raw) => migrateSettings(raw, isDevStudioLock() ? "dev" : "release"),
-    current: () => this.settings,
-    keepLocal: ["digest.useAi", "digest.autoWrite"],
-    apply: (merged) => {
-      this.settings = merged;
-      this.keepSettingsCopy();
-      setLiveStudioAllowed(this.settings.dev.allowLiveStudio);
-      this.studioFacts.invalidate();
-      this.studioWarnings.invalidate();
-      this.refreshPanels();
-      this.settingTab?.update();
-    },
-  });
-
-  /** Obsidian calls this when data.json was changed outside the plugin (Sync). */
-  override async onExternalSettingsChange(): Promise<void> {
-    await this.adopter.adopt();
-  }
-
+  private readonly adopter = adoptFromDisk<BlygSettings>(this, (raw) => migrateSettings(raw, isDevStudioLock() ? "dev" : "release"));
+  /** Sync changed data.json: adopt it (app/settingsAdopt.ts; reads only, never writes); afterAdopt refreshes what shows the settings. */
+  override async onExternalSettingsChange(): Promise<void> { await this.adopter.adopt(); }
+  afterAdopt(): void { this.keepSettingsCopy(); setLiveStudioAllowed(this.settings.dev.allowLiveStudio); this.studioFacts.invalidate(); this.studioWarnings.invalidate(); this.refreshPanels(); this.settingTab?.update(); }
   override async onload(): Promise<void> {
     // The development build ("blyg-dev") may only talk to test Studios: switched on before anything reads an address (studio/devLock.ts).
     setDevStudioLock(isDevBuildId(this.manifest.id));
@@ -315,11 +297,8 @@ export default class BlygPlugin extends Plugin {
     if (copy !== null && !loaded.fromNewerVersion) {
       new Notice("Blyg: the settings file was missing or empty, so the settings were restored from this device's copy.", 15000);
       await this.saveSettings();
-    } else if (!loaded.fromNewerVersion) {
-      this.keepSettingsCopy();
-    }
+    } else if (!loaded.fromNewerVersion) this.keepSettingsCopy();
     setLiveStudioAllowed(this.settings.dev.allowLiveStudio);
-    this.adopter.remember();
     this.settingsLocked = loaded.fromNewerVersion;
     if (this.settingsLocked) {
       new Notice(
@@ -331,6 +310,7 @@ export default class BlygPlugin extends Plugin {
 
   /** Write this device's copy of the settings (settings/mirror.ts); a failure is of no matter, the settings file is what counts. */
   private keepSettingsCopy(): void {
+    this.adopter.remember();
     try {
       this.app.saveLocalStorage(this.mirrorKey, JSON.stringify(this.settings));
     } catch {
@@ -342,7 +322,6 @@ export default class BlygPlugin extends Plugin {
     setLiveStudioAllowed(this.settings.dev.allowLiveStudio);
     if (this.settingsLocked) return;
     this.keepSettingsCopy();
-    this.adopter.remember();
     // Merged into what is on disk, so the other keys of data.json (the published records, which Obsidian Sync may have updated since
     // this device loaded) are kept.
     await this.updateData((data) => void Object.assign(data, this.settings));
@@ -1602,14 +1581,8 @@ export default class BlygPlugin extends Plugin {
 
   /** Point publishing at a branch: a setting change only, nothing is written to GitHub. */
   private async setTarget(channel: "production" | "preview"): Promise<void> {
-    if (this.settingsLocked) {
-      obsidianNotifier.notice("The settings are read-only on this device until the plugin is updated.");
-      return;
-    }
-    if (this.writing) {
-      obsidianNotifier.notice("A publish or withdraw is in progress. Switch the target after it.", 6000);
-      return;
-    }
+    if (this.settingsLocked) return void obsidianNotifier.notice("The settings are read-only on this device until the plugin is updated.");
+    if (this.writing) return void obsidianNotifier.notice("A publish or withdraw is in progress. Switch the target after it.", 6000);
     this.settings.github.useBranch = channel;
     await this.saveSettings(); // also redraws the panel
     this.settingTab?.update();
