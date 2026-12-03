@@ -161,7 +161,7 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
       cached: async (c) => cachedStories(await voice(), await d.editions.current(), c),
       cachedSections: async (c, singles) => recordSections(await d.editions.current(), c, singles) ?? (await cachedSections(await voice(), c, singles)),
       autoOn: async () => o.auto === true,
-      autoDue: async (c) => (o.auto === true ? d.editions.claimAuto((rec) => autoDue(SETTINGS, rec, d.local.store, c.length)) : false),
+      autoDue: async (c) => (o.auto === true ? d.editions.claimAuto((rec) => autoDue(SETTINGS, rec, d.local.store, c.length, true)) : false),
       write: (c, singles, opts) => (o.write ? o.write(() => d.write(c, singles, opts)) : d.write(c, singles, opts)),
     },
   };
