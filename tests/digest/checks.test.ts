@@ -136,6 +136,34 @@ describe("digestChecks", () => {
     expect(k({ bytes: 100_000, cap: 200_000, behind: true })).toMatchObject({ verdict: "fail", detail: "bytes=100000 cap=200000 used_pct=50 behind=yes" }); // an older key stays on disk while the edition no longer fits
   });
 
+  it("2/3 follow-ups: a recorded single the page leaves out on purpose (outside the window, withdrawn, own) is not expected to be drawn: I1-lines ignores it", () => {
+    const l = list(["x1", "x2", "x3"]);
+    const rec = record([], { singleIds: ["x1", "x2", "x3"], linedIds: ["x1", "x2", "x3"], singlesLined: 3 });
+    const p = page([], l, { drawnLines: ["x1", "x2"], liveIds: ["x1", "x2"], notLive: { x3: "before-window" } });
+    expect(run(p, rec, l).get("I1-lines")).toMatchObject({ verdict: "ok", detail: "checked=2 missing=0" });
+    // without the live facts (an older fixture) nothing changes: the post counts and is missing
+    expect(run(page([], l, { drawnLines: ["x1", "x2"] }), rec, l).get("I1-lines")).toMatchObject({ verdict: "fail", detail: "checked=3 missing=1 ids=x3" });
+    // a live post that is not drawn still fails
+    expect(run(page([], l, { drawnLines: ["x1"], liveIds: ["x1", "x2"], notLive: { x3: "withdrawn" } }), rec, l).get("I1-lines")).toMatchObject({ verdict: "fail", detail: "checked=2 missing=1 ids=x2" });
+  });
+
+  it("2/3 follow-ups: a group the window cuts (a member is not live) is counted as cut, not as a group that should have been drawn", () => {
+    const l = list(["g1", "g2", "g3"]);
+    const rec = record([], { groups: [{ id: "grp", posts: ["g1", "g2", "g3"] }] });
+    const cut = run(page([], l, { sections: [], liveIds: ["g1", "g2"], notLive: { g3: "before-window" } }), rec, l).get("I3-groups");
+    expect(cut).toMatchObject({ verdict: "n/a", detail: "groups=1 all_held_not_drawn=0 members_not_held=0 cut_by_window=1" });
+    const whole = run(page([], l, { sections: [], liveIds: ["g1", "g2", "g3"] }), rec, l).get("I3-groups");
+    expect(whole).toMatchObject({ detail: "groups=1 all_held_not_drawn=1 members_not_held=0 cut_by_window=0" });
+  });
+
+  it("2/3 follow-ups: at_cap says yes only when the list's cap could have cut the window (the oldest post is newer than the window's start)", () => {
+    const rec = record([{ id: "s1", posts: ["q1", "q2"] }]);
+    const reached = list(ids(201, "q"), { oldestObservedAt: T - 40 * H }); // more than the cap, but it reaches back past the start
+    expect(run(page([], reached), rec, reached).get("I5-inputs")?.detail).toContain("at_cap=no");
+    const cut = list(ids(200, "q"), { oldestObservedAt: T - 20 * H });
+    expect(run(page([], cut), rec, cut).get("I5-inputs")?.detail).toContain("at_cap=yes");
+  });
+
   it("without a list or a record the list-based checks say n/a instead of guessing", () => {
     const c = run(page([], null), null, null);
     for (const id of ["I1-held", "I1-cap", "I1-lines", "I5-inputs"]) expect(c.get(id)?.verdict).toBe("n/a");

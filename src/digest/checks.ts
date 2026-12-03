@@ -1,6 +1,7 @@
 // The invariant checks of the digest report (docs: the stability spike's "report v2"). Pure: the same function the tests run and the phone runs in "Copy a report".
 // Each check says ok, fail or n/a (an observation, or not computable) and a detail made of ids and counts only: never a post's text, an author's name or a key.
 import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
+import { drawable } from "./checkWhy";
 
 export type Verdict = "ok" | "fail" | "n/a";
 export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "W-runs" | "W-key";
@@ -43,7 +44,8 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   else {
     const drawnLines = new Set(page.drawnLines);
     const singles = new Set(record.singleIds);
-    const need = record.linedIds.filter((p) => singles.has(p) && held.has(p));
+    const can = drawable(page); // a post the page leaves out on purpose (outside the window, withdrawn, own) is not expected to be drawn
+    const need = record.linedIds.filter((p) => singles.has(p) && held.has(p) && can(p));
     const missing = need.filter((p) => !drawnLines.has(p));
     out.push(line("I1-lines", missing.length ? "fail" : "ok", withIds(`checked=${need.length} missing=${missing.length}`, missing)));
   }
@@ -60,10 +62,13 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   if (!record) out.push(line("I3-groups", "n/a", "no record"));
   else {
     const drawnGroups = new Set((page.sections ?? []).flatMap((s) => s.groupIds));
-    const whole = record.groups.filter((g) => g.posts.every((p) => held.has(p)));
+    const can = drawable(page);
+    const heldGroups = record.groups.filter((g) => g.posts.every((p) => held.has(p)));
+    const whole = heldGroups.filter((g) => g.posts.every(can));
     const undrawn = whole.filter((g) => !drawnGroups.has(g.id)).length;
     const lost = record.groups.reduce((n, g) => n + g.posts.filter((p) => !held.has(p)).length, 0);
-    out.push(line("I3-groups", "n/a", `groups=${record.groups.length} all_held_not_drawn=${undrawn} members_not_held=${lost}`));
+    const cut = page.liveIds === undefined ? "" : ` cut_by_window=${heldGroups.length - whole.length}`; // a group the window cuts (a member is left out) shows as ordinary rows
+    out.push(line("I3-groups", "n/a", `groups=${record.groups.length} all_held_not_drawn=${undrawn} members_not_held=${lost}${cut}`));
   }
 
   // I5: the inputs. Every recorded post is held, and the list reaches back to the edition's start.
@@ -72,7 +77,7 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     const recorded = new Set([...record.stories.flatMap((s) => s.posts), ...record.singleIds]);
     const missing = [...recorded].filter((p) => !held.has(p));
     const reach = list.oldestObservedAt === null ? "oldest_minus_since_h=none" : `oldest_minus_since_h=${Math.round(((list.oldestObservedAt - page.since) / 3600_000) * 10) / 10}`;
-    out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap ? "yes" : "no"} ${reach}`));
+    out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap && (list.oldestObservedAt === null || list.oldestObservedAt > page.since) ? "yes" : "no"} ${reach}`));
   }
 
   // I6: a change of another device seen after the read the last paint drew from was never drawn (a paint that finished after the change but read before it is stale).

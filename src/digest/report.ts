@@ -4,7 +4,7 @@
 // The point is to compare three things that must agree: the edition's record (what every device agreed), what this device holds (its list), and what the page drew.
 
 import { digestChecks } from "./checks";
-import { checkWhy } from "./checkWhy";
+import { checkWhy, leftOutOf } from "./checkWhy";
 import type { KeyFacts } from "./keyFacts";
 import { undrawnStories } from "./reportFacts";
 
@@ -109,6 +109,9 @@ export interface PageFacts {
   drawnLines: readonly string[];
   /** Where each post was drawn (`section:<name>`, `group:<id>`, `mixed`, `story:<id>`), for the "why" of a failing check (src/digest/checkWhy.ts). Absent in an older fixture. */
   drawnWhere?: Readonly<Record<string, string>>;
+  /** The ids of the held posts the page counts for the edition's window (src/digest/daily.ts `livePosts`), and why it leaves out each other held post (`own`, `no-subscription`, `withdrawn`, `before-window`, `after-window`). Absent in an older fixture: every held post counts. */
+  liveIds?: readonly string[];
+  notLive?: Readonly<Record<string, string>>;
   /** When the view last saw a change of another device, when it last painted, and when the read began that the last paint drew from (null: never). A change seen after `paintedFrom` is not on the page. */
   sync: { changeSeen: number | null; painted: number | null; paintedFrom: number | null };
   posts: PostFacts;
@@ -219,6 +222,13 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
   out.push("Checks (ok, fail, or n/a for an observation; ids and counts only)");
   for (const c of checks) out.push(`  ${c.id}: ${c.verdict}${c.detail ? ` · ${c.detail}` : ""}`);
   out.push("");
+  const leftOut = leftOutOf(page, rec);
+  if (leftOut.length > 0) {
+    out.push("Recorded posts the page leaves out (observation)");
+    for (const l of leftOut.slice(0, 8)) out.push(`  ${l.id}: ${l.reason} record_section=${l.section} record_group=${l.group}`);
+    if (leftOut.length > 8) out.push(`  … and ${leftOut.length - 8} more`);
+    out.push("");
+  }
   const why = checkWhy(page, rec);
   if (why.length > 0) {
     out.push("Why the failing checks fail (ids and sections only)");
@@ -293,6 +303,9 @@ export function digestReport(page: PageFacts, host: HostFacts, now: number): str
     ["record_undrawn_no_member_held", undrawn?.noMemberHeld ?? "none"],
     ["record_undrawn_some_member_held", undrawn?.someMemberHeld ?? "none"],
   ];
+  const byReason = new Map<string, number>();
+  for (const l of leftOut) byReason.set(l.reason, (byReason.get(l.reason) ?? 0) + 1);
+  facts.push(["record_left_out", leftOut.length], ...[...byReason].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([r, n]): [string, number] => [`record_left_out_${r}`, n]));
   for (const [k, v] of facts) out.push(k.startsWith("observed_gap_") ? `facts: ${k} ${v}` : `facts: ${k}=${v}`);
   for (const c of checks) out.push(`check ${c.id} ${c.verdict} ${c.detail}`);
   for (const w of why) out.push(`why ${w}`);
