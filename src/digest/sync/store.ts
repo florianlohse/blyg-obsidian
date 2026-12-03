@@ -194,6 +194,11 @@ export class SyncedDigest {
     return this.keyWrite;
   }
 
+  /** This device's id (the one its files and key are named by). */
+  deviceId(): string {
+    return this.me.id;
+  }
+
   /** The size of this device's own key in data.json (bytes); null: none written yet or no settings-file transport. */
   ownKeyBytes(): number | null {
     return this.ownBytes;

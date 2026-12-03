@@ -193,7 +193,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
             autoOn: async () => {
               const s = llmSettings();
               const h = normaliseEndpoint(s.endpoint)?.host;
-              return s.useAi && s.autoWrite && !!h && (await loadStore()).consent?.host === h;
+              return s.useAi && s.autoWrite && !!h && keyUsable(llm.getKey()) && (await loadStore()).consent?.host === h; // a device that cannot send does not try, so it cannot mark the edition
             },
             autoDue: async (c) => {
               const st = await loadStore();
