@@ -259,7 +259,11 @@ export function applyChange(own: EdState, base: EditionRec | null, next: Edition
   // A group a re-sort dissolved: its members' registers are set empty (an empty value reads as absent), so another device does not keep showing it.
   for (const k of Object.keys(base?.postGroups ?? {})) if (!(k in (next.postGroups ?? {}))) set(`pGrp/${k}`, "");
   if (next.sections && JSON.stringify(next.sections) !== JSON.stringify(base?.sections)) set("order", next.sections);
-  if (next.auto && !base?.auto) set("auto", next.auto);
+  // The automatic attempt: set when it is first made and whenever its value changes later (a failure note); the claimant (`by`) stays the one the base has.
+  if (next.auto) {
+    const v = base?.auto ? { ...next.auto, ...(base.auto.by !== undefined ? { by: base.auto.by } : {}) } : next.auto;
+    if (JSON.stringify(v) !== JSON.stringify(base?.auto)) set("auto", v);
+  }
   // The editor whose voice the texts are in: one register; "" = neutral again (a re-sort in another voice). A write keeps the edition's editor, so the value only changes on purpose.
   if ((next.editor ?? "") !== (base?.editor ?? "")) set("editor", next.editor ?? "");
   // The window rule the edition was made with: set once by the device that makes it (a register no other code changes), read back by every device.
