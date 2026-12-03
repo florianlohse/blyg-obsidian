@@ -4,7 +4,7 @@ import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
 import { drawable } from "./checkWhy";
 
 export type Verdict = "ok" | "fail" | "n/a";
-export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "W-runs" | "W-key";
+export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "I7-catchall" | "W-runs" | "W-key";
 export interface CheckLine {
   id: CheckId;
   verdict: Verdict;
@@ -94,6 +94,10 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   const { changeSeen, paintedFrom } = page.sync;
   const stale = changeSeen !== null && (paintedFrom === null || changeSeen > paintedFrom);
   out.push(line("I6-sync", stale ? "fail" : "ok", `change_seen=${changeSeen === null ? "none" : utc(changeSeen)} painted_from=${paintedFrom === null ? "none" : utc(paintedFrom)}`));
+
+  // I7: the page has one catch-all heading at most (the sections called Other and the posts no section holds are drawn together, #328).
+  if (page.catchAllHeadings === undefined) out.push(line("I7-catchall", "n/a", "not recorded"));
+  else out.push(line("I7-catchall", page.catchAllHeadings > 1 ? "fail" : "ok", `headings=${page.catchAllHeadings}`));
 
   // W: the runs since the edition was made (an observation).
   const since = record ? host.runs.filter((r) => r.at >= record.createdAt) : [];

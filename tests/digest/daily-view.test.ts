@@ -200,7 +200,7 @@ describe("the Daily view with sections that hold single posts", () => {
   const written = (i: number): Written => ({ headline: `Story ${i}`, summary: `Summary ${i}.`, model: "m", posts: 2 });
   const list = { posts: [...storyPosts, ...lone], mentions: [], savedAt: NOW };
 
-  it("draws each section's stories first, then its single posts; the Mixed bag holds only the unplaced; a single post opens in the reader", async () => {
+  it("draws each section's stories first, then its single posts; the one catch-all section holds only the unplaced; a single post opens in the reader", async () => {
     const ai: DigestHost["ai"] = {
       enabled: () => true,
       cached: async (c) => c.map((_, i) => written(i)),
@@ -216,7 +216,7 @@ describe("the Daily view with sections that hold single posts", () => {
     const at = (t: string): number => texts.indexOf(t);
     const garden = at("Garden");
     const town = at("Town");
-    const mixed = at("Mixed bag");
+    const mixed = at("Other posts");
     expect(garden).toBeGreaterThan(-1);
     expect(town).toBeGreaterThan(garden);
     expect(mixed).toBeGreaterThan(town);
@@ -251,8 +251,9 @@ describe("the Daily view with sections that hold single posts", () => {
     };
     const { root } = await mount(list, ai);
     const texts = root.all().map((e) => e.text);
-    expect(texts).toContain("Other");
-    expect(texts.filter((t) => /^by (Cy|Di|Ed)$/.test(t))).toHaveLength(3); // all still in the Mixed bag
+    expect(texts).toContain("Other posts");
+    expect(texts).not.toContain("Mixed bag");
+    expect(texts.filter((t) => /^by (Cy|Di|Ed)$/.test(t))).toHaveLength(3); // all still drawn, once, in the one catch-all
   });
   it("the Re-sort command asks for a full sort; the plain Write command does not", async () => {
     const calls: Array<{ resort?: boolean } | undefined> = [];

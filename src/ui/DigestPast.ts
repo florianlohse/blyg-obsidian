@@ -6,6 +6,7 @@ import type { ReadingPost } from "../studio/reading";
 import { byLine, topicOf } from "../digest/singleLine";
 import { drawToc, type TocEntry } from "./DigestToc";
 import { addStoryMark } from "./storyOpen";
+import { CATCH_ALL, isCatchAll } from "../digest/catchAll";
 import { MIXED_BAG, TOP_STORIES, sectionLabel } from "../digest/labels";
 import { mastheadDate } from "../digest/window";
 
@@ -128,21 +129,21 @@ export function drawPast(root: HTMLElement, rec: PastEdition, byId: ReadonlyMap<
     const placed = new Set<number>();
     const placedPosts = new Set<string>();
     for (const sec of rec.sections) {
+      if (isCatchAll(sec.name)) continue; // drawn below, with everything else that is left (#328: one catch-all heading)
       const b = box(sectionLabel(sec.name), sec.about);
       // The same order as today's page (digest/order.ts): stories by their newest post (records from before that was kept stay as they were), single posts as recorded (newest first).
       const stories = [...sec.stories].sort((x, y) => (rec.stories[y]?.newest ?? 0) - (rec.stories[x]?.newest ?? 0) || x - y);
       for (const i of stories) if (!placed.has(i) && !!placed.add(i)) drew(story(b, i));
       for (const id of sec.posts) if (!placedPosts.has(id) && !!placedPosts.add(id)) drew(single(b, id));
     }
-    const lost = rec.stories.map((_, i) => i).filter((i) => !placed.has(i));
-    if (lost.length > 0) {
-      const b = box("Other");
-      for (const i of lost) drew(story(b, i));
-    }
-    const loose = rec.singles.filter((id) => !placedPosts.has(id));
-    if (loose.length > 0) {
-      const b = box(MIXED_BAG);
-      for (const id of loose) drew(single(b, id));
+    // The catch-all sections of the record ("Other", "Mixed bag"...), the stories no section holds and the single posts no section holds: one heading, none when empty.
+    const rest = rec.sections.filter((x) => isCatchAll(x.name));
+    const restStories = [...new Set([...rest.flatMap((x) => x.stories), ...rec.stories.map((_, i) => i)])].filter((i) => !placed.has(i)).sort((x, y) => (rec.stories[y]?.newest ?? 0) - (rec.stories[x]?.newest ?? 0) || x - y);
+    const restPosts = [...new Set([...rest.flatMap((x) => x.posts), ...rec.singles])].filter((id) => !placedPosts.has(id));
+    if (restStories.length + restPosts.length > 0) {
+      const b = box(CATCH_ALL);
+      for (const i of restStories) if (!placed.has(i) && !!placed.add(i)) drew(story(b, i));
+      for (const id of restPosts) if (!placedPosts.has(id) && !!placedPosts.add(id)) drew(single(b, id));
     }
   } else {
     // An edition without sections: its stories are the Top stories (what the page drew as the lead).

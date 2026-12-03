@@ -60,6 +60,13 @@ describe("digestChecks", () => {
     expect(c.get("I1-lines")).toMatchObject({ verdict: "fail", detail: "checked=1 missing=1 ids=x1" });
   });
 
+  it("2c. I7-catchall: one catch-all heading is ok, two fail, an older fixture is n/a", () => {
+    const l = list(["m1a"]);
+    expect(run({ ...page([], l), catchAllHeadings: 1 }, null, l).get("I7-catchall")?.verdict).toBe("ok");
+    expect(run({ ...page([], l), catchAllHeadings: 2 }, null, l).get("I7-catchall")?.verdict).toBe("fail");
+    expect(run(page([], l), null, l).get("I7-catchall")?.verdict).toBe("n/a");
+  });
+
   it("3. a record holding three posts that are not in the list: I5-inputs fails with 3", () => {
     const l = list(["m1a", "m1b"]);
     const rec = record([recStory(1), { id: "s2", posts: ["g1", "g2", "g3"] }]);
@@ -172,7 +179,7 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "W-runs", "W-key"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
   });
 
