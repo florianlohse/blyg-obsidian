@@ -1,6 +1,6 @@
 // #323 / #329: whether the Studio holds a post, kept current at natural moments (one request each, no timer).
 import { describe, expect, it, vi } from "vitest";
-import { adoptFollow, isFetched, recheckDue } from "../src/ui/readerHeld";
+import { adoptFollow, settleFollow, isFetched, recheckDue } from "../src/ui/readerHeld";
 import { drawFollowNote } from "../src/ui/readerFollow";
 import type { ReadingPost } from "../src/studio/reading";
 
@@ -41,6 +41,22 @@ describe("after a follow (#323)", () => {
       await new Promise((r) => setTimeout(r, 0));
       expect(cb).toHaveBeenCalledTimes(called);
     }
+  });
+});
+
+describe("a refused read mark before the follow (#323)", () => {
+  it("is dropped once the follow is adopted, so the stale token note goes", async () => {
+    const dropFailure = vi.fn();
+    const mem = { notFetched: new Set<string>(), checked: new Map<string, number>(), mentions: new Map(), dropFailure };
+    const got = await settleFollow({ subscriptionOf: async () => "sub-1", isImported: async () => true }, post(), (p) => p.remoteId, mem);
+    expect(got?.subscriptionId).toBe("sub-1");
+    expect(dropFailure).toHaveBeenCalledTimes(1);
+  });
+  it("is kept when nothing new is known", async () => {
+    const dropFailure = vi.fn();
+    const mem = { notFetched: new Set<string>(), checked: new Map<string, number>(), mentions: new Map(), dropFailure };
+    await settleFollow({ subscriptionOf: async () => null, isImported: async () => true }, post(), (p) => p.remoteId, mem);
+    expect(dropFailure).not.toHaveBeenCalled();
   });
 });
 

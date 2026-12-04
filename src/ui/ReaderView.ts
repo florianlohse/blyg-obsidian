@@ -726,7 +726,7 @@ export class BlygReaderView extends ItemView {
   }
 
   /** A follow went through: the post is taken as the Studio reads it now; Reply opens up only once it has imported the post (#323). */
-  private afterFollow(p: ReadingPost): void { void settleFollow(this.host, p, keyOf, { notFetched: this.notFetched, checked: this.fetchChecked, mentions: this.mentionInfo }).then((np) => { if (np && this.shown && keyOf(this.shown) === keyOf(p)) { this.shown = np; this.drawHeader(); } }); }
+  private afterFollow(p: ReadingPost): void { void settleFollow(this.host, p, keyOf, { notFetched: this.notFetched, checked: this.fetchChecked, mentions: this.mentionInfo, dropFailure: () => { if (this.readFailure !== "" && this.status === this.readFailure) this.setStatus(""); this.readFailure = ""; } }).then((np) => { if (np && this.shown && keyOf(this.shown) === keyOf(p)) { this.shown = np; this.drawHeader(); } }); }
 
   /** "Ask Studio to fetch": the Studio fetches that blyg, then the post is looked for again a few times (ui/readerFetch.ts). */
   private askToFetch(p: ReadingPost): Promise<void> {

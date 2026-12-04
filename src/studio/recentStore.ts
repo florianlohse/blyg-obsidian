@@ -12,6 +12,8 @@ export interface RecentFiles {
 export class RecentViews {
   private refs: ViewedRef[] | null = null;
   private timer: number | null = null;
+  /** The posts opened this session, as the reader held them: the picker finds them even when the reader's cache file does not hold them (yet). */
+  private readonly opened = new Map<string, ReadingPost>();
 
   /** `origin`: the Studio in use (null when none is set up); `warn`: where a failed write is said. */
   constructor(private readonly files: RecentFiles, private readonly path: () => string, private readonly origin: () => string | null, private readonly warn: (line: string) => void) {}
@@ -32,6 +34,9 @@ export class RecentViews {
   /** A post was opened in the Reader (Feed or Daily): it goes first; the file is written once, a moment later. */
   async viewed(post: ReadingPost): Promise<void> {
     this.refs = noteViewed(await this.load(), post);
+    this.opened.delete(`${post.subscriptionId}/${post.remoteId}`);
+    this.opened.set(`${post.subscriptionId}/${post.remoteId}`, post);
+    for (const key of [...this.opened.keys()].slice(0, Math.max(0, this.opened.size - 30))) this.opened.delete(key);
     if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {
       this.timer = null;
@@ -41,10 +46,16 @@ export class RecentViews {
     }, 2000);
   }
 
+  /** The cache's posts with the ones opened this session on top (the session's copy is the newer). */
+  private withOpened(cached: readonly ReadingPost[]): ReadingPost[] {
+    const mine = new Set(this.opened.keys());
+    return [...cached.filter((p) => !mine.has(`${p.subscriptionId}/${p.remoteId}`)), ...this.opened.values()];
+  }
+
   /** The two hooks of the picker window: the list for an empty search, and the order for typed words. `posts`: what the reader's cache holds. */
   pickerHooks(own: StudioPick[], selfId: unknown, posts: () => Promise<readonly ReadingPost[]>): { emptyPicks(): Promise<StudioPick[]>; rank(picks: StudioPick[], query: string): StudioPick[] } {
     return {
-      emptyPicks: async () => emptySearchPicks({ recent: await this.load(), posts: await posts(), own: own.filter((p) => p.id !== selfId), max: 40 }),
+      emptyPicks: async () => emptySearchPicks({ recent: await this.load(), posts: this.withOpened(await posts()), own: own.filter((p) => p.id !== selfId), max: 40 }),
       rank: (picks, query) => rankPicks(picks, query, this.refs ?? []),
     };
   }
