@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", async () => (await import("./fakeObsidian")).fakeObsidian());
 
 import { BlygDailyView, type DigestHost } from "../../src/ui/DigestView";
-import { resetMarks } from "../../src/digest/markQueue";
+import { noteRead, resetMarks } from "../../src/digest/markQueue";
 import { clearScrolls } from "../../src/digest/scrollMemory";
 import type { Written } from "../../src/digest/llm";
 import type { ReadingPost } from "../../src/studio/reading";
@@ -80,5 +80,41 @@ describe("the story's '+N new posts' marker", () => {
   it("a story whose text has no new member shows no marker, whatever the page's own 'added' set holds", async () => {
     const { root } = await mount(members(), []);
     expect(marker(root)).toEqual([]);
+  });
+});
+
+describe("the story's '+N new posts' marker, every way a post is read (Hub 322)", () => {
+  beforeEach(() => void vi.stubGlobal("window", { setTimeout: (f: () => void) => setTimeout(f, 0) })); // no real pause between the queue's writes
+  const storyButton = (root: El): El => root.all().find((e) => e.cls.has("blyg-storymark")) as El;
+  it("'Mark story read' removes the marker at once, 'Mark story unread' brings it back, with no refresh", async () => {
+    const { root } = await mount(members(), [B, C]);
+    root.all().find((e) => e.cls.has("blyg-daily-headline"))?.click(); // unfold: the story's own mark is the last item
+    expect(marker(root)).toEqual(["+2 new posts"]);
+    expect(storyButton(root).text).toBe("Mark story read");
+    storyButton(root).click();
+    expect(marker(root)).toEqual([]);
+    await new Promise((r) => setTimeout(r, 30)); // the queue's batch is done
+    expect(storyButton(root).text).toBe("Mark story unread");
+    storyButton(root).click();
+    expect(marker(root)).toEqual(["+2 new posts"]);
+  });
+  it("three new posts count down one by one: +3, +2, +1, none", async () => {
+    const D = "d".repeat(26);
+    const four = [...members(), p({ remoteId: D, isReply: true, stubTarget: { id: A } as never, contentHtml: "<p>Slugs ate mine in the end, sadly.</p>", authorName: "Di" })];
+    const { root } = await mount(four, [B, C, D]);
+    root.all().find((e) => e.cls.has("blyg-daily-headline"))?.click();
+    const seen = [marker(root)[0]];
+    for (const who of ["Bo", "Cy", "Di"]) {
+      rowMark(root, who).click();
+      seen.push(marker(root)[0]);
+    }
+    expect(seen).toEqual(["+3 new posts", "+2 new posts", "+1 new post", undefined]);
+  });
+  it("a post read in the reader (its own mark, noted for the Daily) is not counted when the Daily is opened again", async () => {
+    const list = members();
+    const b = list.find((x) => x.remoteId === B) as ReadingPost;
+    noteRead(b, true, NOW + 1000); // the reader's mark, made after the saved list
+    const { root } = await mount(list, [B, C]);
+    expect(marker(root)).toEqual(["+1 new post"]);
   });
 });

@@ -5,7 +5,8 @@
 // unless a row brings `changeNote` (the view then asks the Studio's history of the imported item once per item and version: digest/changeNotes.ts); a correction always says "revised to vN" (`revised`) and, when the owner had read an older version, which one.
 import { relationWords, type InboundMention, type ReadingPost } from "../studio/reading";
 import { clusterPosts, firstSentence, postTime, type Cluster } from "./cluster";
-import { ownWords } from "./quotes";
+import { isImageOnly, ownWords } from "./quotes";
+import { IMAGE_POST } from "./singleLine";
 import type { Grouped } from "./stable";
 import type { SeenVersion } from "./versionMap";
 import { effectiveTime } from "./windowRule";
@@ -114,7 +115,7 @@ export function buildDaily(posts: readonly ReadingPost[], mentions: readonly Inb
     .filter((p) => !p.withdrawn && p.readVersion !== null && p.readVersion < p.version && (!opts.versions || ((v) => v?.version === p.version && inWindow(v.firstSeenAt, dayStart, until))(opts.versions(p.remoteId))))
     .map((p): Correction => ({
       post: p,
-      headline: firstSentence(ownWords(p)) || "(no text)",
+      headline: firstSentence(ownWords(p)) || (isImageOnly(p) ? IMAGE_POST : "(no text)"),
       note: p.changeNote ?? "",
       revised: p.readVersion !== null && p.readVersion < p.version ? `revised to v${p.version} (you read v${p.readVersion})` : `revised to v${p.version}`,
       when: postTime(p),

@@ -6,7 +6,7 @@
 import { graphemePrefix } from "../core/textContent";
 import type { ReadingPost } from "../studio/reading";
 import { API_VERSION, authorAttr, hashText, CutOffError, LlmError, neutralise, normaliseEndpoint, plain, answerText, type DigestAiSettings } from "./llm";
-import { ownWords } from "./quotes";
+import { isImageOnly, ownWords } from "./quotes";
 import { cutAtBoundary } from "./truncate";
 import { authorKey, authorOf } from "./storyMeta";
 
@@ -70,6 +70,9 @@ export interface SectionSingle {
   /** The post names no author (the blyg's title stands in for it on the page, and the blyg for its identity). Only for the event log. */
   unnamed?: boolean;
 }
+
+/** The single posts the model is asked about: a post that is only pictures is left out (it has no words to place or to summarise; the page shows it as "Image post"). */
+export const modelSingles = (posts: readonly ReadingPost[]): ReadingPost[] => posts.filter((p) => !isImageOnly(p));
 
 export const singleOf = (p: ReadingPost): SectionSingle => ({ id: p.remoteId, author: authorOf(p), excerpt: ownWords(p), key: authorKey(p), unnamed: (p.authorName ?? "").trim() === "" });
 
