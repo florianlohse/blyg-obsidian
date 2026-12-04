@@ -6,6 +6,7 @@ import { StateEffect, StateField, type EditorState, type Extension } from "@code
 // eslint-disable-next-line import/no-extraneous-dependencies -- provided by Obsidian at run time, typed through the obsidian package
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet } from "@codemirror/view";
 import { editorInfoField } from "obsidian";
+import { isEmbedHost } from "../marginalia/embedHost";
 import type { ReceptionPanel } from "../marginalia/wire";
 import { drawReceptionSection, receptionSignature } from "../ui/receptionBottom";
 
@@ -27,8 +28,13 @@ class ReceptionWidget extends WidgetType {
   override eq(other: ReceptionWidget): boolean {
     return receptionSignature(other.rec) === receptionSignature(this.rec);
   }
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const wrap = createDiv({ cls: "blyg-reception-widget" });
+    // An editor inside an embed or a hover preview: the footer is the main note's (hub 332).
+    if (isEmbedHost((view as unknown as { dom: HTMLElement }).dom)) {
+      wrap.hidden = true;
+      return wrap;
+    }
     drawReceptionSection(wrap, this.rec, Date.now());
     return wrap;
   }

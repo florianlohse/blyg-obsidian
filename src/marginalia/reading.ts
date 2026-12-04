@@ -1,6 +1,7 @@
 // HK3 Marginalia: the "Reception" section at the end of a published note in Reading view. A post processor runs once per rendered block of the note, so the section is
 // put under the LAST block only (the section info says where a block ends), and a render child redraws it when a lookup finishes. View-only: the note is not changed.
 import { MarkdownRenderChild, type Plugin } from "obsidian";
+import { isEmbedHost } from "./embedHost";
 import { drawReceptionSection } from "../ui/receptionBottom";
 import type { ReceptionPanel } from "./wire";
 
@@ -22,6 +23,7 @@ export function endsNote(text: string, lineEnd: number): boolean {
 export function registerReadingSection(plugin: Plugin, deps: ReadingSectionDeps): void {
   plugin.registerMarkdownPostProcessor((el, ctx) => {
     if (!deps.enabled()) return;
+    if (isEmbedHost(el) || isEmbedHost((ctx as { containerEl?: HTMLElement }).containerEl)) return; // a transcluded note or a preview: the footer is the main note's
     const info = ctx.getSectionInfo(el);
     if (!info || !endsNote(info.text, info.lineEnd)) return;
     const host = el.createDiv({ cls: "blyg-reception-widget blyg-reception-reading" });
@@ -32,6 +34,11 @@ export function registerReadingSection(plugin: Plugin, deps: ReadingSectionDeps)
     };
     const child = new MarkdownRenderChild(host);
     child.onload = (): void => {
+      // The element is attached by now: an embed that was not known to be one at render time is caught here.
+      if (isEmbedHost(host)) {
+        host.remove();
+        return;
+      }
       draw();
       child.register(deps.subscribe(draw));
     };

@@ -163,6 +163,20 @@ export function translateStudioNames(contentMd: string, ctx: DraftContext): { te
 }
 
 /**
+ * The link text of the one note of THIS Studio that holds `id`, or null (none, several, withdrawn, another origin, a name that does not resolve back
+ * to that note, or one that would not translate to the same id at publish). The test is `translateStudioNames`' own, so `![[name]]` goes out as `![[id]]`.
+ */
+export function ownNoteName(id: string, ctx: DraftContext, edit: NoteEditPort): string | null {
+  const notes = edit.notesWithBlygId(id).filter((n) => n.extension === "md");
+  const only = notes.length === 1 ? notes[0] : undefined;
+  if (!only) return null;
+  const text = edit.linkText(only, ctx.fromPath);
+  const back = ctx.vault.resolveLink(text, ctx.fromPath);
+  const found = back && back.path === only.path ? lookupName(text, false, ctx) : null;
+  return found && found.kind === "id" && found.id === id && !/[|[\]#^]/.test(text) ? text : null;
+}
+
+/**
  * The way back, for pulling a Studio's copy into a note: `![[<id>]]` and `[[<id>]]` / `[[<id> | text]]` become `![[Note name]]` and
  * `[[Note name]]` / `[[Note name|text]]` where a note of THIS Studio holds that id, once (the same test `translateStudioNames` applies the other
  * way, so the text goes out again as it came in). An id with no such note, a withdrawn one, an ambiguous one and every `id | label` quote of
@@ -171,18 +185,8 @@ export function translateStudioNames(contentMd: string, ctx: DraftContext): { te
 export function namesFromIds(contentMd: string, ctx: DraftContext, edit: NoteEditPort): { text: string; named: number; left: number } {
   const memo = new Map<string, string | null>();
   const nameOf = (id: string): string | null => {
-    if (memo.has(id)) return memo.get(id) ?? null;
-    let name: string | null = null;
-    const notes = edit.notesWithBlygId(id).filter((n) => n.extension === "md");
-    const only = notes.length === 1 ? notes[0] : undefined;
-    if (only) {
-      const text = edit.linkText(only, ctx.fromPath);
-      const back = ctx.vault.resolveLink(text, ctx.fromPath);
-      const found = back && back.path === only.path ? lookupName(text, false, ctx) : null;
-      if (found && found.kind === "id" && found.id === id && !/[|[\]#^]/.test(text)) name = text;
-    }
-    memo.set(id, name);
-    return name;
+    if (!memo.has(id)) memo.set(id, ownNoteName(id, ctx, edit));
+    return memo.get(id) ?? null;
   };
   let named = 0;
   let left = 0;

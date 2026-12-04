@@ -95,3 +95,15 @@ export function mergePicks(vault: StudioPick[], found: StudioPick[]): StudioPick
 export function writtenRef(pick: StudioPick, linkText: string): string {
   return pick.source === "vault" ? linkText : pick.label === "" ? pick.id : `${pick.id} | ${pick.label}`;
 }
+
+/**
+ * `writtenRef` for a WHOLE item (a whole quote, a link, a reply's opening quote): an own item that has exactly one note in the vault is written by that
+ * note's name (plain Obsidian; `ownName` says it, or null), anything else as `writtenRef` does. A passage keeps `writtenRef`: it is a precise quotation.
+ */
+export function wholeRef(pick: StudioPick, linkText: string, ownName: (id: string) => string | null): string {
+  if (pick.source === "studio" && pick.origin === null) {
+    const name = ownName(pick.id);
+    if (name !== null) return name;
+  }
+  return writtenRef(pick, linkText);
+}
