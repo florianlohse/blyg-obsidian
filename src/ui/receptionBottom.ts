@@ -19,7 +19,10 @@ export function drawReceptionSection(parent: HTMLElement, rec: ReceptionPanel, n
   box.createDiv({ cls: "blyg-reception-title", text: receptionTitle(rec) });
   if (rec.status === "loading") box.createDiv({ cls: "blyg-reception-note", text: "Looking up who quoted this…" });
   else if (rec.status === "failed") box.createDiv({ cls: "blyg-pane-warn", text: "The Studio could not be asked, so nothing is known about who quoted this. It tries again in a minute." });
-  else if (rec.rows.length === 0) box.createDiv({ cls: "blyg-reception-note", text: rec.incomplete ? "Nothing found in the part of the list that was read." : "Nobody has quoted or answered this yet." });
+  else if (rec.rows.length === 0) {
+    box.addClass("is-empty"); // nothing received: the section stays compact (styles.css)
+    box.createDiv({ cls: "blyg-reception-note", text: rec.incomplete ? "Nothing found in the part of the list that was read." : "Nobody has quoted or answered this yet." });
+  }
   else {
     for (const g of groupReception(rec.rows)) {
       box.createDiv({ cls: "blyg-reception-group", text: g.title });
