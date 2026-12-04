@@ -8,11 +8,17 @@ name: Dev build
 #   build    npm ci, lint, tests, build, assemble the dev files (no secret)
 #   publish  runs no npm or node step and does not even check out the repository; it holds the only secret, DEV_BUILDS_TOKEN (a fine-grained token limited to the dev-builds
 #            repository, Contents: read and write), in the environment `dev-builds` (restricted to main), and creates the release there.
-# By hand: "Run workflow" on main always builds. The repository variable DEV_AUTO_RELEASE=false switches the automatic builds off. This workflow never makes a stable release.
-# Each release's notes start with `Source commit: <sha>`; the gate compares with the newest one. Two merges close together queue instead of picking the same number.
+# It starts when CI has FINISHED on a push to main (workflow_run), and the gate needs every required CI job green on that same commit (scripts/dev-ci-gate.mjs): a dev build is
+# never made from a commit whose CI is red or still running. The advisory newest-Obsidian leg does not count (it is not a required check). The build is made from the commit CI
+# tested (workflow_run.head_sha), not from whatever main has become since.
+# By hand: "Run workflow" on main always builds (no CI wait: the owner's explicit choice). The repository variable DEV_AUTO_RELEASE=false switches the automatic builds off. This workflow never makes a stable release.
+# Each release's notes start with `Source commit: <sha>`; the gate compares with the newest one, and the notes list the pull requests since it (scripts/dev-notes.mjs, written in the
+# gate job, which holds no secret). Two merges close together queue instead of picking the same number.
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -25,14 +31,31 @@ concurrency:
 
 jobs:
   gate:
-    if: ${{ vars.DEV_BUILDS_REPO != '' }}
+    # a pull request's CI run can have head_branch "main" (a fork's), so the event must be a push; a manual run has no workflow_run
+    if: ${{ vars.DEV_BUILDS_REPO != '' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read          # the jobs of the CI run
+      pull-requests: read    # the pull requests behind each commit, for the notes
     outputs:
       release: ${{ steps.gate.outputs.release }}
+      sha: ${{ steps.src.outputs.sha }}
     steps:
+      - name: The commit this build would be made from
+        id: src
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT" = "workflow_run" ]; then SHA="$RUN_SHA"; else SHA="$GITHUB_SHA"; fi
+          case "$SHA" in *[!0-9a-f]*|"") echo "No usable commit ($SHA)." >&2; exit 1 ;; esac
+          [ "${#SHA}" = 40 ] || { echo "Not a full commit id ($SHA)." >&2; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5   # v4.3.1
         with:
+          ref: ${{ steps.src.outputs.sha }}
           fetch-depth: 0   # the gate compares with the commit of the last dev build
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
@@ -45,29 +68,52 @@ jobs:
           EVENT: ${{ github.event_name }}
           AUTO_OFF: ${{ vars.DEV_AUTO_RELEASE == 'false' }}
           DEV_REPO: ${{ vars.DEV_BUILDS_REPO }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE: ${{ steps.src.outputs.sha }}
         run: |
-          if [ "$EVENT" != "push" ]; then
+          # The commit the newest dev build was made from: the first line of the notes of the dev repository's "Latest" release (every dev build is made with --latest; the list endpoint's
+          # default order is not by publication time).
+          LAST=$(gh api "repos/$DEV_REPO/releases/latest" --jq '.body // ""' 2>/dev/null | sed -n 's/^Source commit: \([0-9a-f]\{40\}\).*/\1/p' | head -1 || true)
+          if [ "$EVENT" != "workflow_run" ]; then
             echo "A manual run always makes a dev build."
-            echo "release=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if [ "$AUTO_OFF" = "true" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif [ "$AUTO_OFF" = "true" ]; then
             echo "Automatic dev builds are switched off (repository variable DEV_AUTO_RELEASE=false): no dev build."
             echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # The commit the newest dev build was made from: the first line of the newest release's notes.
-          LAST=$(gh api "repos/$DEV_REPO/releases?per_page=1" --jq '.[0].body // ""' | sed -n 's/^Source commit: \([0-9a-f]\{40\}\).*/\1/p' | head -1)
-          if [ -z "$LAST" ] || ! git cat-file -e "${LAST}^{commit}" 2>/dev/null; then
-            echo "No earlier dev build to compare with ($LAST): making one."
-            echo "release=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          HIT=$(git diff --name-only "$LAST" "$GITHUB_SHA" | node scripts/dev-gate.mjs)
-          if [ -n "$HIT" ]; then
-            echo "Build inputs changed since the last dev build ($LAST):"; echo "$HIT"
-            echo "release=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No build input changed since the last dev build ($LAST): tests, docs, workflows or release scripts only. No dev build."
-            echo "release=false" >> "$GITHUB_OUTPUT"
+            # CI must be green on this very commit, on every required job (not the run's own result: the newest-Obsidian leg is advisory)
+            if ! gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[] | {name, conclusion}' | node scripts/dev-ci-gate.mjs; then
+              echo "CI is not green on $SOURCE: no dev build from it."
+              echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            if [ -z "$LAST" ] || ! git cat-file -e "${LAST}^{commit}" 2>/dev/null; then
+              echo "No earlier dev build to compare with ($LAST): making one."
+              echo "release=true" >> "$GITHUB_OUTPUT"
+            elif [ "$LAST" = "$SOURCE" ] || git merge-base --is-ancestor "$SOURCE" "$LAST"; then
+              echo "The newest dev build ($LAST) already contains $SOURCE: no dev build."
+              echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+            else
+              HIT=$(git diff --name-only "$LAST" "$SOURCE" | node scripts/dev-gate.mjs)
+              if [ -n "$HIT" ]; then
+                echo "Build inputs changed since the last dev build ($LAST):"; echo "$HIT"
+                echo "release=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "No build input changed since the last dev build ($LAST): tests, docs, workflows or release scripts only. No dev build."
+                echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+              fi
+            fi
           fi
+          # the release notes (pull request text is data: scripts/dev-notes.mjs flattens it); the publish job only copies the file
+          mkdir -p notes
+          node scripts/dev-notes.mjs --source "$SOURCE" --last "$LAST" --repo "$REPO" > notes/notes.md
+          head -1 notes/notes.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        if: ${{ steps.gate.outputs.release == 'true' }}
+        with:
+          name: dev-notes
+          path: notes/notes.md
+          retention-days: 3
 
   build:
     needs: gate
@@ -79,6 +125,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5   # v4.3.1
         with:
+          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
         with:
@@ -133,7 +180,7 @@ jobs:
       GH_TOKEN: ${{ secrets.DEV_BUILDS_TOKEN }}
       DEV_REPO: ${{ vars.DEV_BUILDS_REPO }}
       VERSION: ${{ needs.build.outputs.version }}
-      SOURCE_SHA: ${{ github.sha }}
+      SOURCE_SHA: ${{ needs.gate.outputs.sha }}
     steps:
       - name: Refuse without the token
         run: |
@@ -143,11 +190,16 @@ jobs:
         with:
           name: dev-assets
           path: assets
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        with:
+          name: dev-notes
+          path: notes
       - name: Check the files, then create the release (a normal release of the dev build)
         run: |
           for f in main.js manifest.json styles.css; do [ -s "assets/$f" ] || { echo "assets/$f is missing." >&2; exit 1; }; done
           [ "$(jq -r .version assets/manifest.json)" = "$VERSION" ] || { echo "The built manifest does not say $VERSION." >&2; exit 1; }
           case "$(jq -r .id assets/manifest.json)" in *-dev) ;; *) echo "The built manifest's id is not a dev id." >&2; exit 1 ;; esac
           if gh release view "$VERSION" -R "$DEV_REPO" >/dev/null 2>&1; then echo "Release $VERSION already exists in $DEV_REPO." >&2; exit 1; fi
-          printf 'Source commit: %s\n\nA development build of Blyg for Obsidian, for testers using BRAT. Do not use it in the same vault as the real plugin.\n' "$SOURCE_SHA" > "$RUNNER_TEMP/notes.md"
-          gh release create "$VERSION" assets/main.js assets/manifest.json assets/styles.css -R "$DEV_REPO" --title "$VERSION (dev)" --latest --notes-file "$RUNNER_TEMP/notes.md"
+          # the notes were written in the gate job; their first line must be exactly the marker the next gate parses
+          [ "$(head -1 notes/notes.md)" = "Source commit: $SOURCE_SHA" ] || { echo "The notes do not start with the source commit marker for $SOURCE_SHA." >&2; exit 1; }
+          gh release create "$VERSION" assets/main.js assets/manifest.json assets/styles.css -R "$DEV_REPO" --title "$VERSION (dev)" --latest --notes-file notes/notes.md

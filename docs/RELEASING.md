@@ -17,9 +17,9 @@ The code is identical. `scripts/flavour.mjs` derives the dev manifest at build t
 
 ## Dev builds (`dev-build.yml`)
 
-A merge into `main` that changes a build input (listed in `scripts/dev-gate.mjs`) makes a dev build; a merge of docs or workflows only makes none. Three jobs keep the token away from dependency code:
+A merge into `main` that changes a build input (listed in `scripts/dev-gate.mjs`) makes a dev build, **after CI has finished on that commit and every required CI job is green** (the advisory newest-Obsidian leg does not count; `scripts/dev-ci-gate.mjs`); a merge of docs or workflows only makes none. The workflow starts from the finished CI run (`workflow_run`), so a dev build appears about as late as the slowest CI job, and never from a red or unfinished commit. Three jobs keep the token away from dependency code:
 
-- `gate` decides whether to build, by comparing with the `Source commit:` line in the newest dev-builds release. No secret.
+- `gate` decides whether to build, by comparing with the `Source commit:` line of the dev-builds repository's Latest release, and writes the release notes: that line, then the pull requests merged since the previous dev build with their public "User-facing note" and "Device steps" (`scripts/dev-notes.mjs`; pull request text is flattened and defanged). No secret.
 - `build` installs, lints, tests, builds and assembles the dev files. No secret.
 - `publish` holds the only secret (a fine-grained token limited to the dev-builds repository) in the environment `dev-builds`, restricted to `main`, and creates the release `x.y.z-dev.N`, marked Latest.
 

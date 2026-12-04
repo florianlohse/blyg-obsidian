@@ -35,8 +35,8 @@ describe("dev-build.yml: the token stays in the publish job", () => {
   const wf = yaml.parse(yml) as { on: Record<string, unknown>; permissions: Record<string, string>; concurrency: { group: string; "cancel-in-progress": boolean }; jobs: Record<string, Job> };
   const jobText = (j: Job) => JSON.stringify(j);
 
-  it("runs on a push to main or by hand, read-only by default, and queues instead of cancelling", () => {
-    expect(wf.on).toEqual({ push: { branches: ["main"] }, workflow_dispatch: null });
+  it("starts when CI has finished on main or by hand, read-only by default, and queues instead of cancelling", () => {
+    expect(wf.on).toEqual({ workflow_run: { workflows: ["CI"], types: ["completed"], branches: ["main"] }, workflow_dispatch: null });
     expect(wf.permissions).toEqual({ contents: "read" });
     expect(wf.concurrency).toEqual({ group: "dev-build", "cancel-in-progress": false });
     expect(Object.keys(wf.jobs)).toEqual(["gate", "build", "publish"]);
@@ -44,6 +44,9 @@ describe("dev-build.yml: the token stays in the publish job", () => {
 
   it("without DEV_BUILDS_REPO (a fork, or before it is set) nothing runs", () => {
     expect(wf.jobs["gate"]?.if).toContain("vars.DEV_BUILDS_REPO != ''");
+    // a fork's pull request run can have head_branch "main": only a PUSH run of CI on main may start an automatic build
+    expect(wf.jobs["gate"]?.if).toContain("github.event.workflow_run.event == 'push'");
+    expect(wf.jobs["gate"]?.if).toContain("github.event.workflow_run.head_branch == 'main'");
     expect(wf.jobs["build"]?.needs).toBe("gate");
     expect(wf.jobs["build"]?.if).toContain("needs.gate.outputs.release == 'true'");
     expect(wf.jobs["publish"]?.if).toContain("needs.gate.outputs.release == 'true'");
@@ -82,20 +85,39 @@ describe("dev-build.yml: the token stays in the publish job", () => {
     expect(publish).toContain("--latest");
   });
 
-  it("the gate: a manual run always builds, the kill switch is honoured, and it compares with the last build's source commit", () => {
+  it("the gate: a manual run always builds, the kill switch is honoured, CI must be green on the very commit, and it compares with the last build's source commit", () => {
     const gate = wf.jobs["gate"]!.steps.map((s) => s.run ?? "").join("\n");
-    expect(gate.indexOf('"$EVENT" != "push"')).toBeLessThan(gate.indexOf('"$AUTO_OFF" = "true"'));
+    expect(gate.indexOf('"$EVENT" != "workflow_run"')).toBeLessThan(gate.indexOf('"$AUTO_OFF" = "true"'));
+    expect(gate.indexOf('"$AUTO_OFF" = "true"')).toBeLessThan(gate.indexOf("scripts/dev-ci-gate.mjs"));
+    expect(gate.indexOf("scripts/dev-ci-gate.mjs")).toBeLessThan(gate.indexOf("scripts/dev-gate.mjs"));
     expect(wf.jobs["gate"]!.steps.find((s) => s.name?.startsWith("Should"))?.env?.["AUTO_OFF"]).toBe("${{ vars.DEV_AUTO_RELEASE == 'false' }}");
     expect(gate).toContain("scripts/dev-gate.mjs");
+    expect(gate).toContain("/actions/runs/$RUN_ID/jobs"); // the required jobs of the CI run, not the run's own result (the newest-Obsidian leg is advisory)
+    expect(gate).toContain("git merge-base --is-ancestor"); // a CI run that finishes late must not build an older commit than the newest build
+    expect(gate).toContain("scripts/dev-notes.mjs");
   });
 
-  it("what the publish job writes into the release notes is exactly what the gate parses back", () => {
+  it("the build is made from the commit CI tested, not from whatever main has become; the gate job reads, the publish job only copies the notes", () => {
+    const gate = wf.jobs["gate"]!;
+    expect(gate.permissions).toEqual({ contents: "read", actions: "read", "pull-requests": "read" });
+    const src = gate.steps.find((s) => s.name?.startsWith("The commit"));
+    expect(src?.env?.["RUN_SHA"]).toBe("${{ github.event.workflow_run.head_sha }}");
+    const checkout = (j: Job) => j.steps.find((s) => (s.uses ?? "").startsWith("actions/checkout")) as { with?: Record<string, string> } | undefined;
+    expect(checkout(gate)?.with?.["ref"]).toBe("${{ steps.src.outputs.sha }}");
+    expect(checkout(wf.jobs["build"]!)?.with?.["ref"]).toBe("${{ needs.gate.outputs.sha }}");
+    expect(wf.jobs["publish"]!.env?.["SOURCE_SHA"]).toBe("${{ needs.gate.outputs.sha }}");
+    expect(code).not.toContain("github.sha }}"); // only the manual run's $GITHUB_SHA, inside the source step
+    const publish = wf.jobs["publish"]!.steps.map((s) => s.run ?? "").join("\n");
+    expect(publish).toContain("--notes-file notes/notes.md");
+    expect(publish).toContain('head -1 notes/notes.md');
+  });
+
+  it("what the notes script writes is exactly what the gate parses back", () => {
     const sed = /sed -n '(s\/\^Source commit[^']*)'/.exec(code)?.[1];
-    const printf = /printf '(Source commit: %s[^']*)' "\$SOURCE_SHA"/.exec(code)?.[1];
     expect(sed).toBeTruthy();
-    expect(printf).toBeTruthy();
     const sha = "0123456789abcdef0123456789abcdef01234567";
-    const out = execFileSync("bash", ["-c", `printf '${printf}' "${sha}" | sed -n '${sed}' | head -1`], { encoding: "utf8" }).trim();
+    const notes = execFileSync("node", ["scripts/dev-notes.mjs", "--source", sha, "--last", "", "--repo", "o/r"], { encoding: "utf8" });
+    const out = execFileSync("bash", ["-c", `sed -n '${sed}' | head -1`], { input: notes, encoding: "utf8" }).trim();
     expect(out).toBe(sha);
   });
 });
