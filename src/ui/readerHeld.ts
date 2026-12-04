@@ -25,9 +25,10 @@ export const isFetched = (flagged: boolean, inList: boolean): boolean => !flagge
 export const recheckDue = (flagged: boolean, checkedAt: number | undefined, now: number, quietMs = 20000): boolean => checkedAt === undefined || (flagged && now - checkedAt >= quietMs);
 
 /** The reader's memory of what it learned: flagged posts, when each was last asked about, and the mentions' posts. Updated once after a follow; returns the post to show. */
-export async function settleFollow(host: HeldHost, p: ReadingPost, key: (p: ReadingPost) => string, mem: { notFetched: Set<string>; checked: Map<string, number>; mentions: Map<string, { post: ReadingPost | null }> }): Promise<ReadingPost | null> {
+export async function settleFollow(host: HeldHost, p: ReadingPost, key: (p: ReadingPost) => string, mem: { notFetched: Set<string>; checked: Map<string, number>; mentions: Map<string, { post: ReadingPost | null }>; dropFailure?: () => void }): Promise<ReadingPost | null> {
   const got = await adoptFollow(host, p);
   if (!got) return null;
+  mem.dropFailure?.(); // a read mark refused while the post had no subscription ("your token cannot mark…") no longer holds
   for (const i of mem.mentions.values()) if (i.post && key(i.post) === key(p)) i.post = got.post;
   mem.checked.set(key(got.post), Date.now());
   if (got.imported === false) mem.notFetched.add(key(got.post)); else mem.notFetched.delete(key(got.post));
