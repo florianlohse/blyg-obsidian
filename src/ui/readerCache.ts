@@ -35,7 +35,8 @@ export function postFromCache(row: unknown): ReadingPost | null {
   const subscriptionId = str(row.subscriptionId);
   const remoteId = str(row.remoteId);
   const contentHtml = str(row.contentHtml);
-  if (!subscriptionId || !remoteId || contentHtml === null || (row.kind !== "fragment" && row.kind !== "thread") || typeof row.version !== "number") return null;
+  const own = row.own === true;
+  if ((!subscriptionId && !(own && subscriptionId === "")) || !remoteId || contentHtml === null || (row.kind !== "fragment" && row.kind !== "thread") || typeof row.version !== "number") return null;
   const stub = isRecord(row.stubTarget) && typeof row.stubTarget.origin === "string" && typeof row.stubTarget.id === "string" ? { origin: row.stubTarget.origin, id: row.stubTarget.id } : null;
   return {
     subscriptionId,
@@ -55,6 +56,7 @@ export function postFromCache(row: unknown): ReadingPost | null {
     authorName: str(row.authorName),
     authorUrl: str(row.authorUrl),
     sourceUrl: str(row.sourceUrl),
+    ...(own ? { own: true } : {}), // the owner's own posts of the feed (subscription "") are kept, so the quote picker can list them
   };
 }
 
