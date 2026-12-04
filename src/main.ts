@@ -28,6 +28,7 @@ import type { DigestCache } from "./studio/media";
 import type { ContractVerdict } from "./studio/version";
 import { createPendingDrafts, type PendingDrafts } from "./studio/pending";
 import { createLiveCache } from "./studio/live";
+import { wholeRefOf as wholeRefFor } from "./app/ownRef";
 import { vaultPicks, writtenRef, type StudioPick, type StudioVaultNote } from "./studio/picker";
 import { actionsUrlOf } from "./github/deployStatus";
 import { createGithubHttp } from "./platform/http";
@@ -575,7 +576,7 @@ export default class BlygPlugin extends Plugin {
       new Notice(target.message, 10000);
       return;
     }
-    const quote = picked.quotable === false ? "" : replyBody(writtenRef(picked, picked.path ? this.linkTextOf({ path: picked.path }, "") : ""));
+    const quote = picked.quotable === false ? "" : replyBody(this.wholeRefOf(picked, ""));
     await this.createNote("thread", quote, target.target);
   }
 
@@ -1057,7 +1058,7 @@ export default class BlygPlugin extends Plugin {
           }
           if (choice === null) return;
           if (choice === "link") {
-            await this.createNote("thread", replyBody(ref), target.target);
+            await this.createNote("thread", replyBody(this.wholeRefOf(pick, "")), target.target);
             return;
           }
           const block = quoteBlockOf(ref, choice);
@@ -1065,7 +1066,7 @@ export default class BlygPlugin extends Plugin {
           await this.createNote("thread", `${block.text}\n\n`, target.target);
           return;
         }
-        await this.createNote("thread", pick.quotable === false ? "" : replyBody(ref), target.target);
+        await this.createNote("thread", pick.quotable === false ? "" : replyBody(this.wholeRefOf(pick, "")), target.target);
       },
       isImported: async (post) => {
         if (post.subscriptionId === "") return false;
@@ -1305,6 +1306,7 @@ export default class BlygPlugin extends Plugin {
     new Notice(notices.join(" "), 14000);
   }
 
+  private wholeRefOf = (pick: StudioPick, from: string): string => wholeRefFor(pick, from, { vault: obsidianVault(this.app), edit: obsidianNoteEdit(this.app), routes: this.settings.routes, origin: studioAddress(this.settings.studio)?.origin ?? null, fragmentCharCap: this.settings.blyg.fragmentCharCap, linkText: (path, f) => this.linkTextOf({ path }, f) });
   /** What Obsidian links to this note by: its name, or its path when the name is ambiguous. */
   private linkTextOf(file: { path: string }, from: string): string {
     const f = this.app.vault.getFileByPath(file.path);
@@ -1542,7 +1544,7 @@ export default class BlygPlugin extends Plugin {
       new Notice(M.stubCannotQuote, 10000);
       return;
     }
-    editor.replaceSelection(`[[${writtenRef(picked, picked.path ? this.linkTextOf({ path: picked.path }, file.path) : "")}]]`);
+    editor.replaceSelection(`[[${this.wholeRefOf(picked, file.path)}]]`);
     new Notice(TM.studioLinkInserted, 5000);
   }
 
@@ -1563,11 +1565,11 @@ export default class BlygPlugin extends Plugin {
     const choice = await promptForQuote(this.app, quotable);
     if (!choice) return;
     if (choice === "link") {
-      editor.replaceSelection(`[[${writtenRef(picked, picked.path ? this.linkTextOf({ path: picked.path }, file.path) : "")}]]`);
+      editor.replaceSelection(`[[${this.wholeRefOf(picked, file.path)}]]`);
       new Notice(TM.studioLinkInserted, 5000);
       return;
     }
-    const block = quoteBlockOf(writtenRef(picked, picked.path ? this.linkTextOf({ path: picked.path }, file.path) : ""), choice);
+    const block = quoteBlockOf(choice.kind === "whole" ? this.wholeRefOf(picked, file.path) : writtenRef(picked, picked.path ? this.linkTextOf({ path: picked.path }, file.path) : ""), choice);
     if (!block.ok) {
       new Notice(block.reason === "cannot" ? TM.cannotQuote : TM.selectFirst, 8000);
       return;

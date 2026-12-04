@@ -103,6 +103,7 @@ becomes a link to its page.
 
 Things to know:
 
+- In a Studio folder, **Quote whole post** of one of your own items that has exactly one published note in the vault writes a plain `![[Note name]]` (Obsidian's own transclusion; the plugin turns it into the item's id when you publish). A passage, another blyg's post, and an item with no note here (or whose name is ambiguous, or the note withdrawn) keep the id form `![[<id> | label]]` with the preview card.
 - **Do not retype a passage.** The site shows quotation marks and apostrophes as curly characters (“ ’). A passage you type with straight
   ones (" ') does not match, and the plugin refuses it. The window copies the exact characters, so use it.
 - A passage can be several paragraphs; they stay separate paragraphs.
@@ -113,7 +114,7 @@ Things to know:
 
 ## Linking
 
-Panel → **Insert link**. When you publish, the link is stored with its label (the first ~60 characters of the other note in “quotes”)
+Panel → **Insert link**. For one of your own items with exactly one published note in the vault it writes a plain `[[Note name]]`; any other item is linked as `[[<id> | label]]`. When you publish, the link is stored with its label (the first ~60 characters of the other note in “quotes”)
 and that label is frozen: it does not change if the other note is edited. Your essay links, `[[Essay name]]`, work as before: only a link
 to a **Blyg note** is an item link.
 
