@@ -1,6 +1,6 @@
 // The Daily: today's digest, drawn as a newspaper. Drawing only; what goes where is decided in src/digest.
 // Posts are other people's words: everything is put on the page with createEl({ text }) (textContent), never as HTML, and nothing is written to the vault.
-import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
+import { ItemView, type WorkspaceLeaf } from "obsidian";
 import type { Cluster } from "../digest/cluster";
 import type { Outcome, Written } from "../digest/llm";
 import { leadCount, OTHER_NAME, type Section } from "../digest/sections";
@@ -15,9 +15,11 @@ import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
-import { byLine, contentLine } from "../digest/singleLine";
+import { byLine, contentLine, topicOf } from "../digest/singleLine";
+import { isImageOnly } from "../digest/quotes";
 import { markable, realSleep, unmarkable, sharedMarks, watchMarks, type MarkQueue } from "../digest/markQueue";
 import { forgetScroll, recalledScroll, rememberScroll, scrollKey, setStoryUnfolded, storyUnfolded, takeJump } from "../digest/scrollMemory";
+import { CATCH_ALL, mergeCatchAll } from "../digest/catchAll";
 import { drawToc, type TocEntry } from "./DigestToc";
 import { addStoryMark } from "./storyOpen";
 import { MIXED_BAG, TOP_STORIES, sectionLabel } from "../digest/labels";
@@ -39,6 +41,7 @@ import type { PageFacts } from "../digest/report";
 import { listFactsOf, postFactsOf } from "../digest/reportFacts";
 import { drawStoryMark, keepSavedMark, storyReadLook } from "./digestStory";
 import type { ShelfFacade, ShelfResult } from "../app/shelfService";
+import { drawGlyph, drawPostStatus, drawStatusMark } from "./readMark";
 import { drawSaving } from "./savingLine";
 import type { ReaderFont } from "./readerFonts";
 
@@ -339,6 +342,8 @@ export class BlygDailyView extends ItemView {
       added: this.added.size,
       stories: (m ? storiesOf(m) : []).map((c, i) => ({ id: c.id ?? "", held: c.posts.length, heldIds: c.posts.map((p) => p.remoteId), fresh: this.written[i]?.fresh?.length ?? 0, written: this.written[i] != null, headline: this.written[i]?.headline ?? "", section: secOf(i) })),
       singles: m?.mixed.length ?? 0,
+      catchAllHeadings: this.toc.filter((t) => t.name === CATCH_ALL).length,
+      imageOnly: { singles: (m?.mixed ?? []).filter(isImageOnly).length, inStories: (m ? storiesOf(m) : []).reduce((k, c) => k + c.posts.filter(isImageOnly).length, 0) },
       letters: m?.letters.length ?? 0,
       corrections: m?.corrections.length ?? 0,
       retractions: m?.retractions.length ?? 0,
@@ -607,6 +612,7 @@ export class BlygDailyView extends ItemView {
       return;
     }
     const sections = this.usableSections(m);
+    this.drawLetters(root, m);
     const tocSlot = root.createDiv(); // the contents go here once the page below is drawn (a line per heading drawn, in the order drawn)
     if (sections) this.drawSectioned(root, m, sections);
     else this.drawPlain(root, m);
@@ -617,20 +623,22 @@ export class BlygDailyView extends ItemView {
     const shown = storiesOf(m);
     if (shown.length > 0 || m.mixed.length > 0) {
       const s = this.section(root, TOP_STORIES, postsIn(shown));
+      s.addClass("blyg-sections-lead"); // the plain page's front block is the lead, too
       if (shown.length === 0) s.createDiv({ cls: "blyg-daily-empty", text: "No stories with several posts yet." });
       shown.forEach((c, i) => this.drawCluster(s, c, this.written[i] ?? null));
       const made = this.written.filter((w): w is Written => w !== null);
       if (made.length > 0) s.createDiv({ cls: "blyg-daily-meta blyg-story-credit", text: `Written by ${made[0]?.model ?? ""} from ${plural(made.reduce((k, w) => k + w.posts, 0), "post", "posts")}` });
       this.drawRest(s, m);
     }
-    this.drawLetters(root, m);
+    this.drawChanges(root, m);
     this.drawMixed(root, m);
   }
 
-  /** Letters and changes (corrections, retractions), as on the plain page. */
+  /** Letters (#330): directly below the masthead, above Contents; a compact, quietly shaded block; the entries are the same as ever. */
   private drawLetters(root: HTMLElement, m: DailyModel): void {
     if (m.letters.length > 0) {
       const s = this.section(root, "Letters", m.letters.length);
+      s.addClass("blyg-letters");
       for (const l of m.letters) {
         this.seen(l.post);
         const row = s.createDiv({ cls: "blyg-daily-row" });
@@ -642,7 +650,6 @@ export class BlygDailyView extends ItemView {
         row.createDiv({ cls: "blyg-daily-meta", text: stamp(l.when) });
       }
     }
-    this.drawChanges(root, m);
   }
 
   private drawChanges(root: HTMLElement, m: DailyModel): void {
@@ -685,7 +692,7 @@ export class BlygDailyView extends ItemView {
   }
 
   /** A single post: its content line in bold (the AI line's topic, else its first sentence), "by <Author>" in italics under it, and a small "Mark read". A tap on the row opens it in the reader; Back returns here. */
-  private drawSingle(into: HTMLElement, p: ReadingPost, line?: string, inGroup = false): void {
+  private drawSingle(into: HTMLElement, p: ReadingPost, line?: string): void {
     this.seen(p);
     const row = into.createDiv({ cls: `blyg-daily-row blyg-story-mixed${this.added.has(p.remoteId) ? " blyg-is-new" : ""}` });
     const main = row.createDiv({ cls: "blyg-story-main" });
@@ -696,7 +703,7 @@ export class BlygDailyView extends ItemView {
       e?.stopPropagation?.();
       this.openEntry(p);
     });
-    const by = text && !inGroup ? main.createDiv({ cls: "blyg-story-by", text: byLine(p) }) : null; // in a group the author is in the heading
+    const by = text ? main.createDiv({ cls: "blyg-story-by", text: byLine(p) }) : null;
     keepSavedMark(by ?? lineBtn, p, this.host.shelf, this.savedPainters); // the saved mark, before the line that names the author
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
@@ -724,6 +731,7 @@ export class BlygDailyView extends ItemView {
     };
     paintMeta();
     this.readPainters.push(paintMeta);
+    drawStatusMark(card, g.posts, "group", this.readPainters);
     storyReadLook(card, g.posts, this.readPainters);
     for (const p of g.posts) this.seen(p); // folded or not, the group's posts are on the page
     const list = card.createDiv({ cls: "blyg-daily-members" });
@@ -738,11 +746,32 @@ export class BlygDailyView extends ItemView {
       paintOpen(now);
       setStoryUnfolded(key, id, now);
       if (!now) return;
-      for (const p of g.posts) this.drawSingle(list, p, lines[p.remoteId], true);
+      for (const p of g.posts) this.drawMember(list, p, this.added.has(p.remoteId), lines[p.remoteId]);
       drawStoryMark(list, g.posts, sq, this.host.markUnread !== undefined, this.readPainters, "group");
     };
     toggle(open);
     title.addEventListener("click", () => toggle((open = !open)));
+  }
+
+  /**
+   * One post inside an unfolded story or group, drawn the same way in both (#362): the author's name as its headline, the post's own words under it (a group's saved line for the post when it
+   * has one, else the post's first lines: the text is the one already saved, nothing is asked for), the saved mark, the read mark at the right. A tap anywhere on the row opens the post.
+   */
+  private drawMember(list: HTMLElement, p: ReadingPost, isNew: boolean, line?: string): void {
+    const row = list.createDiv({ cls: `blyg-daily-row blyg-daily-member${isNew ? " blyg-is-new" : ""}` });
+    const main = row.createDiv({ cls: "blyg-story-main" });
+    const who = main.createEl("button", { cls: "blyg-daily-link blyg-daily-who", text: `${p.authorName ?? p.subscriptionTitle}${p.isReply ? " (reply)" : ""}` });
+    who.addEventListener("click", (e) => {
+      e?.stopPropagation?.();
+      this.openEntry(p);
+    });
+    const saved = line ? topicOf(line, p) : "";
+    const preview = saved !== "" ? saved : previewOf(p);
+    if (preview) main.createDiv({ cls: "blyg-daily-preview", text: preview });
+    keepSavedMark(who, p, this.host.shelf, this.savedPainters);
+    row.addEventListener("click", () => this.openEntry(p));
+    this.quick(row, p);
+    this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]);
   }
 
   /** The quick menu (long press or right click) of a post's row; marks go through the same queue as the read symbol. */
@@ -763,10 +792,10 @@ export class BlygDailyView extends ItemView {
       slot.empty();
       const q = this.queue();
       const back = q && this.host.markUnread ? unmarkable(posts) : [];
-      if (!q || (unread.length === 0 && back.length === 0)) return;
+      if (!q || (unread.length === 0 && back.length === 0)) return drawPostStatus(slot, posts); // nothing to toggle: the same mark, as a status
       const read = unread.length === 0; // every post that can be marked is read: the symbol shows it, a tap puts it back
       const btn = slot.createEl("button", { cls: `blyg-mark clickable-icon${read ? " is-read" : ""}`, attr: { "aria-label": read ? "Mark unread" : "Mark read", title: read ? "Read: mark this post unread again" : "Mark this post read", "aria-pressed": String(read) } });
-      setIcon(btn, read ? "check-circle-2" : "circle");
+      drawGlyph(btn, posts);
       btn.addEventListener("click", (e) => {
         e?.stopPropagation?.();
         void (read ? q.enqueueUnread(posts) : q.enqueue(posts));
@@ -776,9 +805,9 @@ export class BlygDailyView extends ItemView {
     this.readPainters.push(paint);
   }
 
-  /** The Mixed bag: the single posts no section holds (all of them on the plain page). */
-  private drawMixed(root: HTMLElement, m: DailyModel, placed: ReadonlySet<string> = new Set()): void {
-    const posts = m.mixed.filter((p) => !placed.has(p.remoteId)).sort(byNewestPost);
+  /** The Mixed bag of the plain page (no sections): every single post. With sections, the catch-all section holds the posts no section holds (digest/catchAll.ts). */
+  private drawMixed(root: HTMLElement, m: DailyModel): void {
+    const posts = [...m.mixed].sort(byNewestPost);
     if (posts.length > 0) {
       const s = this.section(root, MIXED_BAG, posts.length);
       for (const p of posts) this.drawSingle(s, p);
@@ -809,12 +838,14 @@ export class BlygDailyView extends ItemView {
     return out.filter((x) => x.ids.length + (x.posts?.length ?? 0) > 0);
   }
 
-  /** With sections: a short lead block (the biggest stories), then each section with its stories first and its single posts after, the Mixed bag (only the posts no section holds), then Letters and changes. */
-  private drawSectioned(root: HTMLElement, m: DailyModel, sections: Section[]): void {
+  /** With sections: a short lead block (the biggest stories), then each section with its stories first and its single posts after, the one catch-all section (the Other sections and the posts no section holds), then the changes (Letters stand above the contents). */
+  private drawSectioned(root: HTMLElement, m: DailyModel, recorded: Section[]): void {
     const shown = storiesOf(m);
     const lead = leadCount(m.front.length);
     const byId = new Map(m.mixed.map((p) => [p.remoteId, p]));
-    const placed = new Set<string>();
+    // One catch-all heading (#328): the sections called Other and the like, and the posts no section holds, are drawn together (draw time only; the record keeps its names).
+    const held = new Set(recorded.flatMap((x) => x.posts ?? []));
+    const sections = mergeCatchAll(recorded, m.mixed.filter((q) => !held.has(q.remoteId)).map((q) => q.remoteId));
     const drawn: Drawn[] = drawnSections(sections, shown, byId, (i) => i < lead);
     // Where each post is drawn, for the reader's "In the digest" chip: the lead block is "Top stories" (its stories are not drawn again in their sections).
     const where = new Map<string, string>();
@@ -823,7 +854,6 @@ export class BlygDailyView extends ItemView {
       for (const i of d.stories) for (const q of shown[i]?.posts ?? []) where.set(q.remoteId, sectionLabel(d.name));
       for (const q of d.singles) where.set(q.remoteId, sectionLabel(d.name));
     }
-    for (const q of m.mixed) if (!where.has(q.remoteId)) where.set(q.remoteId, MIXED_BAG);
     publishPlacement(m.edition, where);
     // The lead block, then the sections; the page order is the rule in digest/order.ts. The contents (draw()) are made from the headings as they are drawn.
     const front = this.section(root, TOP_STORIES, postsIn(shown.slice(0, lead)));
@@ -840,25 +870,26 @@ export class BlygDailyView extends ItemView {
         if (c) this.drawCluster(box, c, this.written[i] ?? null);
       }
       const lines = sections.find((x) => x.name === sec.name)?.lines ?? {};
+      // Stories first (above), then the groups, then the single posts: the same order in every section (#363). Each tier keeps its own order (a group stands where its first member stood).
+      const grouped = new Set<string>();
+      for (const g of sec.groups) for (const p of g.posts) grouped.add(p.remoteId);
       const groupOf = new Map<string, Drawn["groups"][number]>();
       for (const g of sec.groups) for (const p of g.posts) groupOf.set(p.remoteId, g);
       const drawnGroups = new Set<Drawn["groups"][number]>();
       for (const p of sec.singles) {
         const g = groupOf.get(p.remoteId);
-        if (!g) this.drawSingle(box, p, lines[p.remoteId]);
-        else if (!drawnGroups.has(g)) {
+        if (g && !drawnGroups.has(g)) {
           drawnGroups.add(g);
           this.drawGroup(box, g, lines);
         }
-        placed.add(p.remoteId);
       }
+      for (const p of sec.singles) if (!grouped.has(p.remoteId)) this.drawSingle(box, p, lines[p.remoteId]);
     }
     const made = this.written.filter((w): w is Written => w !== null);
     const tail = root.createDiv({ cls: "blyg-daily-section" });
     if (made.length > 0) tail.createDiv({ cls: "blyg-daily-meta blyg-story-credit", text: `Written by ${made[0]?.model ?? ""} from ${plural(made.reduce((k, w) => k + w.posts, 0), "post", "posts")}.` });
     this.drawRest(tail, m);
-    this.drawMixed(root, m, placed);
-    this.drawLetters(root, m);
+    this.drawChanges(root, m);
   }
 
   /** What is not on the front page, told as it is, with one collapsed list; then the grouping rules in plain words. */
@@ -901,7 +932,7 @@ export class BlygDailyView extends ItemView {
 
   /** Scroll to a section's box (the table of contents, the reader's chip). */
   private goTo(name: string): void {
-    this.sectionEls.get(sectionLabel(name))?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    (this.sectionEls.get(name) ?? this.sectionEls.get(sectionLabel(name)))?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }
 
   private drawCluster(into: HTMLElement, c: Cluster, ai: Written | null): void {
@@ -921,6 +952,7 @@ export class BlygDailyView extends ItemView {
     drawNewMarker(meta, c.posts, new Set(ai ? ai.fresh ?? [] : added), this.readPainters);
     // Recorded members this device does not hold: one muted line, apart from a withdrawn post (that one is a retraction).
     if (ai && (c.missing ?? 0) > 0) card.createDiv({ cls: "blyg-daily-meta blyg-story-missing", text: `${plural(c.missing ?? 0, "more post", "more posts")} not in your list` });
+    drawStatusMark(card, c.posts, "story", this.readPainters);
     storyReadLook(card, c.posts, this.readPainters); // the story's read look follows its posts; "Mark story read" is the last item of its unfolded list
     const list = card.createDiv({ cls: "blyg-daily-members" });
     const story = c.id ?? c.headline;
@@ -934,21 +966,7 @@ export class BlygDailyView extends ItemView {
       paintOpen(open);
       setStoryUnfolded(key, story, open);
       if (!open) return;
-      for (const p of c.posts) {
-        const row = list.createDiv({ cls: `blyg-daily-row blyg-daily-member${fresh.has(p.remoteId) ? " blyg-is-new" : ""}` });
-        const main = row.createDiv({ cls: "blyg-story-main" });
-        const who = main.createEl("button", { cls: "blyg-daily-link blyg-daily-who", text: `${p.authorName ?? p.subscriptionTitle}${p.isReply ? " (reply)" : ""}` });
-        who.addEventListener("click", (e) => {
-          e?.stopPropagation?.();
-          this.openEntry(p);
-        });
-        const preview = previewOf(p);
-        if (preview) main.createDiv({ cls: "blyg-daily-preview", text: preview });
-        keepSavedMark(who, p, this.host.shelf, this.savedPainters);
-        row.addEventListener("click", () => this.openEntry(p)); // a tap anywhere on the post's area opens it
-        this.quick(row, p);
-        this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]); // the same read mark as a single post's, at the right of the row
-      }
+      for (const p of c.posts) this.drawMember(list, p, fresh.has(p.remoteId));
       drawStoryMark(list, c.posts, sq, this.host.markUnread !== undefined, this.readPainters);
     };
     let open = storyUnfolded(key, story);

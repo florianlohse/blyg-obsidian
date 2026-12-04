@@ -924,11 +924,14 @@ button.blyg-daily-link.blyg-story-line { display: block; font-weight: var(--font
 .blyg-toc { margin: var(--size-4-2) 0; padding-bottom: var(--size-4-2); border-bottom: 1px solid var(--blyg-paper-rule); }
 .blyg-toc-list { display: flex; flex-direction: column; }
 /* A line of the contents: name, dotted leader, post count where a page number would be (tabular, right aligned, muted serif). */
-button.blyg-daily-link.blyg-toc-row { display: flex; align-items: baseline; gap: var(--size-2-2); width: 100%; padding: var(--size-2-1) 0; font-weight: var(--font-semibold); font-size: var(--font-ui-small); }
+button.blyg-daily-link.blyg-toc-row { display: flex; gap: var(--size-2-2); width: 100%; padding: var(--size-2-1) 0; min-height: 44px; align-items: center; font-weight: var(--font-semibold); font-size: var(--font-ui-medium); line-height: 1.3; text-align: left; border-bottom: 1px solid var(--blyg-paper-rule); }
 .blyg-toc-name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.blyg-toc-leader { flex: 1 1 1.5em; min-width: 1.5em; border-bottom: 2px dotted var(--text-faint); transform: translateY(-0.2em); }
+.blyg-toc-leader { flex: 1 1 1.5em; min-width: 1.5em; border-bottom: 2px dotted var(--text-faint); transform: translateY(0.35em); }
 .blyg-toc-count { flex: none; white-space: nowrap; font-size: var(--font-ui-smaller); text-align: right; color: var(--text-muted); font-weight: var(--font-normal); font-variant-numeric: tabular-nums; font-family: "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; }
-.blyg-toc-summary { color: var(--text-muted); font-size: var(--font-ui-smaller); cursor: pointer; }
+.blyg-toc-title { font-size: var(--font-ui-medium); font-weight: var(--font-bold); letter-spacing: 0.02em; color: var(--text-normal); margin: 0 0 var(--size-2-2); }
+.blyg-toc-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; margin-bottom: 0; }
+/* Letters (#330): above the contents; a compact block, quietly shaded, the same heading size as every section. */
+.blyg-letters { background: var(--background-secondary); border-radius: var(--radius-s); padding: var(--size-2-2) var(--size-4-2); margin-top: var(--size-4-2); }
 .blyg-reader-digestchip { white-space: normal; overflow-wrap: anywhere; }
 
 .blyg-daily-markstatus:empty { display: none; }
@@ -949,9 +952,18 @@ button.blyg-daily-menu { height: var(--clickable-icon-size, 32px); min-width: va
 .blyg-daily-panel .blyg-daily-head { margin-top: var(--size-4-2); }
 .blyg-daily-bar { scroll-margin-top: 0; }
 /* The read symbol: a quiet icon button with a comfortable tap size; read shows the check. */
-button.blyg-mark { flex: none; height: auto; background: none; box-shadow: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0; border: 0; color: var(--text-faint); }
-button.blyg-mark.is-read { color: var(--text-accent); }
-button.blyg-mark svg { width: 20px; height: 20px; }
+button.blyg-mark { flex: none; height: auto; background: none; box-shadow: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: flex-end; min-width: 44px; min-height: 44px; padding: 0; border: 0; color: var(--text-faint); }
+/* #188: the one read indicator of an item, the same glyph on a story, a group and a single post. A ring is empty (unread), half full (some posts read) or full with a check (all read): the shape says it, not the colour alone.
+   Tune it with the three variables: the glyph's size, the ring's weight, the check's size. A story's or group's mark is placed at the right of its headline (the headline is padded so its text never runs under it); a post's mark is the glyph of its own toggle button, whose 44px target is padding. */
+body { --blyg-readmark-size: 0.85rem; --blyg-readmark-ring: 1.5px; --blyg-readmark-check: 0.6rem; }
+.blyg-readmark { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: var(--blyg-readmark-size); height: var(--blyg-readmark-size); border-radius: 50%; border: var(--blyg-readmark-ring) solid var(--text-faint); background: transparent; color: var(--text-on-accent); font-size: var(--blyg-readmark-check); font-style: normal; font-weight: var(--font-semibold); line-height: 1; letter-spacing: 0; }
+.blyg-readmark[data-state="partial"] { border-color: var(--interactive-accent); background: linear-gradient(90deg, var(--interactive-accent) 50%, transparent 50%); }
+.blyg-readmark[data-state="read"] { border-color: var(--interactive-accent); background: var(--interactive-accent); }
+.blyg-readmark[data-state="read"]::after { content: "\2713"; }
+.blyg-daily-cluster.blyg-story { position: relative; }
+.blyg-story > .blyg-readmark { position: absolute; right: 0; top: calc(var(--blyg-sp-3) + 0.4rem); }
+.blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) > .blyg-readmark { top: calc(var(--blyg-sp-2) + 0.4rem); }
+.blyg-story > button.blyg-story-headline { padding-right: calc(var(--blyg-readmark-size) + var(--size-4-3)); }
 .blyg-correction-note { font-weight: var(--font-bold); display: block; }
 /* F: the excerpt, the change note (bold) and the author line follow each other, the first two at the same size */
 button.blyg-daily-link.blyg-correction-headline { display: block; font-size: inherit; }
@@ -967,19 +979,19 @@ button.blyg-daily-link.blyg-correction-note { font-size: inherit; }
 .blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) { padding-top: var(--blyg-sp-2); }
 .blyg-story > button.blyg-story-headline, .blyg-story > button.blyg-story-summary { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .blyg-story > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.5); line-height: 1.15; letter-spacing: -0.01em; }
-.blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.9); line-height: 1.1; }
+/* #363: one hierarchy, the same in every section: a story's headline 1.5, a group's 1.25, a single post's line at the UI size. Only the page's lead (the first story of the front block) is larger. */
+.blyg-story-group > button.blyg-story-headline.blyg-group-headline { font-size: calc(var(--font-text-size, 16px) * 1.25); line-height: 1.22; letter-spacing: -0.005em; }
+.blyg-sections-lead > .blyg-daily-cluster.blyg-story:not(.blyg-story-group):not(.blyg-story + .blyg-story) > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.9); line-height: 1.1; }
 .blyg-story > button.blyg-story-summary { font-family: inherit; font-size: var(--font-text-size, 16px); line-height: 1.5; margin-top: var(--blyg-sp-2); color: var(--text-normal); }
 .blyg-story > .blyg-daily-meta { margin-top: var(--blyg-sp-2); font-style: italic; font-size: var(--font-ui-smaller); letter-spacing: 0.02em; }
 /* Read posts stay where they are, in a muted colour (never opacity or a strike-through, so the text keeps its contrast and stays tappable); a story whose posts are all read has its headline and summary muted too. The hover colour below still wins. */
 .blyg-story.blyg-is-read > button.blyg-story-headline, .blyg-story.blyg-is-read > button.blyg-story-summary,
 .blyg-daily-member.blyg-is-read button.blyg-daily-who, .blyg-story-mixed.blyg-is-read button.blyg-story-line { color: var(--text-muted); }
-/* HX2: read is clearly read. The text is dimmed further (a 66 % mix of the text colour into the page: 5.4:1 in Obsidian's light theme and 6.0:1 in its dark one, so still above WCAG AA's 4.5:1) and a small filled circle with a check stands before a read story's headline and a read lone post's line; the mark of a post row is a filled disc, too. Unread text keeps the full colour. */
+/* HX2 (#188): read is clearly read. The text is dimmed further (a 66 % mix of the text colour into the page: 5.4:1 in Obsidian's light theme and 6.0:1 in its dark one, so still above WCAG AA's 4.5:1) and one small mark per item stands at the right (see .blyg-readmark below), not one before the headline. Unread text keeps the full colour. */
 body { --blyg-read-text: var(--text-muted); }
 @supports (color: color-mix(in srgb, red 50%, blue)) { body { --blyg-read-text: color-mix(in srgb, var(--text-normal) 66%, var(--background-primary)); } }
 .blyg-story.blyg-is-read > button.blyg-story-headline, .blyg-story.blyg-is-read > button.blyg-story-summary,
 .blyg-daily-member.blyg-is-read button.blyg-daily-who, .blyg-story-mixed.blyg-is-read button.blyg-story-line { color: var(--blyg-read-text); }
-.blyg-story.blyg-is-read > button.blyg-story-headline::before, .blyg-story-mixed.blyg-is-read button.blyg-story-line::before { content: "\2713"; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.4rem; height: 1.4rem; margin-right: 0.45rem; border-radius: 50%; vertical-align: 0.12em; background: var(--interactive-accent); color: var(--text-on-accent); font-size: 0.8rem; font-weight: var(--font-semibold); font-style: normal; line-height: 1; letter-spacing: 0; }
-button.blyg-mark.is-read svg { fill: var(--interactive-accent); stroke: var(--text-on-accent); }
 /* DG19: a story never takes the accent colour, open or pressed. A press is shown in type only: underlined, in lighter text; no tap highlight. */
 .blyg-story button { -webkit-tap-highlight-color: transparent; }
 .blyg-story > button.blyg-story-headline:active, .blyg-story > button.blyg-story-summary:active { color: var(--text-muted); text-decoration: underline; }
@@ -1075,7 +1087,7 @@ body button.blyg-menurow[disabled] { opacity: 0.6; cursor: default; }
 }
 
 /* HK3 Marginalia: the Reception section at the end of a note (editor block widget). */
-.blyg-reception-widget { margin: var(--size-4-4) 0 var(--size-4-8); user-select: text; }
+.blyg-reception-widget { margin: var(--size-4-8) 0 var(--size-4-2); user-select: text; }
 .blyg-reception-section { padding-top: var(--size-4-3); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-medium); }
 .blyg-reception-title { font-weight: var(--nav-item-weight, var(--font-normal)); font-size: var(--nav-item-size, var(--font-ui-small)); color: var(--nav-item-color, var(--text-muted)); } /* G: the same style as the "Linked mentions" heading (Obsidian's own navigation-item variables) */
 .blyg-reception-group { margin-top: var(--size-4-3); color: var(--text-muted); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -1142,6 +1154,15 @@ body:not(.is-mobile) .blyg-passage-dock-send { flex: 0 0 auto; padding-inline: c
 .blyg-settings pre, .blyg-settings code { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 .blyg-settings table { display: block; max-width: 100%; overflow-x: auto; }
 .blyg-settings .blyg-font-preview, .blyg-settings .blyg-font-preview * { max-width: 100%; min-width: 0; box-sizing: border-box; }
+/* Narrow pane (phone, iPad split, small window; measured on the settings pane itself, not the screen): the control goes under its description and takes the whole row, so a dropdown shows its selected value, a text area keeps a readable width, and an address or repository field shows more than a few characters. */
+.blyg-settings { container-type: inline-size; }
+@container (max-width: 560px) {
+  .blyg-settings .setting-item { flex-direction: column; align-items: stretch; gap: 0.5em; }
+  .blyg-settings .setting-item-control { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .blyg-settings .setting-item-control select, .blyg-settings .setting-item-control input[type="text"], .blyg-settings .setting-item-control input[type="url"], .blyg-settings .setting-item-control input[type="password"], .blyg-settings .setting-item-control textarea { width: 100%; flex: 1 1 100%; }
+  .blyg-settings .setting-item-control textarea { min-height: 6em; }
+}
+.blyg-settings .setting-item-control textarea { min-height: 4.5em; }
 
 /* The date is the control for older editions: a button that looks like the date, with a small ▾ at the end of its last line; the list opens under the bar. */
 .blyg-daily-bar { position: sticky; }

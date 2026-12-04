@@ -6,6 +6,7 @@ import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldI
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
 import { createDataWatch } from "./app/dataWatch";
+import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
 import { TM } from "./app/threadMessages";
 import { expandTemplate, newItemText, templatePath, type ItemKind, type TemplateProblem } from "./app/itemTemplate";
@@ -44,7 +45,7 @@ import { isStudioOnly } from "./settings/studioOnly";
 import { BlygSettingTab } from "./settings/tab";
 import { BLYG_PANEL_VIEW, BlygPanelView, type PanelHost } from "./ui/BlygPanelView";
 import { promptForItem, promptForQuote } from "./ui/QuotePicker";
-import { promptForStudioItem } from "./ui/StudioPicker";
+import { promptForStudioItem } from "./ui/StudioPicker"; import { RecentViews } from "./studio/recentStore";
 import { isEmptySettingsData, readMirror } from "./settings/mirror";
 import type { StudioListedItem } from "./studio/types";
 import { replyPreviewExtension } from "./editor/replyPreviewExtension";
@@ -101,6 +102,10 @@ export default class BlygPlugin extends Plugin {
   /** What this session has learnt about each Studio's API contract (the gate, studio/client.ts); "Check connection" asks again. */
   private readonly contractVerdicts = new Map<string, ContractVerdict>();
 
+  private readonly adopter = adoptFromDisk<BlygSettings>(this, (raw) => migrateSettings(raw, isDevStudioLock() ? "dev" : "release"));
+  /** Sync changed data.json: adopt it (app/settingsAdopt.ts; reads only, never writes); afterAdopt refreshes what shows the settings. */
+  override async onExternalSettingsChange(): Promise<void> { await this.adopter.adopt(); }
+  afterAdopt(): void { this.keepSettingsCopy(); setLiveStudioAllowed(this.settings.dev.allowLiveStudio); this.studioFacts.invalidate(); this.studioWarnings.invalidate(); this.refreshPanels(); this.settingTab?.update(); }
   override async onload(): Promise<void> {
     // The development build ("blyg-dev") may only talk to test Studios: switched on before anything reads an address (studio/devLock.ts).
     setDevStudioLock(isDevBuildId(this.manifest.id));
@@ -292,9 +297,7 @@ export default class BlygPlugin extends Plugin {
     if (copy !== null && !loaded.fromNewerVersion) {
       new Notice("Blyg: the settings file was missing or empty, so the settings were restored from this device's copy.", 15000);
       await this.saveSettings();
-    } else if (!loaded.fromNewerVersion) {
-      this.keepSettingsCopy();
-    }
+    } else if (!loaded.fromNewerVersion) this.keepSettingsCopy();
     setLiveStudioAllowed(this.settings.dev.allowLiveStudio);
     this.settingsLocked = loaded.fromNewerVersion;
     if (this.settingsLocked) {
@@ -307,6 +310,7 @@ export default class BlygPlugin extends Plugin {
 
   /** Write this device's copy of the settings (settings/mirror.ts); a failure is of no matter, the settings file is what counts. */
   private keepSettingsCopy(): void {
+    this.adopter.remember();
     try {
       this.app.saveLocalStorage(this.mirrorKey, JSON.stringify(this.settings));
     } catch {
@@ -889,7 +893,7 @@ export default class BlygPlugin extends Plugin {
   private readerCachePath(): string {
     return normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/reader-cache.json`);
   }
-  private readerCacheTimer: number | null = null;
+  private readerCacheTimer: number | null = null; private readonly recent = new RecentViews(this.app.vault.adapter, () => normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recent-views.json`), () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, (l) => this.logger().warn(l)); // ids of the posts opened last, for the quote picker (src/studio/recentStore.ts)
 
   /**
    * The list from the last session, so the feed shows at once and is brought up to date behind it. It lives in the plugin's own folder (inside the vault's
@@ -1030,7 +1034,7 @@ export default class BlygPlugin extends Plugin {
       },
       ...this.readerService, // the reader's Studio conversation (app/readerService.ts)
       readCache: () => this.readReaderCache(),
-      writeCache: (data) => this.writeReaderCache(data),
+      writeCache: (data) => this.writeReaderCache(data), viewed: (post) => void this.recent.viewed(post),
       openWeb: (url) => window.open(url, "_blank"),
       replyTo: async (post: ReadingPost, wanted?: string) => {
         this.rememberPosts([post]); // the note this starts shows this post's words at once
@@ -1511,7 +1515,7 @@ export default class BlygPlugin extends Plugin {
     return promptForStudioItem(
       this.app,
       {
-        own,
+        own, ...this.recent.pickerHooks(own, selfId, async () => (await this.readReaderCache())?.posts ?? []),
         search: async (query) => {
           const found = await runStudioSearch(env, query);
           if (!found.ok) return { ok: false, error: found.outcome.notices.join(" ") };
@@ -1577,14 +1581,8 @@ export default class BlygPlugin extends Plugin {
 
   /** Point publishing at a branch: a setting change only, nothing is written to GitHub. */
   private async setTarget(channel: "production" | "preview"): Promise<void> {
-    if (this.settingsLocked) {
-      obsidianNotifier.notice("The settings are read-only on this device until the plugin is updated.");
-      return;
-    }
-    if (this.writing) {
-      obsidianNotifier.notice("A publish or withdraw is in progress. Switch the target after it.", 6000);
-      return;
-    }
+    if (this.settingsLocked) return void obsidianNotifier.notice("The settings are read-only on this device until the plugin is updated.");
+    if (this.writing) return void obsidianNotifier.notice("A publish or withdraw is in progress. Switch the target after it.", 6000);
     this.settings.github.useBranch = channel;
     await this.saveSettings(); // also redraws the panel
     this.settingTab?.update();

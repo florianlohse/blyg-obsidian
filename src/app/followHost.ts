@@ -44,6 +44,12 @@ export function createFollowHost(deps: { app: App; build: () => ReaderStudio; ma
       setting?.openTabById(deps.manifest.id);
     },
     openFollowed: (prefill) => openSubscriptions(deps.app, { build: deps.build, store, ...(prefill !== undefined ? { prefill } : {}) }),
+    subscriptionOf: async (origin, remoteId) => {
+      const built = deps.build();
+      if (!built.ok) return null;
+      const got = await built.studio.client.peekItem(origin, remoteId);
+      return got.kind === "ok" ? got.value.subscriptionId ?? null : null;
+    },
     followBlyg: async (origin) => {
       const built = deps.build();
       if (!built.ok) return { kind: "problem", message: built.message };

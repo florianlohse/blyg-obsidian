@@ -200,7 +200,7 @@ describe("the Daily view with sections that hold single posts", () => {
   const written = (i: number): Written => ({ headline: `Story ${i}`, summary: `Summary ${i}.`, model: "m", posts: 2 });
   const list = { posts: [...storyPosts, ...lone], mentions: [], savedAt: NOW };
 
-  it("draws each section's stories first, then its single posts; the Mixed bag holds only the unplaced; a single post opens in the reader", async () => {
+  it("draws each section's stories first, then its single posts; the one catch-all section holds only the unplaced; a single post opens in the reader", async () => {
     const ai: DigestHost["ai"] = {
       enabled: () => true,
       cached: async (c) => c.map((_, i) => written(i)),
@@ -216,7 +216,7 @@ describe("the Daily view with sections that hold single posts", () => {
     const at = (t: string): number => texts.indexOf(t);
     const garden = at("Garden");
     const town = at("Town");
-    const mixed = at("Mixed bag");
+    const mixed = at("Other posts");
     expect(garden).toBeGreaterThan(-1);
     expect(town).toBeGreaterThan(garden);
     expect(mixed).toBeGreaterThan(town);
@@ -251,8 +251,9 @@ describe("the Daily view with sections that hold single posts", () => {
     };
     const { root } = await mount(list, ai);
     const texts = root.all().map((e) => e.text);
-    expect(texts).toContain("Other");
-    expect(texts.filter((t) => /^by (Cy|Di|Ed)$/.test(t))).toHaveLength(3); // all still in the Mixed bag
+    expect(texts).toContain("Other posts");
+    expect(texts).not.toContain("Mixed bag");
+    expect(texts.filter((t) => /^by (Cy|Di|Ed)$/.test(t))).toHaveLength(3); // all still drawn, once, in the one catch-all
   });
   it("the Re-sort command asks for a full sort; the plain Write command does not", async () => {
     const calls: Array<{ resort?: boolean } | undefined> = [];
@@ -324,12 +325,12 @@ describe("the Daily view with a same-author group in a section (layout C)", () =
     const { root, opened } = await mount(list(), ai(members3), marking);
     (card(root).all().find((e) => has(e, "blyg-group-headline")) as El).click();
     const g = card(root);
-    const rows = g.all().filter((e) => has(e, "blyg-story-mixed"));
+    const rows = g.all().filter((e) => has(e, "blyg-daily-member")); // #362: the same rows as a story's posts
     expect(rows).toHaveLength(3);
     expect(g.all().map((e) => e.text).filter((t) => t === "by Gia")).toEqual([]); // the author is in the meta line
     const list3 = g.all().find((e) => has(e, "blyg-daily-members")) as unknown as { children: El[] };
     expect(list3.children.at(-1)!.all().some((e) => e.text === "Mark group read")).toBe(true);
-    g.all().filter((e) => has(e, "blyg-story-line"))[0]?.click();
+    g.all().filter((e) => has(e, "blyg-daily-who"))[0]?.click();
     expect(opened).toHaveLength(1);
     expect(members3).toContain(opened[0]);
     // the + folds it again
@@ -351,7 +352,7 @@ describe("the Daily view with a same-author group in a section (layout C)", () =
     const first = await mount(list(), ai(members3));
     (card(first.root).all().find((e) => has(e, "blyg-story-more")) as El).click();
     const again = await mount(list(), ai(members3));
-    expect(card(again.root).all().filter((e) => has(e, "blyg-story-mixed"))).toHaveLength(3);
+    expect(card(again.root).all().filter((e) => has(e, "blyg-daily-member"))).toHaveLength(3);
   });
   it("a group that lost members (fewer than three of them on the page) is drawn as ordinary rows", async () => {
     const { root } = await mount(list(), ai([id("g1"), id("g2"), id("gone")]));

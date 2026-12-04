@@ -1,4 +1,4 @@
-// HX2: a read story or post is clearly read in the Daily: dimmed text that still passes WCAG AA, plus a filled check disc.
+// HX2: a read story or post is clearly read in the Daily: dimmed text that still passes WCAG AA, plus one small read mark per item (#188).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -18,9 +18,9 @@ describe("HX2: the read look of the Daily", () => {
       expect(ratio(mix(fg, bg, pct), bg)).toBeLessThan(ratio(fg, bg) - 3); // clearly below the unread text
     }
   });
-  it("puts a filled check disc before a read story's headline and a read lone post's line, and fills the mark of a read post row", () => {
-    expect(css).toMatch(/\.blyg-story\.blyg-is-read > button\.blyg-story-headline::before, \.blyg-story-mixed\.blyg-is-read button\.blyg-story-line::before \{[^}]*border-radius: 50%[^}]*background: var\(--interactive-accent\)/);
-    expect(css).toMatch(/button\.blyg-mark\.is-read svg \{ fill: var\(--interactive-accent\)/);
+  it("shows a read item by one small mark at the right (a filled disc with a check), not by a disc before the headline; the dimmed text stays", () => {
+    expect(css).toMatch(/\.blyg-readmark\[data-state="read"\] \{[^}]*background: var\(--interactive-accent\)/);
+    expect(css).toMatch(/\.blyg-readmark\[data-state="read"\]::after \{ content: "\\2713"/);
     expect(css).toMatch(/\.blyg-story\.blyg-is-read > button\.blyg-story-headline[^{]*\{ color: var\(--blyg-read-text\)/);
   });
 });

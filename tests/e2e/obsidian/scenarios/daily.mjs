@@ -184,11 +184,11 @@ await runScenario({ data }, async (s) => {
   check(corr.lead === "Fixed the <b>March</b> total" && !corr.markup && corr.weight >= 600 && corr.first && corr.size && /Trains were delayed/.test(corr.head), `a revised post's change note leads its correction line in bold, as plain text, after the headline at the same size and before the author line (${JSON.stringify(corr)})`);
   check(histories.length === 1, `the note was asked for once, for the one revised post (${histories.length} request)`);
   const before = marks.length;
-  const sym = await page.evaluate(() => { const b = document.querySelector(".blyg-daily .blyg-story-mixed .blyg-mark"); return { label: b?.getAttribute("aria-label"), text: b?.textContent ?? "x", svg: !!b?.querySelector("svg"), w: b?.getBoundingClientRect().width ?? 0 }; });
-  check(sym.label === "Mark read" && sym.text === "" && sym.svg && sym.w >= 28, `the read mark is a symbol (an icon, no word) with a label in words and a tappable size (${JSON.stringify(sym)})`);
+  const sym = await page.evaluate(() => { const b = document.querySelector(".blyg-daily .blyg-story-mixed .blyg-mark"); return { label: b?.getAttribute("aria-label"), text: b?.textContent ?? "x", svg: !!b?.querySelector(".blyg-readmark"), w: b?.getBoundingClientRect().width ?? 0 }; });
+  check(sym.label === "Mark read" && sym.text === "" && sym.svg && sym.w >= 28, `the read mark is a symbol (the ring glyph, no word) with a label in words and a tappable size (${JSON.stringify(sym)})`);
   await page.click(".blyg-daily .blyg-story-mixed .blyg-mark");
   await wait(1500);
-  const afterOne = await page.evaluate(() => ({ dim: document.querySelectorAll(".blyg-daily .blyg-story-mixed.blyg-is-read").length, labels: [...document.querySelectorAll(".blyg-daily .blyg-story-mixed .blyg-mark")].map((b) => b.getAttribute("aria-label")), svgs: [...document.querySelectorAll(".blyg-daily .blyg-story-mixed .blyg-mark")].every((b) => b.querySelector("svg")) }));
+  const afterOne = await page.evaluate(() => ({ dim: document.querySelectorAll(".blyg-daily .blyg-story-mixed.blyg-is-read").length, labels: [...document.querySelectorAll(".blyg-daily .blyg-story-mixed .blyg-mark")].map((b) => b.getAttribute("aria-label")), svgs: [...document.querySelectorAll(".blyg-daily .blyg-story-mixed .blyg-mark")].every((b) => b.querySelector(".blyg-readmark")) }));
   check(marks.length === before + 1 && afterOne.dim === 1 && afterOne.labels.includes("Mark unread") && afterOne.svgs, `Mark read on a single post: one request, dimmed at once, the symbol now offers Mark unread (${marks.length - before} request, ${JSON.stringify(afterOne)})`);
   const undoAt = unmarks.length;
   await page.click('.blyg-daily .blyg-story-mixed .blyg-mark[aria-label="Mark unread"]');
@@ -355,6 +355,8 @@ await runScenario({ data }, async (s) => {
     const readLine = pick(".blyg-daily .blyg-story-mixed.blyg-is-read .blyg-story-line");
     const unreadLine = pick(".blyg-daily .blyg-story-mixed:not(.blyg-is-read) .blyg-story-line");
     const st = (el) => (el ? getComputedStyle(el) : null);
+    // #188: no leading disc; the item's own ring(s): a story's status mark is its direct child, a single post's glyph sits in its toggle button.
+    const ringsOf = (el) => { const item = el.closest(".blyg-story, .blyg-story-mixed"); const rings = [...item.querySelectorAll(item.classList.contains("blyg-story") ? ":scope > .blyg-readmark" : ".blyg-readmark")]; return { lead: getComputedStyle(el, "::before").content, n: rings.length, states: rings.map((r) => r.getAttribute("data-state")), check: rings.map((r) => getComputedStyle(r, "::after").content) }; };
     const solid = (c) => (/rgba\(.*, 0\)$/.test(c) || c === "transparent" ? getComputedStyle(document.body).backgroundColor : c);
     return {
       theme, muted: colour("--text-muted"), normal: colour("--text-normal"),
@@ -363,8 +365,9 @@ await runScenario({ data }, async (s) => {
       decoration: [readHead, readLine].map((el) => (el ? getComputedStyle(el).textDecorationLine : null)),
       tappable: [readHead, readLine].map((el) => !!el && !el.disabled && getComputedStyle(el).pointerEvents !== "none"),
       contrast: [readHead, readLine].map((el) => (el ? ratio(getComputedStyle(el).color, solid(ground)) : null)),
-      disc: [readHead, readLine].map((el) => { const c = getComputedStyle(el, "::before"); return { content: c.content, bg: c.backgroundColor, radius: c.borderTopLeftRadius === "9999px" || c.borderTopLeftRadius === "50%" ? "50%" : c.borderTopLeftRadius }; }),
-      unreadDisc: [unreadHead, unreadLine].map((el) => ({ content: getComputedStyle(el, "::before").content })),
+      // #188: no leading disc; one ring per item at the right (a read one is full with a check), none doubled.
+      disc: [readHead, readLine].map((el) => ringsOf(el)),
+      unreadDisc: [unreadHead, unreadLine].map((el) => ringsOf(el)),
     };
   }, theme);
   await page.mouse.move(0, 0); // (a pointer resting on a headline would show its hover colour)
@@ -373,7 +376,8 @@ await runScenario({ data }, async (s) => {
     check(r.readHead !== null && r.readLine !== null && r.unreadHead !== null && r.unreadLine !== null, `the ${theme} theme: the page holds a read story and a read single post, and unread ones to compare (${JSON.stringify(r)})`);
     // HX2: read text is dimmed further than the muted colour (a mix of the text colour into the page; the contrast check below keeps it at AA), unread ones are unchanged, and a filled check disc stands before a read headline and a read line.
     check(r.readHead === r.readLine && r.readHead !== r.normal && r.readHead !== r.unreadHead && r.unreadHead === r.normal && r.unreadLine === r.normal, `the ${theme} theme: a read story's headline and a read post's line are dimmed, unread ones are unchanged (${JSON.stringify(r)})`);
-    check(r.disc.every((d) => d.content.includes("\u2713") && d.bg !== "rgba(0, 0, 0, 0)" && d.radius === "50%") && r.unreadDisc.every((d) => d.content === "none" || d.content === "normal"), `the ${theme} theme: a filled check disc stands before a read headline and a read line, not before unread ones (${JSON.stringify([r.disc, r.unreadDisc])})`);
+    const noLead = (d) => d.lead === "none" || d.lead === "normal";
+    check(r.disc.every((d) => noLead(d) && d.n >= 1 && d.states.every((s) => s === "read") && d.check.every((c) => c.includes("\u2713"))) && r.unreadDisc.every((d) => noLead(d) && d.n >= 1 && d.states.every((s) => s !== "read")), `the ${theme} theme: no leading disc; the ring of a read item is full with a check, an unread item's is not (${JSON.stringify([r.disc, r.unreadDisc])})`);
     check(r.opacity.every((o) => o === "1/1") && r.decoration.every((d) => d === "none") && r.tappable.every(Boolean) && r.contrast.every((c) => c >= 4.5), `the ${theme} theme: read text is not made see-through or struck through, stays tappable, contrast at least 4.5 (${JSON.stringify(r)})`);
   }
   const lead = await page.evaluate(() => { const s = [...document.querySelectorAll(".blyg-daily .blyg-daily-cluster.blyg-story")]; const f = (el) => parseFloat(getComputedStyle(el.querySelector(":scope > .blyg-story-headline")).fontSize); const lead = s.find((e) => !(e.previousElementSibling?.classList.contains("blyg-story"))); const next = s.find((e) => e.previousElementSibling?.classList.contains("blyg-story")); return lead && next ? { lead: f(lead), next: f(next) } : null; });

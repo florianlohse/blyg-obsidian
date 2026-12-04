@@ -6,7 +6,7 @@
 import { graphemePrefix } from "../core/textContent";
 import { termCounts, tokenize } from "../core/terms";
 import type { ReadingPost } from "../studio/reading";
-import { ownWords, quotedIdsOf } from "./quotes";
+import { isImageOnly, ownWords, quotedIdsOf } from "./quotes";
 
 /** How alike two posts must be to be joined by (c). Cautious on purpose: a missed join leaves a post alone, a wrong join puts strangers together. Not tuned on real data yet. */
 export const SIMILARITY_THRESHOLD = 0.4;
@@ -186,7 +186,7 @@ export function finishCluster(ds: readonly Doc[]): Cluster | null {
   return {
     posts: ordered.map((d) => d.post),
     newest: Math.max(...ds.map((d) => d.time)),
-    headline: firstSentence(lead.text) || terms.join(" · ") || "(no text)",
+    headline: firstSentence(lead.text) || terms.join(" · ") || (ds.every((d) => isImageOnly(d.post)) ? (ds.length === 1 ? "Image post" : `${ds.length} image posts`) : "(no text)"),
     terms,
   };
 }

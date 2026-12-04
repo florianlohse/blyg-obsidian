@@ -27,6 +27,7 @@ import type { StudioListedItem } from "../studio/types";
 import { bottomClearance } from "./readerBottom";
 import { hostOf, limiter, mentionBadge, postOfMention, visibleMentions } from "./readerMentions";
 import { drawDigestChip } from "./readerDigestChip";
+import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
 import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, unfollowedReplyTitle, type FollowHost } from "./readerFollow";
 import { ShelfControl, type ShelfHost } from "./readerShelf";
 import { drawSaving } from "./savingLine";
@@ -64,7 +65,7 @@ export interface ChangeMarks {
 
 export interface ReaderHost extends FollowHost, ShelfHost {
   /** The plugin's own version, shown at the foot of the feed so you can tell which build a device runs. */
-  version: string;
+  version: string; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
   /** Load the stream and the mentions, or say in words why not. */
   load(
     onProgress?: (postsSoFar: ReadingPost[]) => void,
@@ -160,9 +161,8 @@ export class BlygReaderView extends ItemView {
   private readonly mentionAsked = new Map<string, Promise<void>>();
   private bodyEl: HTMLElement | null = null;
   private statusEl: HTMLElement | null = null;
-  /** Posts of blygs the Studio reads but has not fetched (S15-H): they cannot be replied to or marked read, whatever a peek said. */
-  private readonly notFetched = new Set<string>();
-  private readonly fetchChecked = new Set<string>();
+  private readonly notFetched = new Set<string>(); // posts of blygs the Studio reads but has not fetched (S15-H): no reply, no read mark, whatever a peek said
+  private readonly fetchChecked = new Map<string, number>(); // when each was last asked about
   /** The passage selected in the open post (kept for a moment after the selection goes, since tapping a button can clear it first), and the Reply button that shows it. */
   private selected = "";
   private selectedAt = 0;
@@ -709,7 +709,7 @@ export class BlygReaderView extends ItemView {
     if (!this.data) this.useSaved(heldList()); // the place in the feed is known when the header is first drawn: nothing moves when the list arrives
     if (via === "feed" || via === "digest") this.stepKeys = null; // the order to step through is taken from the feed as it is when a post is opened from it
     this.responsesEl = null;
-    this.shown = p;
+    this.shown = p; this.host.viewed?.(p);
     this.selected = ""; if (this.busyCount === 0) this.setStatus(this.afterReadText()); // a message about the last post ("Saved for later.") does not follow to the next
     this.drawHeader();
     this.drawBody();
@@ -717,17 +717,16 @@ export class BlygReaderView extends ItemView {
     this.checkFetched(p); this.autoRead.arm(p);
   }
 
-  /** A post that did not come from the feed (a mention's, a quote's): ask whether the Studio really holds it, and say so in the header when it does not (S15-H). */
+  /** A post that did not come from the feed (a mention's, a quote's): ask whether the Studio really holds it, and say so in the header when it does not (S15-H). A flagged post is asked again, once, when opened after a quiet time (#329). */
   private checkFetched(p: ReadingPost): void {
     const key = keyOf(p);
-    if (this.data === null || p.subscriptionId === "" || this.inFeed(p) || this.fetchChecked.has(key)) return; // (no list yet: the reader was made to show this post, nothing is asked)
-    this.fetchChecked.add(key);
-    void this.host.isImported(p).then((held) => {
-      if (held !== false) return;
-      this.notFetched.add(key);
-      if (this.shown && keyOf(this.shown) === key) this.drawHeader();
-    });
+    if (this.data === null || p.subscriptionId === "" || this.inFeed(p) || !recheckDue(this.notFetched.has(key), this.fetchChecked.get(key), Date.now())) return; // (no list yet: nothing is asked)
+    this.fetchChecked.set(key, Date.now());
+    void this.host.isImported(p).then((held) => { if (settleCheck(held, key, this.notFetched) && this.shown && keyOf(this.shown) === key) this.drawHeader(); });
   }
+
+  /** A follow went through: the post is taken as the Studio reads it now; Reply opens up only once it has imported the post (#323). */
+  private afterFollow(p: ReadingPost): void { void settleFollow(this.host, p, keyOf, { notFetched: this.notFetched, checked: this.fetchChecked, mentions: this.mentionInfo }).then((np) => { if (np && this.shown && keyOf(this.shown) === keyOf(p)) { this.shown = np; this.drawHeader(); } }); }
 
   /** "Ask Studio to fetch": the Studio fetches that blyg, then the post is looked for again a few times (ui/readerFetch.ts). */
   private askToFetch(p: ReadingPost): Promise<void> {
@@ -852,7 +851,7 @@ export class BlygReaderView extends ItemView {
   private drawPostHeader(h: HTMLElement, p: ReadingPost): void {
     const web = frameable(p.sourceUrl) ? p.sourceUrl : null;
     const key = keyOf(p);
-    const fetched = !this.notFetched.has(key); // false: the Studio follows this blyg but has not fetched this post (S15-H)
+    const fetched = isFetched(this.notFetched.has(key), this.inFeed(p)); // false: the Studio follows this blyg but has not fetched this post (S15-H)
     const held = p.subscriptionId !== "" && fetched; // the Studio holds it; otherwise (a mention's post) there is no read mark and nothing to quote from
     const unread = isUnread(p);
     const where = this.stepIndex(p);
@@ -919,7 +918,7 @@ export class BlygReaderView extends ItemView {
       note.createSpan({ text: "Your Studio has not fetched this post yet, so it cannot be replied to or marked read. " });
       this.button(note, "Ask Studio to fetch", () => this.askToFetch(p), { title: "Ask your Studio to fetch this blyg now" });
     }
-    drawFollowNote(h, p, this.host);
+    drawFollowNote(h, p, this.host, () => this.afterFollow(p));
   }
 
   /** The read mark, the same on a card and in an open post: a ring while unread, a green check once read; a tap changes it. */
@@ -998,7 +997,7 @@ export class BlygReaderView extends ItemView {
         this.cardEls.set(keyOf(p), card);
         this.fillCard(card, p);
         card.addEventListener("click", () => (activeWindow.getSelection()?.toString() ?? "") === "" && this.openPost(p)); // a press that selected some text is a selection, not a tap
-        quickPost(card, () => this.live(p), { open: () => this.openPost(p), reply: () => void this.host.replyTo(p), mark: (read) => void this.setRead(p, read), fetched: () => !this.notFetched.has(keyOf(p)), shelf: this.shelfUi.actions(p) }, this.scrollEl);
+        quickPost(card, () => this.live(p), { open: () => this.openPost(p), reply: () => void this.host.replyTo(p), mark: (read) => void this.setRead(p, read), fetched: () => isFetched(this.notFetched.has(keyOf(p)), this.inFeed(p)), shelf: this.shelfUi.actions(p) }, this.scrollEl);
         return card;
       },
       dropped: (key) => this.cardEls.delete(key),
