@@ -662,3 +662,40 @@ describe("what is called new on the page", () => {
     }
   });
 });
+
+describe("Feed and back (AI headlines and read state survive the round trip)", () => {
+  const readSome = (posts: ReadingPost[], pick: (p: ReadingPost, i: number) => boolean): ReadingPost[] => posts.map((p, i) => (pick(p, i) ? { ...p, readVersion: p.version } : p));
+  it("the same edition comes back with its headlines, with no new request, whether or not posts were read", async () => {
+    const t = await written();
+    const first = await mount(t.d, t.all);
+    const want = drawn(first.root);
+    expect(headlines(first.root)).toHaveLength(3);
+    const sent = t.prov.requests.length;
+    for (const [name, list] of [
+      ["nothing read", t.all],
+      ["some posts read", readSome(t.all, (_p, i) => i % 3 === 0)],
+      ["every post of a story read", readSome(t.all, (p) => [t.aL.remoteId].includes(p.remoteId) || p.stubTarget?.id === t.aL.remoteId)],
+      ["everything read", readSome(t.all, () => true)],
+    ] as const) {
+      await first.close(); // switching to the Feed closes the Daily's view ...
+      const back = await mount(t.d, list); // ... and coming back opens a new one on the reader's list
+      expect([...drawn(back.root)].sort(), name).toEqual([...want].sort());
+    }
+    expect(t.prov.requests.length).toBe(sent);
+  });
+  it("also when the Feed's list is the shorter saved one (the navigation-only trigger): the stories keep their texts through the edition's own posts", async () => {
+    const t = await written();
+    let file: string | null = null;
+    const pool = new PostPool({ read: async () => (file === null ? null : (JSON.parse(file) as unknown)), write: async (x: string) => void (file = x) }, () => T0);
+    const first = await mount(t.d, t.all, { pool });
+    const want = headlines(first.root);
+    expect(want).toHaveLength(3);
+    const sent = t.prov.requests.length;
+    for (const list of [t.newest, readSome(t.newest, (_p, i) => i % 2 === 0)]) {
+      await first.close();
+      const back = await mount(t.d, list, { pool });
+      expect(headlines(back.root)).toEqual(want);
+    }
+    expect(t.prov.requests.length).toBe(sent);
+  });
+});
