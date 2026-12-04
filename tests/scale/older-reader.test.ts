@@ -8,7 +8,7 @@ import { createStudioHttp } from "../../src/studio/http";
 import type { ReadingPost } from "../../src/studio/reading";
 import { arrange, DEFAULT_FILTER } from "../../src/ui/readerFeed";
 import { OlderPosts } from "../../src/ui/readerOlderRow";
-import { keyOf, mergeFresh, OLDER_MAX, READER_KEEP } from "../../src/ui/readerSync";
+import { keyOf, OLDER_MAX, READER_KEEP } from "../../src/ui/readerSync";
 import { idleTimers } from "../helpers";
 import { SCALE_HOST, SCALE_TOKEN, ScaleStudio } from "./scaleStudio";
 

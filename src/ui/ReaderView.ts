@@ -14,7 +14,7 @@ import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./reader
 import { type ReaderFont } from "./readerFonts";
 import { ReturnPoint, whenIdle } from "./readerExtras";
 import { clearVisitFilter, drawVisitChip, visitedFilter } from "./readerVisitFilter"; import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
-import { askStudioToFetch } from "./readerFetch";
+import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart";
 import { askAndWait } from "../app/readerRefresh";
 import { drawSteps, DigestWalk, stepCount, type Step } from "./readerSteps";
@@ -722,7 +722,7 @@ export class BlygReaderView extends ItemView {
     const key = keyOf(p);
     if (this.data === null || p.subscriptionId === "" || this.inFeed(p) || !recheckDue(this.notFetched.has(key), this.fetchChecked.get(key), Date.now())) return; // (no list yet: nothing is asked)
     this.fetchChecked.set(key, Date.now());
-    void this.host.isImported(p).then((held) => { if (settleCheck(held, key, this.notFetched) && this.shown && keyOf(this.shown) === key) this.drawHeader(); });
+    void this.host.isImported(p).then((held) => { const changed = settleCheck(held, key, this.notFetched); const show = (): void => void (this.shown && keyOf(this.shown) === key && this.drawHeader()); if (held === false) void fetchOnce(p.subscriptionId, key, () => this.askToFetch(p), show); if (changed) show(); });
   }
 
   /** A follow went through: the post is taken as the Studio reads it now; Reply opens up only once it has imported the post (#323). */
@@ -913,7 +913,7 @@ export class BlygReaderView extends ItemView {
     // Under the bar, while a passage is selected: what Reply will quote (the button itself never changes its words).
     this.replyHint = h.createDiv({ cls: "blyg-reader-replyhint" });
     this.showReplyLabel();
-    if (p.subscriptionId !== "" && !fetched && !p.withdrawn) {
+    if (p.subscriptionId !== "" && !fetched && !p.withdrawn && !isFetching(key)) {
       const note = h.createDiv({ cls: "blyg-reader-fetchnote" });
       note.createSpan({ text: "Your Studio has not fetched this post yet, so it cannot be replied to or marked read. " });
       this.button(note, "Ask Studio to fetch", () => this.askToFetch(p), { title: "Ask your Studio to fetch this blyg now" });

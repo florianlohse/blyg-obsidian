@@ -11,9 +11,9 @@ import { drawSaving, SAVING_LABEL } from "../src/ui/savingLine";
 const post = (remoteId: string): ReadingPost => ({ subscriptionId: "s", subscriptionTitle: "T", origin: null, remoteId, kind: "fragment", withdrawn: false, version: 1 } as unknown as ReadingPost);
 
 /** An element that records its children (createSpan) and attributes. */
-interface Rec { cls?: string; text?: string; attr?: Record<string, string>; kids: Rec[]; createSpan(o?: { cls?: string; text?: string; attr?: Record<string, string> }): Rec }
+interface Rec { cls?: string; text?: string; attr?: Record<string, string>; kids: Rec[]; classes: string[]; addClass(c: string): void; createSpan(o?: { cls?: string; text?: string; attr?: Record<string, string> }): Rec }
 const rec = (o: { cls?: string; text?: string; attr?: Record<string, string> } = {}): Rec => {
-  const r: Rec = { ...o, kids: [], createSpan: (c) => { const k = rec(c); r.kids.push(k); return k; } };
+  const r: Rec = { ...o, kids: [], classes: [], addClass: (c) => void r.classes.push(c), createSpan: (c) => { const k = rec(c); r.kids.push(k); return k; } };
   return r;
 };
 
@@ -57,11 +57,16 @@ describe("HX3: the saving line", () => {
       return parent;
     };
     expect(draw().kids).toHaveLength(0);
+    expect(draw().classes).toEqual([]);
     const done = ui.toggle(post("a"));
-    expect(draw().kids.map((k) => k.cls)).toEqual(["blyg-saving"]);
+    const saving = draw();
+    expect(saving.kids.map((k) => k.cls)).toEqual(["blyg-saving"]);
+    expect(saving.classes).toEqual(["is-saving"]); // the row tightens its gaps while the line shows (styles.css)
+    expect(draw().classes).toEqual(["is-saving"]);
     answer({ ok: true, saved: true });
     await done;
     expect(draw().kids).toHaveLength(0);
+    expect(draw().classes).toEqual([]);
   });
 
   it("the dots stand still with reduced motion, and the word 'bookmark' gives way on a narrow phone", () => {

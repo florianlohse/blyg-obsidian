@@ -89,7 +89,10 @@ export class ShelfControl {
       label: working ? "Saving…" : saved ? "Saved" : "Save for later",
       pressed: saved,
     });
-    if (working) drawSaving(parent); // right of the bookmark: the write is in flight
+    if (working) {
+      drawSaving(parent);
+      parent.addClass("is-saving");
+    } // right of the bookmark: the write is in flight (the row tightens its gaps on a narrow phone)
   }
 
   /** The shelf is switched on and either read, being read or unreachable for now (not: a Studio that has none). */

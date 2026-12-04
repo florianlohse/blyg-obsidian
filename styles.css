@@ -1186,7 +1186,10 @@ body div.blyg-menu-billing { cursor: default; }
 
 /* HX3: "Saving bookmark…" while a shelf write is in flight: a small muted line, the three dots blink one after the other; still dots with reduced motion. In the open post it takes the room right of the bookmark (the spacer's), cut with an ellipsis, and below 360 px says "Saving…". */
 .blyg-saving { display: inline-flex; align-items: baseline; min-width: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.blyg-reader-bar-thumb > .blyg-saving { flex: 1 1 0; }
+/* "Saving…" in the open post's thumb row keeps its own width (the spacers, which only fill the free room, give way first; Reply and the steps never move or shrink); on a phone it is just "Saving…" and the row's gaps are tighter while it shows. */
+.blyg-reader-bar-thumb > .blyg-saving { flex: none; }
+@media (max-width: 400px) { .blyg-reader-bar-thumb .blyg-saving-obj { display: none; } }
+@media (max-width: 360px) { .blyg-reader-header .blyg-reader-bar-thumb.is-saving { gap: var(--size-4-1); } }
 .blyg-saving-dot { animation: blyg-saving-dot 1.2s infinite both; }
 .blyg-saving-dot:nth-child(2) { animation-delay: 0.2s; }
 .blyg-saving-dot:nth-child(3) { animation-delay: 0.4s; }
