@@ -46,7 +46,10 @@ Which check fails when an invariant is broken (each claim below was checked by g
 ## Working here
 
 - Branch from `main` as `claude/<topic>` (or your own name); open a pull request into `main`; never push to `main` directly.
-- **Merging:** a pull request is merged only when every required check is green (`check`, `guard`, `verify`, `declares`, `ticked`, `e2e (pinned)`, `e2e (newest)`, `obsidian-smoke`, `obsidian-ui`); `obsidian-ui-newest` is advisory. Branch protection on `main` enforces this; agents never merge and never bypass it.
+- **Merging:** a pull request is merged only when every required check is green (`check`, `guard`, `verify`, `declares`, `ticked`, `e2e (pinned)`, `e2e (newest)`, `obsidian-smoke`, `obsidian-ui`); `obsidian-ui-newest` is advisory. Branch protection on `main` enforces the checks; nobody bypasses it.
+  - **Who merges:** for now the maintainer merges. Once the maintainer has switched agent merging on for an approved work package, an agent may merge an ordinary green pull request, one at a time, on an up-to-date base.
+  - **Always the maintainer's merge:** a pull request that touches `.github/**`, `scripts/release*`, `scripts/dev-gate*`, `scripts/public-scan*`, `scripts/flavour*`, `manifest.json`, `versions.json`, `package.json`, `package-lock.json` or `esbuild.config.mjs`, and every pull request titled `Release …`. An agent never writes the maintainer's `preview ok` or `newest ok` confirmations.
+  - GitHub shows an agent's pushes, merges and comments under the maintainer's account, so these are rules the agent follows, not technical blocks. The one hard lock is the repository variable `PUBLIC_RELEASE_ENABLED`, which only the maintainer sets (see Releases).
 - Every pull request body has two sections, checked by CI (`.github/pull_request_template.md`): `## User-facing note` (what people who use the plugin will notice, or `none`) and `## Device steps` (0 to 3 steps the maintainer does on a device, or `none: covered by tests`).
 - **This repository is public: every push is a publication.** Commit messages and pull request bodies describe the code and may name plan IDs; they carry no internal reasoning, no private names and no secrets. Before you push, run the leak scan (the same one CI runs):
 
@@ -56,4 +59,4 @@ Which check fails when an invariant is broken (each claim below was checked by g
 
   CI (`public-guard.yml`) scans the files, the pull request title and body, the commit messages and what every commit added, and runs gitleaks over the files and the commits. A red scan is fixed at the cause, never by editing the scan.
 - Dev builds: a merge into `main` that changes the plugin's build inputs (`scripts/dev-gate.mjs`) is also built as a dev build and published to a separate repository for testers (`dev-build.yml`). Nothing to do by hand.
-- Releases: the maintainer merges the pull request "Release x.y.z"; the release workflow does the rest. Do not start a release workflow by hand. See `docs/RELEASING.md` if present.
+- Releases: the maintainer merges the pull request "Release x.y.z"; the release workflow does the rest. `PUBLIC_RELEASE_ENABLED` stays `false` except while the maintainer releases. Do not start a release workflow by hand. See `docs/RELEASING.md` if present.
