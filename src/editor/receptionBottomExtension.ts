@@ -27,8 +27,12 @@ class ReceptionWidget extends WidgetType {
   override eq(other: ReceptionWidget): boolean {
     return receptionSignature(other.rec) === receptionSignature(this.rec);
   }
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const wrap = createDiv({ cls: "blyg-reception-widget" });
+    if (isEmbedHost(view.dom)) {
+      wrap.hidden = true;
+      return wrap;
+    } // an editor inside an embed or a hover preview: the footer is the main note's (hub 332)
     drawReceptionSection(wrap, this.rec, Date.now());
     return wrap;
   }
