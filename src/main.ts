@@ -3,6 +3,8 @@ import { activeBranch, activeChannel, describeTarget } from "./app/publishSettin
 import { buildImportDeps, runStudioLookup, runStudioReplyTarget, runStudioHoppers, runTakeHoppers, runDeleteDraft, runFetchQuotable, runPublish, runPull, runRepost, runStudioFacts, runStudioQuotable, runStudioSearch, runStudioWarnings, runWithdraw, type AppEnv, buildStudio } from "./app/run";
 import { watchCommit, type WatchedCommit } from "./app/deploy";
 import { watchDeploy } from "./app/deployWatch";
+import { runWrite } from "./app/writeFlow";
+import { stubOriginHint } from "./app/replyStubHint";
 import { createNote as createNoteFlow } from "./app/openNewNote";
 import { insertWebQuote as insertWebQuoteFlow } from "./app/webQuoteInsert";
 import { listRepostedItems as listRepostedItemsFlow } from "./app/repostedList";
@@ -599,30 +601,17 @@ export default class BlygPlugin extends Plugin {
 
   /** Run one write, show the outcome, and (when something was committed) start watching the site's checks in the background. */
   private async write(action: (env: AppEnv) => Promise<Outcome>): Promise<void> {
-    if (this.writing) {
-      obsidianNotifier.notice("Another publish or withdraw is still in progress. Finish or cancel it first.", 6000);
-      return;
-    }
-    this.writing = true;
-    let outcome: Outcome;
-    try {
-      outcome = await action(this.env());
-    } finally {
-      this.writing = false;
-    }
-    this.show(outcome);
-    this.studioFacts.invalidate(); // a publish, withdraw or repost changed what the Studio holds
-    this.refreshPanels();
-    const sha = outcome.commit?.sha;
-    if (outcome.status !== "committed" || !outcome.commit || !sha) return;
-    this.lastCommit = {
-      branch: outcome.commit.branch,
-      sha,
-      path: outcome.commit.path,
-      ...(outcome.version !== undefined ? { version: outcome.version } : {}),
-    };
-    // Not awaited: the panel's buttons must not stay dead for the minutes a deploy takes.
-    void this.watch(this.lastCommit);
+    await runWrite({
+      busy: () => this.writing,
+      setBusy: (busy) => { this.writing = busy; },
+      env: () => this.env(),
+      show: (outcome) => this.show(outcome),
+      invalidateFacts: () => this.studioFacts.invalidate(),
+      refreshPanels: () => this.refreshPanels(),
+      rememberCommit: (commit) => { this.lastCommit = commit; },
+      watch: (commit) => this.watch(commit),
+      notify: (text, ms) => obsidianNotifier.notice(text, ms),
+    }, action);
   }
 
   private async watch(commit: WatchedCommit, opts: { firstDelayMs?: number } = {}): Promise<void> {
@@ -884,7 +873,7 @@ export default class BlygPlugin extends Plugin {
     const hintFor = (path: string | null, id: string): string | null => {
       const file = path === null ? null : this.app.vault.getFileByPath(path);
       const stub = file ? (this.app.metadataCache.getFileCache(file)?.frontmatter?.blyg_stub_of as unknown) : null;
-      return typeof stub === "object" && stub !== null && (stub as { id?: unknown }).id === id && typeof (stub as { origin?: unknown }).origin === "string" ? (stub as { origin: string }).origin : null;
+      return stubOriginHint(stub, id);
     };
     this.registerEditorExtension([replyPreviewExtension(deps, hintFor), ...(this.features.enabled("marginalia") ? [this.marginalia.extension] : [])]); if (this.features.enabled("marginalia")) this.marginalia.registerReading(this);
     // Ask for the item a reply note answers as soon as the note is opened, so its text is there by the time the line is drawn.
