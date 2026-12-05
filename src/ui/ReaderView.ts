@@ -16,7 +16,7 @@ import { type ReaderFont } from "./readerFonts";
 import { ReturnPoint, whenIdle } from "./readerExtras";
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
-import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart";
+import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart"; import { connectFor } from "./readerConnect";
 import { askAndWait } from "../app/readerRefresh";
 import { drawSteps, DigestWalk, stepCount, type Step } from "./readerSteps";
 import { CONTRASTS, type ReaderContrast } from "./readerLook";
@@ -953,7 +953,7 @@ export class BlygReaderView extends ItemView {
     this.scrollEl = scroll;
     const col = scroll.createDiv({ cls: "blyg-reader-column" });
     if (!this.data) {
-      drawFeedStart(col, this.busyCount > 0, this.loadingFirst);
+      drawFeedStart(col, this.busyCount > 0, this.loadingFirst, connectFor(this.status, this.host, () => void this.reload()));
     } else if (this.tab === "stream") this.drawStream(col, this.data.posts);
     else this.drawMentions(col, this.data.mentions);
     col.createDiv({ cls: "blyg-reader-foot", text: `Blyg reader · plugin ${this.host.version}` });

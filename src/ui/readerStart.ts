@@ -4,6 +4,7 @@
 import { applyMarks } from "../digest/markQueue";
 import type { InboundMention, ReadingPost } from "../studio/reading";
 import type { SyncMemory } from "./readerSync";
+import { drawConnectCard, type ConnectDeps } from "./readerConnect";
 
 /** Plugin-session memory: the Studio has been asked for the list once, whatever it answered (by any reader view). Not stored: a restart of Obsidian is a new session. */
 export interface Saved {
@@ -85,8 +86,12 @@ export async function startReader(p: StartPorts): Promise<void> {
 export const emptyFeedNote = (busy: boolean, loadingFirst: boolean): string => (busy || loadingFirst ? "Loading…" : "The reader has nothing to show yet.");
 
 /** The feed's body while it has no list (mockup 6A): a thin spinner under the header, with an accessible label, until the first answer is in; the plain note only for a real empty answer. */
-export function drawFeedStart(col: HTMLElement, busy: boolean, loadingFirst: boolean): void {
+export function drawFeedStart(col: HTMLElement, busy: boolean, loadingFirst: boolean, connect?: ConnectDeps): void {
   const text = emptyFeedNote(busy, loadingFirst);
+  if (connect && !busy) {
+    drawConnectCard(col, connect); // no Studio yet: the steps, not the empty note
+    return;
+  }
   if (!busy && !loadingFirst) {
     col.createDiv({ cls: "blyg-reader-note", text });
     return;
