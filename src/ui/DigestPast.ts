@@ -3,7 +3,8 @@
 import type { PastEdition } from "../digest/history";
 import { authorOf } from "../digest/storyMeta";
 import type { ReadingPost } from "../studio/reading";
-import { byLine, pastLine, topicOf } from "../digest/singleLine";
+import { isImageOnly } from "../digest/quotes";
+import { IMAGE_POST, byLine, pastLine, topicOf } from "../digest/singleLine";
 import { drawToc, type TocEntry } from "./DigestToc";
 import { addStoryMark } from "./storyOpen";
 import { CATCH_ALL, isCatchAll } from "../digest/catchAll";
@@ -96,7 +97,7 @@ export function drawPast(root: HTMLElement, rec: PastEdition, byId: ReadonlyMap<
     const main = r.createDiv({ cls: "blyg-story-main" });
     const line = rec.lines?.[id];
     if (p) {
-      const text = line ? topicOf(line, p) : "";
+      const text = line ? topicOf(line, p) : isImageOnly(p) ? IMAGE_POST : "";
       main.createEl("button", { cls: "blyg-daily-link blyg-story-who blyg-story-line", text: text || byLine(p) }).addEventListener("click", (e) => {
         e?.stopPropagation?.();
         open(p);

@@ -10,14 +10,14 @@ import { redact } from "../platform/redact";
 import type { RawTransport } from "../platform/http";
 import type { ReadingPost } from "../studio/reading";
 import type { Cluster } from "./cluster";
-import { ownWords } from "./quotes";
+import { isImageOnly, ownWords } from "./quotes";
 import { FRONT_PAGE_MAX } from "./daily";
 import { addTokens, parseTally, type TokenTally } from "./budget";
 import { estimateCost, formatCost } from "./prices";
 import { authorOf } from "./storyMeta";
 import { cutAtBoundary } from "./truncate";
 import { sendWithOneRetry } from "./transportRetry";
-import { buildSectionsRequest, parseSectionsCache, singleOf, type Section, type SectionsEntry } from "./sections";
+import { buildSectionsRequest, modelSingles, parseSectionsCache, singleOf, type Section, type SectionsEntry } from "./sections";
 import { NEUTRAL, VOICE_VERSION, voiceId, voiceLine } from "./editors";
 import { cachedPass, estimatePass, runSectionPass, sectionsPrecheck, type ExistingSections, type PassEstimate, type PassSpec } from "./sectionPass";
 
@@ -212,7 +212,9 @@ export function cacheKeyOf(inner: string, model: string, editor: string = NEUTRA
 export function planClusters(clusters: readonly Cluster[], model: string, editor: string = NEUTRAL): PlanItem[] {
   const items: PlanItem[] = [];
   clusters.slice(0, MAX_GROUPS).forEach((c, index) => {
-    const used: ReadingPost[] = c.posts.slice(0, MAX_POSTS_PER_CLUSTER);
+    // A post that is only pictures has nothing to summarise: it is not sent (and a story made only of them is not planned at all).
+    const used: ReadingPost[] = c.posts.filter((p) => !isImageOnly(p)).slice(0, MAX_POSTS_PER_CLUSTER);
+    if (used.length === 0) return;
     const inner = used.map((p) => `<post${authorAttr(authorOf(p))}>${neutralise(graphemePrefix(ownWords(p), MAX_POST_CHARS))}</post>`).join("\n");
     // A stable story (it has an id) is keyed by its id and its whole post set, so a post that joins it, even beyond the ones sent, asks again.
     const scope = c.id ? `${c.id}|${c.posts.map((p) => p.remoteId).sort().join(",")}\n` : "";
@@ -482,7 +484,7 @@ export async function cachedSections(deps: Pick<LlmDeps, "settings" | "load">, c
   const plan = planClusters(clusters, model, deps.settings().editor);
   const store = await deps.load();
   const w = fromStore(store, plan, model, clusters.length);
-  return cachedPass(store, plan.map((it) => w[it.index] ?? null), singles.map(singleOf), model);
+  return cachedPass(store, plan.map((it) => w[it.index] ?? null), modelSingles(singles).map(singleOf), model);
 }
 
 /** What the cache already holds for these clusters. No request, no key, nothing sent. */
@@ -529,7 +531,7 @@ export async function writeDigest(deps: LlmDeps, clusters: readonly Cluster[], o
   const missing = plan.filter((it) => !written[it.index]);
   const storyList = (): Array<Written | null> => plan.map((it) => written[it.index] ?? null);
   const toStory = (w: Written | null): { headline: string; summary: string } | null => (w ? { headline: w.headline, summary: w.summary } : null);
-  const spec: PassSpec = { singles: (opts.singles ?? []).map(singleOf), existing: opts.existing ?? null, resort: opts.resort === true };
+  const spec: PassSpec = { singles: modelSingles(opts.singles ?? []).map(singleOf), existing: opts.existing ?? null, resort: opts.resort === true };
   const pre = sectionsPrecheck(store, storyList().map(toStory), spec, model);
   // Sections are asked for when there are enough items and the cache or the record has no answer (with stories still to write, a full pass is only known afterwards: counted in the estimate).
   const needSections = pre.need;

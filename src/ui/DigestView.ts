@@ -15,7 +15,7 @@ import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
-import { byLine, contentLine, topicOf } from "../digest/singleLine";
+import { IMAGE_POST, byLine, contentLine, topicOf } from "../digest/singleLine";
 import { isImageOnly } from "../digest/quotes";
 import { markable, realSleep, unmarkable, sharedMarks, watchMarks, type MarkQueue } from "../digest/markQueue";
 import { forgetScroll, recalledScroll, rememberScroll, scrollKey, setStoryUnfolded, storyUnfolded, takeJump } from "../digest/scrollMemory";
@@ -761,7 +761,7 @@ export class BlygDailyView extends ItemView {
       this.openEntry(p);
     });
     const saved = line ? topicOf(line, p) : "";
-    const preview = saved !== "" ? saved : previewOf(p);
+    const preview = saved !== "" ? saved : previewOf(p) || (isImageOnly(p) ? IMAGE_POST : ""); // a post of pictures only is called what it is
     if (preview) main.createDiv({ cls: "blyg-daily-preview", text: preview });
     keepSavedMark(who, p, this.host.shelf, this.savedPainters);
     row.addEventListener("click", () => this.openEntry(p));
