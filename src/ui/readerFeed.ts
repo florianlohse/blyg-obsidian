@@ -231,8 +231,6 @@ export const activeFilters = (f: FeedFilter): number => (f.sort !== "newest" ? 1
 
 const inLength = (minutes: number, length: FeedLength): boolean => length === "any" || (length === "short" ? minutes < 2 : length === "medium" ? minutes >= 2 && minutes <= 5 : minutes > 5);
 
-/** The key a post is known by in sets of posts (a hopper's members): the blyg's subscription and the item's id. */
-export const postKey = (p: ReadingPost): string => `${p.subscriptionId}/${p.remoteId}`;
 
 export function arrange(posts: ReadingPost[], f: FeedFilter, mine: ReadonlySet<string> = new Set()): ReadingPost[] {
   const kept = posts.filter((p) => (f.source === null || (f.source === OWN_SOURCE ? p.own === true : p.subscriptionId === f.source)) && (!f.repliesToMe || isReplyToMine(p, mine)) && (!f.unreadOnly || isUnread(p)) && inLength(readingMinutes(p), f.length));
