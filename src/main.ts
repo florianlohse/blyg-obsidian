@@ -1015,7 +1015,7 @@ export default class BlygPlugin extends Plugin {
 
   private readerHost(): ReaderHost {
     return {
-      version: this.manifest.version, shelf: this.shelf, ...createFollowHost({ app: this.app, build: () => buildStudio(this.env()), manifest: this.manifest }),
+      version: this.manifest.version, shelf: this.shelf, ...createFollowHost({ app: this.app, build: () => buildStudio(this.env()), manifest: this.manifest, check: () => this.runStudioConnectionCheck() }),
       imageMode: () => this.settings.readerPane.images,
       font: () => this.settings.readerPane.font,
       setFont: async (font) => {

@@ -17,3 +17,6 @@ export const readerText = {
   mentionsUnavailable: "Mentions are not available.",
   unreadable: (n: number): string => `${n} could not be read.`,
 } as const;
+
+/** True when this is the reader's "connect your Studio" message (the first-run card is drawn instead of the empty note). */
+export const isNotConfigured = (message: string): boolean => message === readerNotConfigured;

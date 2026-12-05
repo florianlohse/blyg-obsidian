@@ -1,6 +1,7 @@
 // The reader's two doors to following a blyg (HK7): a small "Sources" link in the feed's header (opens the list of followed blygs), and, on a post of a blyg the
 // Studio does not read, one muted line that says so with a "Follow" link. Drawing only; the steps are in app/followFlow.ts.
 import type { ReadingPost } from "../studio/reading";
+import type { ConnectionReport } from "../github/connection";
 import { followText, type FollowOutcome } from "../app/followFlow";
 
 /** What the reader asks of the plugin for following. `ReaderHost` extends this. */
@@ -9,6 +10,8 @@ export interface FollowHost {
   openFollowed(prefill?: string): void;
   /** Open this plugin's tab of Obsidian's settings (the feed menu's "Settings" entry). Absent: no such entry. */
   openSettings?(): void;
+  /** Test the saved Studio settings (the first-run card's "Check connection"). Absent: no such button. */
+  checkConnection?(): Promise<ConnectionReport>;
   /** Follow the blyg at this address (a plain blyg at once; anything else is said to need the full screen). */
   followBlyg(origin: string): Promise<FollowOutcome>;
   /** The id of the subscription that reads this blyg's post now (a peek); null when none or unknown. Used once after a follow (ui/readerHeld.ts). */
