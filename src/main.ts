@@ -10,6 +10,7 @@ import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
 import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile"; import { createReaderReply } from "./app/readerReply"; import { insertStudioLink, insertStudioQuote, type StudioInsertDeps } from "./app/studioInsert";
 import { replyToItem as replyToItemFlow, makeActiveThreadAReply as makeThreadAReplyFlow, type ReplyCommandDeps } from "./app/replyCommands";
+import { importFromStudio as importFromStudioFlow } from "./app/studioImportFlow";
 import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
 import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, renamedForThread, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
@@ -481,51 +482,22 @@ export default class BlygPlugin extends Plugin {
    * sent to the Studio. `showHidden`: list the items the owner chose not to import as well.
    */
   private async importFromStudio(showHidden = false): Promise<void> {
-    if (this.writing) {
-      obsidianNotifier.notice("Another publish or withdraw is still in progress. Finish or cancel it first.", 6000);
-      return;
-    }
-    const built = buildImportDeps(this.env(), { files: this.noteFiles(), templateProps: this.importTemplateProps() });
-    if (!built.ok) return this.show(built.outcome);
-    const ignored = readIgnored(await this.loadData());
-    const scan = await scanStudioImport(built.deps, showHidden ? new Set() : ignored);
-    if (!scan.ok) return this.show(scan.outcome);
-    const { candidates, skipped } = scan.scan;
-    const notes = [
-      ...(skipped.withdrawn > 0 ? [`${skipped.withdrawn} withdrawn item${skipped.withdrawn === 1 ? " is" : "s are"} not offered.`] : []),
-      ...(skipped.unreadable > 0 ? [`${skipped.unreadable} item${skipped.unreadable === 1 ? "" : "s"} could not be read and ${skipped.unreadable === 1 ? "is" : "are"} not offered.`] : []),
-      ...(scan.complete ? [] : [M.studioImportIncomplete]),
-    ];
-    if (candidates.length === 0 && (skipped.ignored === 0 || showHidden)) {
-      obsidianNotifier.notice([M.studioImportNone, ...notes].join(" "), 8000);
-      return;
-    }
-    const folders = importFolderChoices(this.settings.routes, "");
-    const answer = await chooseImports(this.app, { folder: scan.route.vaultPrefix, folders, candidates, notes, hidden: skipped.ignored, hiddenShown: showHidden });
-    if (answer === "show-hidden") return this.importFromStudio(true);
-    if (answer === null) {
-      obsidianNotifier.notice(M.studioImportCancelled, 6000);
-      return;
-    }
-    try {
-      await this.updateData((data) => updateIgnored(data, { add: answer.ignore, remove: answer.chosen }));
-    } catch (err) {
-      this.logger().warn(`saving the import's ignore list failed (ignored): ${err instanceof Error ? err.message : String(err)}`);
-    }
-    if (answer.chosen.length === 0) {
-      obsidianNotifier.notice(answer.ignore.length > 0 ? `Nothing imported. ${answer.ignore.length} item${answer.ignore.length === 1 ? " is" : "s are"} not offered again.` : M.studioImportCancelled, 6000);
-      return;
-    }
-    if (this.writing) return;
-    this.writing = true;
-    try {
-      const chosen = new Set(answer.chosen);
-      const target = importRoute(this.settings.routes, answer.folder);
-      this.show(target.ok ? await importStudioItems(built.deps, candidates.filter((c) => chosen.has(c.id)), target.route) : { status: "refused", notices: [target.message] });
-    } finally {
-      this.writing = false;
-    }
-    this.refreshPanels();
+    await importFromStudioFlow({
+      busy: () => this.writing,
+      setBusy: (busy) => { this.writing = busy; },
+      build: () => buildImportDeps(this.env(), { files: this.noteFiles(), templateProps: this.importTemplateProps() }),
+      ignored: async () => readIgnored(await this.loadData()),
+      scan: scanStudioImport,
+      folders: () => importFolderChoices(this.settings.routes, ""),
+      choose: (info) => chooseImports(this.app, info),
+      saveIgnored: (change) => this.updateData((data) => updateIgnored(data, change)),
+      routeOf: (folder) => importRoute(this.settings.routes, folder),
+      create: importStudioItems,
+      notify: (text, ms) => obsidianNotifier.notice(text, ms),
+      warn: (line) => this.logger().warn(line),
+      show: (outcome) => this.show(outcome),
+      refreshPanels: () => this.refreshPanels(),
+    }, showHidden);
   }
 
   /**
