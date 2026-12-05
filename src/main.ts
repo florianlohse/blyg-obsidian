@@ -8,10 +8,11 @@ import { createDataUpdater } from "./app/dataUpdater";
 import { createDataWatch } from "./app/dataWatch";
 import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
-import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile"; import { createReaderReply } from "./app/readerReply";
+import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile"; import { createReaderReply } from "./app/readerReply"; import { insertStudioLink, insertStudioQuote, type StudioInsertDeps } from "./app/studioInsert";
+import { replyToItem as replyToItemFlow, makeActiveThreadAReply as makeThreadAReplyFlow, type ReplyCommandDeps } from "./app/replyCommands";
 import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
-import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, quoteBlockOf, renamedForThread, replyBody, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
+import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, renamedForThread, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
 import { localKind } from "./core/blyg";
 import { isBlygId } from "./core/ids";
 import { routeFor } from "./core/routes";
@@ -29,7 +30,7 @@ import type { ContractVerdict } from "./studio/version";
 import { createPendingDrafts, type PendingDrafts } from "./studio/pending";
 import { createLiveCache } from "./studio/live";
 import { wholeRefOf as wholeRefFor } from "./app/ownRef";
-import { vaultPicks, writtenRef, type StudioPick, type StudioVaultNote } from "./studio/picker";
+import { vaultPicks, type StudioPick, type StudioVaultNote } from "./studio/picker";
 import { actionsUrlOf } from "./github/deployStatus";
 import { createGithubHttp } from "./platform/http";
 import { obsidianKeychain, obsidianNotifier, systemClock, webRandom, windowTimers } from "./platform/obsidianPorts";
@@ -564,57 +565,37 @@ export default class BlygPlugin extends Plugin {
    * property `blyg_stub_of`; publishing sends the reply link with the text.
    */
   private async replyToItem(): Promise<void> {
-    if (!studioAddress(this.settings.studio) || !this.settings.routes.some((r) => r.mode === "studio")) {
-      new Notice(TM.replyNeedsStudio, 8000);
-      return;
-    }
-    const picked = await this.chooseStudioItem(this.app.workspace.getActiveFile(), "Search words or paste a post link…");
-    if (!picked) return;
-    const target = await runStudioReplyTarget(this.env(), picked);
-    if (!target.ok) {
-      new Notice(target.message, 10000);
-      return;
-    }
-    const quote = picked.quotable === false ? "" : replyBody(this.wholeRefOf(picked, ""));
-    await this.createNote("thread", quote, target.target);
+    await replyToItemFlow(this.replyCommandDeps());
   }
 
   /** "Make this thread a reply": the open, unpublished thread names the item it answers. The text is not touched. */
   private async makeActiveThreadAReply(): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    const address = studioAddress(this.settings.studio);
-    if (!file || file.extension !== "md" || !address || routeFor(this.settings.routes, file.path)?.mode !== "studio") {
-      new Notice(TM.replyNeedsStudio, 8000);
-      return;
-    }
-    const note = noteRefOf(file);
+    await makeThreadAReplyFlow(this.replyCommandDeps());
+  }
+
+  /** The ports the two reply commands work through (app/replyCommands.ts). */
+  private replyCommandDeps(): ReplyCommandDeps<TFile> {
     const vault = obsidianVault(this.app);
-    if (vault.frontmatterValue(note, "blyg_kind") !== "thread") {
-      new Notice(TM.replyNeedsThread, 8000);
-      return;
-    }
-    const record = readStudioRecord(vault, note, address.origin);
-    if (record.kind === "this" && (record.version ?? 0) > 0) {
-      new Notice(TM.replyPublished, 10000);
-      return;
-    }
-    const picked = await this.chooseStudioItem(file, "Search words or paste a post link…");
-    if (!picked) return;
-    const target = await runStudioReplyTarget(this.env(), picked);
-    if (!target.ok) {
-      new Notice(target.message, 10000);
-      return;
-    }
-    try {
-      await vault.updateFrontmatter(note, (fm) => {
-        fm[STUB_KEY] = stubProperty(target.target);
-      });
-      new Notice(TM.replyMarked(stubLabel(target.target)), 10000);
-    } catch (err) {
-      this.logger().warn(`writing blyg_stub_of failed: ${err instanceof Error ? err.message : String(err)}`);
-      new Notice(TM.replyWriteFailed, 8000);
-    }
-    this.refreshPanels();
+    return {
+      hasStudio: () => studioAddress(this.settings.studio) !== null,
+      hasStudioRoute: () => this.settings.routes.some((r) => r.mode === "studio"),
+      inStudioRoute: (file) => routeFor(this.settings.routes, file.path)?.mode === "studio",
+      activeFile: () => this.app.workspace.getActiveFile(),
+      kindOf: (file) => vault.frontmatterValue(noteRefOf(file), "blyg_kind"),
+      isPublished: (file) => {
+        const address = studioAddress(this.settings.studio);
+        const record = address ? readStudioRecord(vault, noteRefOf(file), address.origin) : null;
+        return record !== null && record.kind === "this" && (record.version ?? 0) > 0;
+      },
+      choose: (file) => this.chooseStudioItem(file, "Search words or paste a post link…"),
+      target: (pick) => runStudioReplyTarget(this.env(), pick),
+      wholeRef: (pick) => this.wholeRefOf(pick, ""),
+      createThread: (body, target) => this.createNote("thread", body, target),
+      writeTarget: (file, target) => vault.updateFrontmatter(noteRefOf(file), (fm) => { fm[STUB_KEY] = stubProperty(target); }),
+      notify: (text, ms) => void new Notice(text, ms),
+      warn: (line) => this.logger().warn(line),
+      refreshPanels: () => this.refreshPanels(),
+    };
   }
 
   /** Creating notes for the import. Names compare ignoring case, as the iOS and macOS file systems do. */
@@ -1261,7 +1242,7 @@ export default class BlygPlugin extends Plugin {
       return;
     }
     if (mode === "studio") {
-      await this.insertStudioLink(editor, file);
+      await insertStudioLink(this.studioInsertDeps(editor, file), file.path);
       return;
     }
     const candidates = await this.pickerCandidates(file.path);
@@ -1292,7 +1273,7 @@ export default class BlygPlugin extends Plugin {
       return;
     }
     if (mode === "studio") {
-      await this.insertStudioQuote(editor, file);
+      await insertStudioQuote(this.studioInsertDeps(editor, file), file.path);
       return;
     }
 
@@ -1405,45 +1386,19 @@ export default class BlygPlugin extends Plugin {
     );
   }
 
-  /** "Insert link" in a Studio folder: `[[Name]]` for a note of the vault, `[[id | label]]` for any other item the Studio knows. */
-  private async insertStudioLink(editor: Editor, file: TFile): Promise<void> {
-    const picked = await this.chooseStudioItem(file, "Search words or paste a post link…");
-    if (!picked) return;
-    if (picked.quotable === false) {
-      new Notice(M.stubCannotQuote, 10000);
-      return;
-    }
-    editor.replaceSelection(`[[${this.wholeRefOf(picked, file.path)}]]`);
-    new Notice(TM.studioLinkInserted, 5000);
-  }
-
-  /** "Insert quote" in a Studio folder: the whole item or a passage of what readers see, from your own items or a blyg you read. */
-  private async insertStudioQuote(editor: Editor, file: TFile): Promise<void> {
-    const picked = await this.chooseStudioItem(file, "Search words or paste a post link…");
-    if (!picked) return;
-    if (picked.quotable === false) {
-      new Notice(M.stubCannotQuote, 10000);
-      return;
-    }
-    new Notice(TM.reading, 3000);
-    const quotable = await runStudioQuotable(this.env(), picked);
-    if (!quotable.ok) {
-      this.show(quotable.outcome);
-      return;
-    }
-    const choice = await promptForQuote(this.app, quotable);
-    if (!choice) return;
-    if (choice === "link") {
-      editor.replaceSelection(`[[${this.wholeRefOf(picked, file.path)}]]`);
-      new Notice(TM.studioLinkInserted, 5000);
-      return;
-    }
-    const block = quoteBlockOf(choice.kind === "whole" ? this.wholeRefOf(picked, file.path) : writtenRef(picked, picked.path ? this.linkTextOf({ path: picked.path }, file.path) : ""), choice);
-    if (!block.ok) {
-      new Notice(block.reason === "cannot" ? TM.cannotQuote : TM.selectFirst, 8000);
-      return;
-    }
-    this.putBlock(editor, block.text, choice);
+  /** The ports "Insert link" and "Insert quote" in a Studio folder work through (app/studioInsert.ts). */
+  private studioInsertDeps(editor: Editor, file: TFile): StudioInsertDeps {
+    return {
+      choose: () => this.chooseStudioItem(file, "Search words or paste a post link…"),
+      quotable: (pick) => runStudioQuotable(this.env(), pick),
+      choosePassage: (quotable) => promptForQuote(this.app, quotable),
+      wholeRef: (pick, from) => this.wholeRefOf(pick, from),
+      linkText: (path, from) => this.linkTextOf({ path }, from),
+      replaceSelection: (text) => editor.replaceSelection(text),
+      putBlock: (block, choice) => this.putBlock(editor, block, choice),
+      notify: (text, ms) => void new Notice(text, ms),
+      show: (outcome) => this.show(outcome),
+    };
   }
 
   private async toggleTarget(): Promise<void> {
