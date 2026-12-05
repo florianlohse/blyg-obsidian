@@ -2,7 +2,6 @@
 // order Next / Previous walk (the feed's, or a story's), what Back returns to, and what the counter says. It is persisted (settings `readerPane.mode`) so the reader opens in
 // the mode it was left in. Module state, set up by the Daily's registration only when its feature is on: with it off there is only the Feed and no switch is drawn.
 import type { WorkspaceLeaf } from "obsidian";
-import { clearVisitFilter } from "./readerVisitFilter";
 
 export type ReaderMode = "feed" | "digest";
 /** The two views' types (src/ui/ReaderView.ts, src/ui/DigestView.ts; tests/digest/dg8b.test.ts pins them). */
@@ -27,7 +26,6 @@ export function useReaderMode(s: ModeStore | null, openDigest: (() => Promise<vo
 export const readerMode = (): ReaderMode => (store ? current : "feed");
 export const digestAvailable = (): boolean => store !== null;
 export function setReaderMode(mode: ReaderMode): void {
-  if (mode === "digest") clearVisitFilter(); // a Feed visit (the Digest's "Open in Feed") ends when the reader goes back to the Digest
   if (!store || mode === current) return;
   current = mode;
   store.set(mode);
