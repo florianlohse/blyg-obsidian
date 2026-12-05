@@ -48,12 +48,11 @@ import { BLYG_PANEL_VIEW, BlygPanelView, type PanelHost } from "./ui/BlygPanelVi
 import { promptForItem, promptForQuote } from "./ui/QuotePicker";
 import { promptForStudioItem } from "./ui/StudioPicker"; import { RecentViews } from "./studio/recentStore";
 import { isEmptySettingsData, readMirror } from "./settings/mirror";
-import type { StudioListedItem } from "./studio/types";
 import { replyPreviewExtension } from "./editor/replyPreviewExtension";
 import { previewOfPost, resolvePreview, type PreviewResult } from "./studio/previewResolver";
 import { drawPreview, type PreviewDeps } from "./ui/replyPreview";
-import { limiter, postFromPeek, postOfMention } from "./ui/readerMentions";
-import { parseReaderCache, readerCacheOf } from "./ui/readerCache"; import { ownPostOfItem } from "./ui/readerOwnPost";
+import { limiter } from "./ui/readerMentions"; import { createReaderLookups } from "./app/readerLookups";
+import { parseReaderCache, readerCacheOf } from "./ui/readerCache";
 import { registerFeatureEntries } from "./features/register"; import { createFeatures } from "./features/registry";
 import { reopenInLastMode } from "./ui/readerMode"; import { BLYG_READER_VIEW, BlygReaderView, excerptOf, type ReaderHost } from "./ui/ReaderView"; import { createMarginalia } from "./marginalia/wire";
 import { createReaderService } from "./app/readerService"; import { createShelf } from "./app/shelfService"; import { createReaderWrites } from "./app/readerWrites";
@@ -926,7 +925,7 @@ export default class BlygPlugin extends Plugin {
   }
 
   /** The owner's own items, kept for a few minutes for the replies chip of the reader. */
-  private readerMine: { at: number; items: StudioListedItem[] } | null = null;
+  private readonly readerLookups = createReaderLookups({ build: () => buildStudio(this.env()), now: () => Date.now(), openWeb: (url) => void window.open(url, "_blank") });
 
   /** What a note's `![[id | label]]` points at, asked of the Studio once and kept for a few minutes in memory (never in the vault). A found item is kept by its id alone. */
   private readonly previewCache = new Map<string, { at: number; value: PreviewResult }>();
@@ -1068,77 +1067,13 @@ export default class BlygPlugin extends Plugin {
         }
         await this.createNote("thread", pick.quotable === false ? "" : replyBody(this.wholeRefOf(pick, "")), target.target);
       },
-      isImported: async (post) => {
-        if (post.subscriptionId === "") return false;
-        const built = buildStudio(this.env());
-        if (!built.ok) return null;
-        try {
-          const got = await built.studio.client.getImported(post.subscriptionId, post.remoteId);
-          if (got.kind === "ok") return true;
-          return got.kind === "not-found" ? false : null;
-        } catch {
-          return null;
-        }
-      },
-      resyncBlyg: async (post) => {
-        const built = buildStudio(this.env());
-        if (!built.ok) return { ok: false, message: built.message };
-        try {
-          const done = await built.studio.client.resyncSubscription(post.subscriptionId);
-          if (done.kind === "ok") return { ok: true };
-          if (done.kind === "forbidden") return { ok: false, message: "Your token cannot ask the Studio to fetch a blyg. It needs the permission “owner:manage”: make a new token with every permission." };
-          return { ok: false, message: "message" in done ? done.message : "The Studio could not be asked to fetch this blyg." };
-        } catch {
-          return { ok: false, message: "The Studio could not be reached." };
-        }
-      },
-      mentionPost: async (m, posts) => {
-        const known = postOfMention(posts, m);
-        if (known) return known;
-        if (!m.sourceOrigin || !m.sourceId) return null;
-        const built = buildStudio(this.env());
-        if (!built.ok) return null;
-        const got = await built.studio.client.peekItem(m.sourceOrigin, m.sourceId);
-        return got.kind === "ok" ? postFromPeek(m, got.value) : null;
-      },
-      myItems: async (mode) => {
-        if (mode !== "fresh" && this.readerMine) return this.readerMine.items; if (mode === "cached") return []; // kept for the session: only Refresh reads it again
-        const built = buildStudio(this.env());
-        if (!built.ok) return [];
-        const got = await built.studio.client.listItems();
-        const items = got.kind === "ok" ? got.value.items : [];
-        if (got.kind === "ok") this.readerMine = { at: Date.now(), items };
-        return items;
-      },
+      ...this.readerLookups, // the reader's one-off Studio questions (app/readerLookups.ts)
       openOwnItem: async (itemId) => {
         const file = this.app.vault.getMarkdownFiles().find((f) => this.app.metadataCache.getFileCache(f)?.frontmatter?.blyg_id === itemId);
         if (!file) return false;
         const open = this.app.workspace.getLeavesOfType("markdown").find((l) => (l.view as { file?: { path: string } }).file?.path === file.path); // the leaf that holds it already: no second tab
         if (open) { await this.app.workspace.revealLeaf(open); this.app.workspace.setActiveLeaf(open, { focus: true }); } else await this.app.workspace.getLeaf("tab").openFile(file);
         return true;
-      },
-      openQuotedItem: async (origin, itemId) => {
-        const built = buildStudio(this.env());
-        if (!built.ok) return false;
-        const got = await built.studio.client.peekItem(origin, itemId);
-        if (got.kind !== "ok" || !/^https?:\/\//i.test(got.value.url)) return false;
-        window.open(got.value.url, "_blank");
-        return true;
-      },
-      ownPost: async (itemId) => {
-        const built = buildStudio(this.env()); const got = built.ok ? await built.studio.client.getItem(itemId) : null;
-        return got?.kind === "ok" ? ownPostOfItem(got.value) : null;
-      },
-      ownExcerpt: async (itemId) => {
-        // The owner's items were listed already (the reader asks for them when it opens), working copy included: no request per mention.
-        const listed = this.readerMine?.items.find((i) => i.id === itemId);
-        if (listed && listed.contentMd.trim() !== "") return excerptOf(`<p>${listed.contentMd.replace(/[<>&]/g, " ")}</p>`, 90) || null;
-        const built = buildStudio(this.env());
-        if (!built.ok) return null;
-        const got = await built.studio.client.getItem(itemId);
-        if (got.kind !== "ok") return null;
-        const text = got.value.published?.contentHtml ? excerptOf(got.value.published.contentHtml, 90) : excerptOf(`<p>${got.value.contentMd.replace(/[<>&]/g, " ")}</p>`, 90);
-        return text || null;
       },
       hideMention: (m) => this.writes.hideMention(m),
       markRead: (post) => this.writes.mark(post, true),

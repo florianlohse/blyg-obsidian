@@ -9,7 +9,8 @@ import { drawMenuButton, drawMenuPanel, sortValue, type FeedMenu } from "./reade
 import { ItemView, sanitizeHTMLToDom, setIcon, type WorkspaceLeaf } from "obsidian";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import { quickPost } from "./quickMenu";
-import { plainText, renderForeign, type ImageMode } from "./defang"; import { routeOwnLinks } from "./readerOwnLinks";
+import { renderForeign, type ImageMode } from "./defang"; import { excerptOf } from "./readerExcerpt";
+export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
 import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
 import { ReturnPoint, whenIdle } from "./readerExtras";
@@ -118,12 +119,6 @@ export interface ReaderHost extends FollowHost, ShelfHost {
   checkForNew(force: boolean): Promise<{ asked: true; polling: number } | { asked: false; reason?: string }>;
   /** The Studio's change counters, or null when they cannot be read. The reading counter moves when the list does; the subscriptions counter when a blyg has been fetched. */
   changeMarks(): Promise<ChangeMarks | null>;
-}
-
-/** The first words of a post, as plain text. Read from the string, never from an element: a list of posts must not request a single image. */
-export function excerptOf(html: string, max = 140): string {
-  const text = plainText(html);
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 const keyOf = (p: ReadingPost): string => `${p.subscriptionId}/${p.remoteId}`;
