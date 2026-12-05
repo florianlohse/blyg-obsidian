@@ -1087,8 +1087,11 @@ body button.blyg-menurow[disabled] { opacity: 0.6; cursor: default; }
 }
 
 /* HK3 Marginalia: the Reception section at the end of a note (editor block widget). */
-.blyg-reception-widget { margin: var(--size-4-8) 0 var(--size-4-2); user-select: text; }
-.blyg-reception-section { padding-top: var(--size-4-3); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-medium); }
+/* Room above the divider and below the section are set here (tune: --blyg-reception-gap-top, --blyg-reception-gap-bottom). Padding, not margin: an editor block widget is measured with its padding, and a margin on it can collapse into the note's last line. With nothing received the section ends close under its one line, so Linked mentions follows without a wide blank. */
+.blyg-reception-widget { padding: var(--blyg-reception-gap-top, var(--size-4-12, 48px)) 0 0; user-select: text; }
+.blyg-reception-section { padding: var(--size-4-3) 0 var(--blyg-reception-gap-bottom, var(--size-4-2)); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-medium); }
+.blyg-reception-section.is-empty { padding-bottom: 0; }
+.blyg-reception-section.is-empty .blyg-reception-note { margin: 0; }
 .blyg-reception-title { font-weight: var(--nav-item-weight, var(--font-normal)); font-size: var(--nav-item-size, var(--font-ui-small)); color: var(--nav-item-color, var(--text-muted)); } /* G: the same style as the "Linked mentions" heading (Obsidian's own navigation-item variables) */
 .blyg-reception-group { margin-top: var(--size-4-3); color: var(--text-muted); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; }
 .blyg-reception-section .blyg-reception-open { min-height: var(--input-height); }

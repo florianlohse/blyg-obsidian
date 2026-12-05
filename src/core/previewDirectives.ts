@@ -1,7 +1,9 @@
 // S15: which lines of a note are quote directives for the reply preview (pure; see ui/replyPreview.ts for the drawing).
 /** The id alphabet (Crockford base32 minus i, l, o, u): exactly what an item id is made of (core/thread.ts). */
 const ID = "[0-9a-hjkmnp-tv-z]{26}";
-const LINE = new RegExp(`^ {0,3}!\\[\\[(${ID})(?:[ \\t]*\\|([^\\]\\n]*))?\\]\\][ \\t]*$`);
+// A label is everything after the pipe up to the first `]]` (spec 0.4 §10.1): a pipe, a `[` or a single `]` belong to it.
+const LABEL = "(?:(?!\\]\\])[^\\n])*?";
+const LINE = new RegExp(`^ {0,3}!\\[\\[(${ID})(?:[ \\t]*\\|(${LABEL}))?\\]\\][ \\t]*$`);
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 export interface FoundDirective {

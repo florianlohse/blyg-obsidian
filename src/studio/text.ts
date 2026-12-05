@@ -91,6 +91,15 @@ export function cleanLabel(text: string, max = 100): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
+/**
+ * An author's label as the wire carries it (spec 0.4 §10.1: "everything after that pipe up to `]]`, so a label may itself contain a pipe"): the words as written, line breaks and runs of
+ * spaces flattened, a `]]` spelled `] ]` as the Studio does, one line of reasonable length. Bars and single brackets stay. (A label the plugin makes up itself, from a post's words, stays `cleanLabel`.)
+ */
+export function authoredLabel(text: string, max = 100): string {
+  const flat = text.replace(/[\n\r]/g, " ").replace(/\s+/g, " ").replace(/\](?=\])/g, "] ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+}
+
 function lookupName(target: string, embed: boolean, ctx: DraftContext): Lookup {
   const resolved = ctx.vault.resolveLink(target, ctx.fromPath);
   if (!resolved || resolved.extension !== "md") return { kind: "leave" };
@@ -152,7 +161,7 @@ export function translateStudioNames(contentMd: string, ctx: DraftContext): { te
         problems.push(`${where}: ${found.message}`);
         continue;
       }
-      const alias = cleanLabel(m[2] ?? "");
+      const alias = authoredLabel(m[2] ?? "");
       out += line.slice(from, at) + (alias === "" ? `[[${found.id}]]` : `[[${found.id} | ${alias}]]`);
       from = at + m[0].length;
       count++;
@@ -238,7 +247,7 @@ export function scanStudioQuotes(contentMd: string): { quotes: StudioQuote[]; li
       run.push((lines[j] ?? "").replace(/^\s*>\s?/, ""));
       j++;
     }
-    const label = cleanLabel(m[2] ?? "");
+    const label = authoredLabel(m[2] ?? "");
     quotes.push({ id: m[1] ?? "", quoteMd: run.length > 0 ? run.join("\n") : null, line: i + 1, label: label === "" ? null : label });
     for (let k = i; k < j; k++) taken.add(k);
     i = j - 1;

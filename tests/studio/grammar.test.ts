@@ -27,8 +27,8 @@ describe(`bracket grammar, as ${fixture.studio} reads it`, () => {
 
   it("a label may hold a single bracket or a pipe, but never ]], and is trimmed", () => {
     const id = "7c9wk2n4h6q1x8v0z3m5rjy2ke";
-    // the label is the author's words up to the first ]]; what the plugin shows is cleaned of brackets and bars
-    expect(scanStudioQuotes(`![[${id}   |   a ] b | c  ]]`).quotes[0]?.label).toBe(cleanLabel("a ] b | c"));
+    // the label is the author's words up to the first ]]; the plugin shows them as written (bars and single brackets stay, see label-pipes.test.ts); the labels it makes up itself are cleaned
+    expect(scanStudioQuotes(`![[${id}   |   a ] b | c  ]]`).quotes[0]?.label).toBe("a ] b | c");
     expect(cleanLabel("a ] b | c")).toBe("a b c");
     expect(scanStudioQuotes(`![[${id} | cut]] here]]`).quotes).toEqual([]);
     expect(scanStudioQuotes(`![[${id} |]]`).quotes[0]?.label).toBeNull();

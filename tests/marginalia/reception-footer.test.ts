@@ -16,10 +16,25 @@ describe("note footer reception (#334)", () => {
     expect(receptionTitle(populated)).toBe("BLYG reception (2)");
     expect(receptionTitle({ ...populated, incomplete: true })).toBe("BLYG reception (2+)");
   });
-  it("has more room above the divider and a smaller gap below than before", () => {
-    const m = /margin:\s*var\(--size-4-(\d+)\) 0 var\(--size-4-(\d+)\)/.exec(rule(".blyg-reception-widget"));
-    expect(m).not.toBeNull();
-    expect(Number(m![1])).toBeGreaterThanOrEqual(8); // top: at least 32px (was 16px)
-    expect(Number(m![2])).toBeLessThanOrEqual(4); // bottom: at most 16px (was 32px)
+  it("has more room above the divider (48px, was 32px) and a small gap below, as padding (a block widget's margin is not reliable)", () => {
+    const r = rule(".blyg-reception-widget");
+    const top = /padding:\s*var\(--blyg-reception-gap-top, var\(--size-4-12, (\d+)px\)\) 0 0/.exec(r);
+    expect(top).not.toBeNull();
+    expect(Number(top?.[1])).toBeGreaterThanOrEqual(48); // top: at least 48px
+    expect(r).not.toMatch(/margin/);
+    const bottom = /padding:[^;]*var\(--blyg-reception-gap-bottom, var\(--size-4-(\d+)\)\)/.exec(rule(".blyg-reception-section"));
+    expect(Number(bottom?.[1])).toBeLessThanOrEqual(2); // below the section: at most 8px
+  });
+  it("with nothing received the section is marked compact and keeps no bottom padding or note margin", async () => {
+    expect(rule(".blyg-reception-section.is-empty")).toMatch(/padding-bottom:\s*0/);
+    expect(rule(".blyg-reception-section.is-empty .blyg-reception-note")).toMatch(/margin:\s*0/);
+    const added: string[] = [];
+    const el = { addClass: (c: string) => void added.push(c), createDiv: () => el };
+    const { drawReceptionSection } = await import("../../src/ui/receptionBottom");
+    drawReceptionSection({ createDiv: () => el } as unknown as HTMLElement, empty, 0);
+    expect(added).toEqual(["is-empty"]);
+    added.length = 0;
+    drawReceptionSection({ createDiv: () => ({ ...el, createDiv: () => ({ ...el, createDiv: () => el }) }) } as unknown as HTMLElement, { ...empty, status: "loading" }, 0);
+    expect(added).toEqual([]); // loading or failed: not marked
   });
 });
