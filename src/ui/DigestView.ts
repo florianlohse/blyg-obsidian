@@ -42,6 +42,8 @@ import type { ShelfFacade, ShelfResult } from "../app/shelfService";
 import { drawGlyph, drawPostStatus, drawStatusMark } from "./readMark";
 import { drawSaving } from "./savingLine";
 import type { ReaderFont } from "./readerFonts";
+import { drawPhoto, type PhotoCounts, type PhotoSize, type PhotoSource } from "./digestPhoto";
+import { photosOf } from "../digest/photos";
 
 export const BLYG_DAILY_VIEW = "blyg-daily";
 
@@ -64,6 +66,8 @@ export interface DigestHost {
   history?(): Promise<{ editions: PastEdition[]; capped: boolean }>;
   /** The reader's font setting; the digest's type follows it. */
   font(): ReaderFont;
+  /** The Daily's thumbnails (ui/digestPhoto.ts): the setting "Pictures in the Daily" and the owner's Studio origin. Absent: no thumbnails, as before. */
+  photos?: PhotoSource;
   /** Open a post in the reader, in this leaf, like a feed card; the reader's Back returns to the digest. `order`: every post of the page, top to bottom (what Next and Previous walk). */
   openPost(post: ReadingPost, leaf: WorkspaceLeaf, order?: readonly ReadingPost[]): Promise<void>;
   /** Show the reader's feed in this leaf. */
@@ -188,6 +192,9 @@ export class BlygDailyView extends ItemView {
   private refreshed = false;
   /** The note of an edition page with no posts, kept so a Refresh can change what it says in place. */
   private emptyEl: HTMLElement | null = null;
+  /** How many thumbnails this page drew, loading or waiting for a tap (the report's I9 line). */
+  private photoCounts: PhotoCounts = { loading: 0, waiting: 0 };
+
   constructor(leaf: WorkspaceLeaf, private readonly host: DigestHost) {
     super(leaf);
   }
@@ -339,6 +346,7 @@ export class BlygDailyView extends ItemView {
       stories: (m ? storiesOf(m) : []).map((c, i) => ({ id: c.id ?? "", held: c.posts.length, heldIds: c.posts.map((p) => p.remoteId), fresh: this.written[i]?.fresh?.length ?? 0, written: this.written[i] != null, headline: this.written[i]?.headline ?? "", section: secOf(i) })),
       singles: m?.mixed.length ?? 0,
       catchAllHeadings: this.toc.filter((t) => t.name === CATCH_ALL).length,
+      ...(this.host.photos ? { photos: { mode: this.host.photos.mode(), ...this.photoCounts } } : {}),
       imageOnly: { singles: (m?.mixed ?? []).filter(isImageOnly).length, inStories: (m ? storiesOf(m) : []).reduce((k, c) => k + c.posts.filter(isImageOnly).length, 0) },
       letters: m?.letters.length ?? 0,
       corrections: m?.corrections.length ?? 0,
@@ -561,6 +569,7 @@ export class BlygDailyView extends ItemView {
     this.sectionEls = new Map();
     this.toc = [];
     this.readPainters = [];
+    this.photoCounts = { loading: 0, waiting: 0 };
     this.savedPainters = [];
     this.order = [];
     this.refreshBtns = [];
@@ -687,6 +696,14 @@ export class BlygDailyView extends ItemView {
   }
 
   /** A single post: its content line in bold (the AI line's topic, else its first sentence), "by <Author>" in italics under it, and a small "Mark read". A tap on the row opens it in the reader; Back returns here. */
+  /** A thumbnail of the first picture of `posts` (a story: its posts in order, the badge counts all their pictures). false when the Daily has none to draw or the setting source is absent. */
+  private photo(into: HTMLElement, posts: readonly ReadingPost[], size: PhotoSize): boolean {
+    const src = this.host.photos;
+    if (!src) return false;
+    const origin = src.origin();
+    return drawPhoto(into, posts.flatMap((q) => photosOf(q, origin)), size, src.mode(), this.photoCounts) !== null;
+  }
+
   private drawSingle(into: HTMLElement, p: ReadingPost, line?: string): void {
     this.seen(p);
     const row = into.createDiv({ cls: `blyg-daily-row blyg-story-mixed${this.added.has(p.remoteId) ? " blyg-is-new" : ""}` });
@@ -702,6 +719,10 @@ export class BlygDailyView extends ItemView {
     keepSavedMark(by ?? lineBtn, p, this.host.shelf, this.savedPainters); // the saved mark, before the line that names the author
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
+    if (this.photo(row, [p], "row") && isImageOnly(p) && by) {
+      by.textContent = `Photo: ${authorOf(p)}`; // a post of pictures only: the credit line (mockup 2026-12-05, version ii), right-aligned, small capitals
+      by.addClass("blyg-photo-credit");
+    }
     const slot = row.createDiv({ cls: "blyg-story-markslot" });
     this.paintRead(row, slot, [p]);
   }
@@ -766,6 +787,7 @@ export class BlygDailyView extends ItemView {
     keepSavedMark(who, p, this.host.shelf, this.savedPainters);
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
+    this.photo(row, [p], "row");
     this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]);
   }
 
@@ -932,6 +954,7 @@ export class BlygDailyView extends ItemView {
 
   private drawCluster(into: HTMLElement, c: Cluster, ai: Written | null): void {
     const card = into.createDiv({ cls: "blyg-daily-cluster blyg-story" });
+    if (this.photo(card, c.posts, "lead")) card.addClass("blyg-has-photo"); // the story's thumbnail, at the right of its headline (first child: the stylesheet puts it there)
     const blygs = new Set(c.posts.map((p) => p.subscriptionTitle || p.origin || "")).size;
     const title = card.createEl("button", { cls: `blyg-daily-link blyg-daily-headline blyg-story-headline blyg-story-font-${this.host.font()}`, text: ai ? ai.headline : c.headline });
     // Generated text: put on the page as text only (never HTML). The "Written by" label is once, under the front page.

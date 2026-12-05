@@ -60,6 +60,12 @@ describe("digestChecks", () => {
     expect(c.get("I1-lines")).toMatchObject({ verdict: "fail", detail: "checked=1 missing=1 ids=x1" });
   });
 
+  it("2e. I9-photos: an observation with the setting and two counts; 'not recorded' when the host draws no thumbnails", () => {
+    const l = list(["m1a"]);
+    expect(run({ ...page([], l), photos: { mode: "always", loading: 5, waiting: 0 } }, null, l).get("I9-photos")).toEqual({ id: "I9-photos", verdict: "n/a", detail: "mode=always loading=5 waiting=0" });
+    expect(run({ ...page([], l), photos: { mode: "click", loading: 1, waiting: 4 } }, null, l).get("I9-photos")?.detail).toBe("mode=click loading=1 waiting=4");
+    expect(run(page([], l), null, l).get("I9-photos")?.detail).toBe("not recorded");
+  });
   it("2d. I8-images: an observation with counts only; 'not recorded' on an older fixture", () => {
     const l = list([]);
     expect(run({ ...page([], l), imageOnly: { singles: 2, inStories: 3 } }, null, l).get("I8-images")).toEqual({ id: "I8-images", verdict: "n/a", detail: "singles=2 in_stories=3" });
@@ -184,7 +190,7 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "W-runs", "W-key"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
   });
 

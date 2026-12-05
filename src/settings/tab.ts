@@ -394,6 +394,12 @@ export class BlygSettingTab extends PluginSettingTab {
           control: { type: "dropdown", key: "readerPane.images", options: { click: "Load on tap", always: "Always load" } },
         },
         {
+          name: "Pictures in the Daily",
+          desc: "The Daily shows a small grayscale thumbnail for a post that carries a picture. “Load automatically” fetches it from the author's server as the row appears, which tells that server that you opened the Daily, and when. “Load on tap” shows a placeholder and loads a picture only when you tap it. A picture from your own Studio loads either way. The reader's own setting above is separate.",
+          aliases: ["daily", "digest", "thumbnails", "images", "privacy", "tracking"],
+          control: { type: "dropdown", key: "readerPane.dailyImages", options: { always: "Load automatically", click: "Load on tap" } },
+        },
+        {
           name: "Font in the reader",
           desc: "The font of the items you read in the reader's text view (not of the buttons and lists, and not how your own blyg looks). “As Obsidian has it” leaves the text view in Obsidian's. The others are fonts your device already has; none is downloaded.",
           aliases: ["reader", "typeface", "serif", "reading font"],
