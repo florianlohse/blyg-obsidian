@@ -1,7 +1,8 @@
 import { debounce, MarkdownView, normalizePath, Notice, Plugin, type Editor, type TAbstractFile, type TFile, type WorkspaceLeaf } from "obsidian";
 import { activeBranch, activeChannel, describeTarget } from "./app/publishSettings";
 import { buildImportDeps, runStudioLookup, runStudioReplyTarget, runStudioHoppers, runTakeHoppers, runDeleteDraft, runFetchQuotable, runPublish, runPull, runRepost, runStudioFacts, runStudioQuotable, runStudioSearch, runStudioWarnings, runWithdraw, type AppEnv, buildStudio } from "./app/run";
-import { watchCommit } from "./app/deploy";
+import { watchCommit, type WatchedCommit } from "./app/deploy";
+import { watchDeploy } from "./app/deployWatch";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
@@ -633,48 +634,15 @@ export default class BlygPlugin extends Plugin {
     void this.watch(this.lastCommit);
   }
 
-  private async watch(commit: { branch: string; sha: string; version?: number; path?: string }, opts: { firstDelayMs?: number } = {}): Promise<void> {
-    if (this.settings.github.watchDeploy) {
-      this.deploys.set(commit.path, {
-        phase: "watching",
-        branch: commit.branch,
-        ...(commit.version !== undefined ? { version: commit.version } : {}),
-        ...(commit.path !== undefined ? { path: commit.path } : {}),
-      });
-      this.refreshPanels();
-    }
-    const record = await watchCommit(
-      {
-        settings: this.settings,
-        keychain: obsidianKeychain(this.app),
-        http: this.http(),
-        timers: windowTimers,
-        clock: systemClock,
-        logger: this.logger(),
-        shouldStop: () => this.unloading,
-      },
-      commit,
-      opts,
-    );
-    if (!record) {
-      this.deploys.forget(commit.path);
-      this.refreshPanels();
-      return;
-    }
-    this.deploys.set(commit.path, {
-      phase: "done",
-      branch: record.branch,
-      ...(record.version !== undefined ? { version: record.version } : {}),
-      ...(record.path !== undefined ? { path: record.path } : {}),
-      kind: record.report.result.kind,
-      text: record.report.text,
-      attention: record.report.attention,
-      at: record.at,
-    });
-    this.refreshPanels();
-    // A failure is always a notice (it needs attention). A success is one only when the panel is not on screen to say it:
-    // my reading of "I want it in the panel" (Florian, 2026-10-07), to be confirmed.
-    if (record.report.attention || !this.panelVisible()) obsidianNotifier.notice(record.report.text, record.report.attention ? 30000 : 10000);
+  private async watch(commit: WatchedCommit, opts: { firstDelayMs?: number } = {}): Promise<void> {
+    await watchDeploy({
+      enabled: () => this.settings.github.watchDeploy,
+      memory: this.deploys,
+      watchCommit: (c, o) => watchCommit({ settings: this.settings, keychain: obsidianKeychain(this.app), http: this.http(), timers: windowTimers, clock: systemClock, logger: this.logger(), shouldStop: () => this.unloading }, c, o),
+      panelVisible: () => this.panelVisible(),
+      refreshPanels: () => this.refreshPanels(),
+      notice: (text, ms) => obsidianNotifier.notice(text, ms),
+    }, commit, opts);
   }
 
   // ---- the panel -------------------------------------------------------------------------------------------------
