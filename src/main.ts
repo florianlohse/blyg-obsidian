@@ -3,6 +3,11 @@ import { activeBranch, activeChannel, describeTarget } from "./app/publishSettin
 import { buildImportDeps, runStudioLookup, runStudioReplyTarget, runStudioHoppers, runTakeHoppers, runDeleteDraft, runFetchQuotable, runPublish, runPull, runRepost, runStudioFacts, runStudioQuotable, runStudioSearch, runStudioWarnings, runWithdraw, type AppEnv, buildStudio } from "./app/run";
 import { watchCommit, type WatchedCommit } from "./app/deploy";
 import { watchDeploy } from "./app/deployWatch";
+import { runWrite } from "./app/writeFlow";
+import { stubOriginHint } from "./app/replyStubHint";
+import { createNote as createNoteFlow } from "./app/openNewNote";
+import { insertWebQuote as insertWebQuoteFlow } from "./app/webQuoteInsert";
+import { listRepostedItems as listRepostedItemsFlow } from "./app/repostedList";
 import { insertItemLink as insertItemLinkFlow, insertQuote as insertQuoteFlow, type GithubInsertDeps } from "./app/githubInsert";
 import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow } from "./app/noteCommands";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
@@ -23,10 +28,8 @@ import { routeFor } from "./core/routes";
 import { createPublishedStore, foldOldFile, isOwnFormat, type PublishedStore } from "./app/publishedStore";
 import { checkConnection, formatReport, type ConnectionReport } from "./github/connection";
 import { studioAddress } from "./studio/address";
-import { repostMap, repostMapText } from "./studio/repostMap";
 import { TextModal } from "./ui/TextModal";
 import { openWebQuote } from "./ui/WebQuoteModal";
-import { endOf, planInsert } from "./core/webQuote";
 import { checkStudioConnection } from "./studio/connection";
 import { contractCacheFor } from "./studio/client";
 import type { DigestCache } from "./studio/media";
@@ -66,7 +69,7 @@ import type { ReadingPost } from "./studio/reading";
 import { confirmWithModal } from "./ui/WritePreviewModal";
 import { chooseImports } from "./ui/ImportModal";
 import { chooseHoppers } from "./ui/HopperModal";
-import { STUB_KEY, looksLikeAddress, stubLabel, stubProperty, type StubTarget } from "./studio/stub";
+import { STUB_KEY, looksLikeAddress, stubProperty, type StubTarget } from "./studio/stub";
 import { readStudioRecord } from "./studio/record";
 import { HOPPERS_KEY } from "./studio/hoppers";
 import { readIgnored, updateIgnored } from "./app/importIgnore";
@@ -598,30 +601,17 @@ export default class BlygPlugin extends Plugin {
 
   /** Run one write, show the outcome, and (when something was committed) start watching the site's checks in the background. */
   private async write(action: (env: AppEnv) => Promise<Outcome>): Promise<void> {
-    if (this.writing) {
-      obsidianNotifier.notice("Another publish or withdraw is still in progress. Finish or cancel it first.", 6000);
-      return;
-    }
-    this.writing = true;
-    let outcome: Outcome;
-    try {
-      outcome = await action(this.env());
-    } finally {
-      this.writing = false;
-    }
-    this.show(outcome);
-    this.studioFacts.invalidate(); // a publish, withdraw or repost changed what the Studio holds
-    this.refreshPanels();
-    const sha = outcome.commit?.sha;
-    if (outcome.status !== "committed" || !outcome.commit || !sha) return;
-    this.lastCommit = {
-      branch: outcome.commit.branch,
-      sha,
-      path: outcome.commit.path,
-      ...(outcome.version !== undefined ? { version: outcome.version } : {}),
-    };
-    // Not awaited: the panel's buttons must not stay dead for the minutes a deploy takes.
-    void this.watch(this.lastCommit);
+    await runWrite({
+      busy: () => this.writing,
+      setBusy: (busy) => { this.writing = busy; },
+      env: () => this.env(),
+      show: (outcome) => this.show(outcome),
+      invalidateFacts: () => this.studioFacts.invalidate(),
+      refreshPanels: () => this.refreshPanels(),
+      rememberCommit: (commit) => { this.lastCommit = commit; },
+      watch: (commit) => this.watch(commit),
+      notify: (text, ms) => obsidianNotifier.notice(text, ms),
+    }, action);
   }
 
   private async watch(commit: WatchedCommit, opts: { firstDelayMs?: number } = {}): Promise<void> {
@@ -763,23 +753,10 @@ export default class BlygPlugin extends Plugin {
 
   /** "Insert web quote" (roadmap S20): a plain quote-with-link in the open note. Not a blyg operation: no route, no Studio, no request. */
   private insertWebQuote(): void {
-    const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view || view.getMode() !== "source") {
-      new Notice("Open a note in editing view first. The quote is written into the open note.");
-      return;
-    }
-    const editor = view.editor;
-    const from = editor.getCursor("from");
-    const to = editor.getCursor("to");
-    openWebQuote(this.app, this.settings.webQuote, editor.getSelection(), (block) => {
-      if (this.app.workspace.getActiveViewOfType(MarkdownView) !== view) {
-        new Notice("The open note changed, so nothing was inserted. Your draft is kept.");
-        return false;
-      }
-      const plan = planInsert(editor.getValue().split("\n"), from, to, block);
-      editor.replaceRange(plan.text, plan.from, plan.to);
-      editor.setCursor(endOf(plan.from, plan.text));
-      return true;
+    insertWebQuoteFlow({
+      view: () => { const v = this.app.workspace.getActiveViewOfType(MarkdownView); return v ? { editing: v.getMode() === "source", editor: v.editor, stillOpen: () => this.app.workspace.getActiveViewOfType(MarkdownView) === v } : null; },
+      open: (selection, insert) => openWebQuote(this.app, this.settings.webQuote, selection, insert),
+      notify: (text) => void new Notice(text),
     });
   }
 
@@ -896,7 +873,7 @@ export default class BlygPlugin extends Plugin {
     const hintFor = (path: string | null, id: string): string | null => {
       const file = path === null ? null : this.app.vault.getFileByPath(path);
       const stub = file ? (this.app.metadataCache.getFileCache(file)?.frontmatter?.blyg_stub_of as unknown) : null;
-      return typeof stub === "object" && stub !== null && (stub as { id?: unknown }).id === id && typeof (stub as { origin?: unknown }).origin === "string" ? (stub as { origin: string }).origin : null;
+      return stubOriginHint(stub, id);
     };
     this.registerEditorExtension([replyPreviewExtension(deps, hintFor), ...(this.features.enabled("marginalia") ? [this.marginalia.extension] : [])]); if (this.features.enabled("marginalia")) this.marginalia.registerReading(this);
     // Ask for the item a reply note answers as soon as the note is opened, so its text is there by the time the line is drawn.
@@ -1006,26 +983,21 @@ export default class BlygPlugin extends Plugin {
    * `body` is put after the properties (a thread that starts with a quote of the note it answers).
    */
   private async createNote(kind: "fragment" | "thread", body = "", reply?: StubTarget): Promise<void> {
-    const file = await this.newItemFile.makeFile(kind, body);
-    if (!file) return;
-    if (reply) {
-      try {
-        await obsidianVault(this.app).updateFrontmatter(noteRefOf(file), (fm) => {
-          fm[STUB_KEY] = stubProperty(reply);
-        });
-      } catch (err) {
-        this.logger().warn(`writing blyg_stub_of failed: ${err instanceof Error ? err.message : String(err)}`);
-        new Notice(TM.replyNotWritten, 10000);
-      }
-    }
-    const leaf = this.app.workspace.getLeaf(false);
-    await leaf.openFile(file);
-    if (leaf.view instanceof MarkdownView) {
-      const editor = leaf.view.editor;
-      editor.setCursor({ line: editor.lastLine(), ch: editor.getLine(editor.lastLine()).length });
-      editor.focus();
-    }
-    new Notice(reply ? (body === "" ? TM.replyStartedNoQuote(stubLabel(reply)) : TM.replyStarted(stubLabel(reply))) : kind === "thread" ? TM.created : TM.createdNote, reply ? 10000 : 6000);
+    await createNoteFlow({
+      makeFile: (k, text) => this.newItemFile.makeFile(k, text),
+      writeTarget: (file, target) => obsidianVault(this.app).updateFrontmatter(noteRefOf(file), (fm) => { fm[STUB_KEY] = stubProperty(target); }),
+      open: async (file) => {
+        const leaf = this.app.workspace.getLeaf(false);
+        await leaf.openFile(file);
+        if (leaf.view instanceof MarkdownView) {
+          const editor = leaf.view.editor;
+          editor.setCursor({ line: editor.lastLine(), ch: editor.getLine(editor.lastLine()).length });
+          editor.focus();
+        }
+      },
+      warn: (line) => this.logger().warn(line),
+      notify: (text, ms) => void new Notice(text, ms),
+    }, kind, body, reply);
   }
 
   /**
@@ -1157,28 +1129,13 @@ export default class BlygPlugin extends Plugin {
 
   /** Which old item became which new one (the notes' `blyg_previous`), in a window to copy: what the site's redirect rules need (roadmap S3.1). */
   private listRepostedItems(): void {
-    const address = studioAddress(this.settings.studio);
-    if (!address) {
-      new Notice(TM.noStudioSetUp, 8000);
-      return;
-    }
-    const notes = this.app.vault
-      .getMarkdownFiles()
-      .filter((f) => routeFor(this.settings.routes, f.path)?.mode === "studio")
-      .map((f) => ({ name: f.basename, frontmatter: this.app.metadataCache.getFileCache(f)?.frontmatter ?? {} }));
-    const lines = repostMap(notes, address, this.settings.blyg.origin);
-    if (lines.length === 0) {
-      new Notice(TM.noRepostedNotes, 10000);
-      return;
-    }
-    const noOld = lines.filter((l) => l.oldPage === null).length;
-    new TextModal(
-      this.app,
-      "Reposted items",
-      `${lines.length} note${lines.length === 1 ? "" : "s"} in Studio folders ${lines.length === 1 ? "was" : "were"} reposted${noOld > 0 ? `; ${noOld} without an old address (shown as -)` : ""}. Copy the text and send it where the redirect rules are written.`,
-      repostMapText(lines, address.origin),
-      (ok) => new Notice(ok ? "Copied." : "Could not copy: the text is selected, copy it by hand.", 5000),
-    ).open();
+    listRepostedItemsFlow({
+      address: () => studioAddress(this.settings.studio),
+      oldOrigin: () => this.settings.blyg.origin,
+      studioNotes: () => this.app.vault.getMarkdownFiles().filter((f) => routeFor(this.settings.routes, f.path)?.mode === "studio").map((f) => ({ name: f.basename, frontmatter: this.app.metadataCache.getFileCache(f)?.frontmatter ?? {} })),
+      showText: (title, intro, text, done) => new TextModal(this.app, title, intro, text, done).open(),
+      notify: (text, ms) => void new Notice(text, ms),
+    });
   }
 
   /** The notes of this Studio that are in the vault: written by name, so Obsidian resolves them and follows renames. */
