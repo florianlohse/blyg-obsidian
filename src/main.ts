@@ -8,13 +8,13 @@ import { createDataUpdater } from "./app/dataUpdater";
 import { createDataWatch } from "./app/dataWatch";
 import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
-import { TM } from "./app/threadMessages";
-import { expandTemplate, newItemText, templatePath, type ItemKind, type TemplateProblem } from "./app/itemTemplate";
+import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile";
+import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
-import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, newItemName, pickerCandidates, quoteBlock, quoteBlockOf, renamedForThread, passageFromSelection, replyBody, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
+import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, quoteBlockOf, renamedForThread, passageFromSelection, replyBody, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
 import { localKind } from "./core/blyg";
 import { isBlygId } from "./core/ids";
-import { newItemRoute, routeFor } from "./core/routes";
+import { routeFor } from "./core/routes";
 import { createPublishedStore, foldOldFile, isOwnFormat, type PublishedStore } from "./app/publishedStore";
 import { checkConnection, formatReport, type ConnectionReport } from "./github/connection";
 import { studioAddress } from "./studio/address";
@@ -638,7 +638,7 @@ export default class BlygPlugin extends Plugin {
     const failed = new Set<ItemKind>();
     return async (kind, title) => {
       if (failed.has(kind)) return {};
-      const template = await this.readTemplate(kind, title, new Date());
+      const template = await this.newItemFile.readTemplate(kind, title, new Date());
       if (template === null) failed.add(kind);
       const block = template?.text ? extractFrontmatterBlock(template.text) : null;
       if (block === null) return {};
@@ -925,6 +925,23 @@ export default class BlygPlugin extends Plugin {
   }
 
   /** The owner's own items, kept for a few minutes for the replies chip of the reader. */
+  private readonly newItemFile = createNewItemFile<TFile>({
+    vault: {
+      exists: (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+      folderExists: (path) => this.app.vault.getFolderByPath(path) !== null,
+      createFolder: (path) => this.app.vault.createFolder(path),
+      create: (path, text) => this.app.vault.create(path, text),
+      findTemplate: (path) => this.app.vault.getFileByPath(path) ?? this.app.metadataCache.getFirstLinkpathDest(path, ""),
+      read: (file) => this.app.vault.read(file),
+    },
+    routes: () => this.settings.routes,
+    templates: () => this.settings.templates,
+    activePath: () => this.app.workspace.getActiveFile()?.path ?? null,
+    now: () => new Date(),
+    clock: templateClock,
+    notify: (text, ms) => void new Notice(text, ms),
+    warn: (line) => this.logger().warn(line),
+  });
   private readonly readerLookups = createReaderLookups({ build: () => buildStudio(this.env()), now: () => Date.now(), openWeb: (url) => void window.open(url, "_blank") });
 
   /** What a note's `![[id | label]]` points at, asked of the Studio once and kept for a few minutes in memory (never in the vault). A found item is kept by its id alone. */
@@ -1111,74 +1128,11 @@ export default class BlygPlugin extends Plugin {
   // ---- threads ---------------------------------------------------------------------------------------------------
 
   /**
-   * The template note the settings name for this kind, with its placeholders filled in: `{ text: null }` when none is set, `null` when
-   * one is set but cannot be used (the notice says why: a configured template is always applied, so a bad one stops the note rather
-   * than being skipped).
-   */
-  private async readTemplate(kind: ItemKind, title: string, now: Date): Promise<{ text: string | null } | null> {
-    const setting = this.settings.templates[kind];
-    const path = templatePath(setting);
-    if (path === null) return { text: null };
-    const { vault, metadataCache } = this.app;
-    const file = vault.getFileByPath(path) ?? metadataCache.getFirstLinkpathDest(path, "");
-    if (!file || file.extension !== "md") {
-      new Notice(TM.templateMissing(setting), 10000);
-      return null;
-    }
-    try {
-      const text = expandTemplate(await vault.read(file), { title, ...templateClock(now) });
-      return { text };
-    } catch (err) {
-      this.logger().warn(`reading the template failed: ${err instanceof Error ? err.message : String(err)}`);
-      new Notice(TM.templateUnreadable(setting), 10000);
-      return null;
-    }
-  }
-
-  private templateProblemNotice(kind: ItemKind, problem: TemplateProblem): string {
-    const path = this.settings.templates[kind];
-    if (problem.kind === "unclosed") return TM.templateUnclosed(path);
-    if (problem.kind === "publish-property") return TM.templatePublishProperty(path, problem.key);
-    return TM.templateWrongKind(path, problem.found, kind);
-  }
-
-  /**
-   * Create a note in the active note's Blyg folder, else the first Studio folder, else the first Blyg folder (nothing else: no opening, no notices except a failure). Its text is the kind's template from
-   * the settings, if one is set, then `body` (what the command adds: a quote, a moved selection); a thread also gets its property.
-   */
-  private async makeFile(kind: ItemKind, body: string): Promise<TFile | null> {
-    const route = newItemRoute(this.settings.routes, this.app.workspace.getActiveFile()?.path ?? null);
-    if (!route) {
-      new Notice(TM.noBlygFolder, 8000);
-      return null;
-    }
-    const { vault } = this.app;
-    const folder = route.vaultPrefix.replace(/\/+$/, "");
-    try {
-      const now = new Date();
-      const name = newItemName(kind === "thread" ? "Thread" : "Fragment", now, (n) => vault.getAbstractFileByPath(`${route.vaultPrefix}${n}.md`) !== null);
-      const template = await this.readTemplate(kind, name, now);
-      if (template === null) return null;
-      const composed = newItemText({ kind, template: template.text, body });
-      if (!composed.ok) {
-        new Notice(this.templateProblemNotice(kind, composed.problem), 10000);
-        return null;
-      }
-      if (folder !== "" && !vault.getFolderByPath(folder)) await vault.createFolder(folder);
-      return await vault.create(`${route.vaultPrefix}${name}.md`, composed.text);
-    } catch (err) {
-      this.logger().warn(`creating a note failed: ${err instanceof Error ? err.message : String(err)}`);
-      new Notice(TM.createFailed, 8000);
-      return null;
-    }
-  }
-
-  /**
    * A new note in that folder, opened with the cursor at its end: a fragment, or a thread (its property makes it one).
    * `body` is put after the properties (a thread that starts with a quote of the note it answers).
    */
   private async createNote(kind: "fragment" | "thread", body = "", reply?: StubTarget): Promise<void> {
-    const file = await this.makeFile(kind, body);
+    const file = await this.newItemFile.makeFile(kind, body);
     if (!file) return;
     if (reply) {
       try {
@@ -1228,7 +1182,7 @@ export default class BlygPlugin extends Plugin {
     const editor = view.editor;
     const from = editor.getCursor("from");
     const to = editor.getCursor("to");
-    const created = await this.makeFile(kind, extractedItemBody(selection));
+    const created = await this.newItemFile.makeFile(kind, extractedItemBody(selection));
     if (!created) return;
     editor.replaceSelection(
       embedReplacement({ before: editor.getLine(from.line).slice(0, from.ch), after: editor.getLine(to.line).slice(to.ch) }, this.linkTextOf(created, view.file.path)),

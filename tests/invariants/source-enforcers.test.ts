@@ -30,7 +30,7 @@ describe("the vault: files are written from a known list of places", () => {
   // Adapter writes go to the plugin's own folder (caches, registers, drafts' origin lists); vault.create and vault.process make or change the user's notes, after the remote write succeeded.
   // Strangers' text reaches the vault only through these: the reader cache and the digest's retained posts are in the plugin's own folder (adapter.write), never in a note.
   const WRITES_TO_PLUGIN_FOLDER = ["src/app/followHost.ts", "src/app/passageDraftEntry.ts", "src/app/passageEntry.ts", "src/digest/register.ts", "src/main.ts"];
-  const MAKES_OR_CHANGES_NOTES = ["src/app/passageDraftEntry.ts", "src/app/passageEntry.ts", "src/main.ts", "src/platform/obsidianVault.ts"];
+  const MAKES_OR_CHANGES_NOTES = ["src/app/newItemFile.ts", "src/app/passageDraftEntry.ts", "src/app/passageEntry.ts", "src/main.ts", "src/platform/obsidianVault.ts"];
   it("adapter writes happen only in the listed files", () => {
     const found = filesMatching(/adapter\.(write|append|writeBinary)\s*\(/);
     expect(found.filter((f) => !WRITES_TO_PLUGIN_FOLDER.includes(f))).toEqual([]);
