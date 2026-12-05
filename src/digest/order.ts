@@ -16,8 +16,6 @@ const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 /** The last tie-break between stories: the lowest post id in it (a story id is a hash of its oldest post, so it says nothing about order; the post ids are the same on every device). */
 const firstPostId = (c: Cluster): string => c.posts.reduce((m, p) => (p.remoteId < m ? p.remoteId : m), c.posts[0]?.remoteId ?? c.id ?? c.headline);
 const tie = (a: Cluster, b: Cluster): number => text(firstPostId(a), firstPostId(b)) || text(a.id ?? a.headline, b.id ?? b.headline);
-/** Biggest story first, then the newest post, then the lowest post id. */
-export const bySize = (a: Cluster, b: Cluster): number => b.posts.length - a.posts.length || b.newest - a.newest || tie(a, b);
 /** The same rule with the story's size taken from `size` (the edition's record counts a story's members, held here or not, so a device that holds fewer of them keeps the page order). */
 export const bySizeOf = (size: (c: Cluster) => number) => (a: Cluster, b: Cluster): number => size(b) - size(a) || b.newest - a.newest || tie(a, b);
 /** Newest post first (a story by its newest post). */

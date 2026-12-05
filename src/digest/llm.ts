@@ -37,8 +37,6 @@ export const MAX_POST_CHARS = 4000;
 /** The user message may not be longer than this (about 25,000 tokens); stories that do not fit go in the next request. */
 export const MAX_REQUEST_CHARS = 100000;
 export const MAX_HEADLINE_CHARS = 80;
-/** What the model is asked for; an answer a little over is cut at a sentence or word (src/digest/truncate.ts). */
-export const SUMMARY_ASKED_CHARS = 200;
 export const MAX_SUMMARY_CHARS = 240;
 export const MAX_AUTHOR_CHARS = 60;
 export const MAX_OUTPUT_TOKENS = 2048;
