@@ -3,6 +3,8 @@ import { activeBranch, activeChannel, describeTarget } from "./app/publishSettin
 import { buildImportDeps, runStudioLookup, runStudioReplyTarget, runStudioHoppers, runTakeHoppers, runDeleteDraft, runFetchQuotable, runPublish, runPull, runRepost, runStudioFacts, runStudioQuotable, runStudioSearch, runStudioWarnings, runWithdraw, type AppEnv, buildStudio } from "./app/run";
 import { watchCommit, type WatchedCommit } from "./app/deploy";
 import { watchDeploy } from "./app/deployWatch";
+import { insertItemLink as insertItemLinkFlow, insertQuote as insertQuoteFlow, type GithubInsertDeps } from "./app/githubInsert";
+import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow } from "./app/noteCommands";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
@@ -14,7 +16,7 @@ import { replyToItem as replyToItemFlow, makeActiveThreadAReply as makeThreadARe
 import { importFromStudio as importFromStudioFlow } from "./app/studioImportFlow";
 import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
-import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, renamedForThread, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
+import { blockToInsert, pickerCandidates, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
 import { localKind } from "./core/blyg";
 import { isBlygId } from "./core/ids";
 import { routeFor } from "./core/routes";
@@ -66,12 +68,11 @@ import { chooseImports } from "./ui/ImportModal";
 import { chooseHoppers } from "./ui/HopperModal";
 import { STUB_KEY, looksLikeAddress, stubLabel, stubProperty, type StubTarget } from "./studio/stub";
 import { readStudioRecord } from "./studio/record";
-import { HOPPERS_KEY, readHopperNames } from "./studio/hoppers";
+import { HOPPERS_KEY } from "./studio/hoppers";
 import { readIgnored, updateIgnored } from "./app/importIgnore";
 import { importStudioItems, scanStudioImport, type NoteFiles } from "./publish/studioImport";
 import { importFolderChoices, importRoute } from "./studio/import";
 import { extractFrontmatterBlock, isRecord } from "./core/frontmatter";
-import { M } from "./publish/messages";
 
 /** How often the panel looks at data.json's modified time while it is on screen: a stat call, no reading, no network. */
 const DATA_LOOK_MS = 15_000;
@@ -506,30 +507,19 @@ export default class BlygPlugin extends Plugin {
    * property only. The Studio changes when the note is sent.
    */
   private async chooseHoppersForActiveNote(): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file || file.extension !== "md" || routeFor(this.settings.routes, file.path)?.mode !== "studio") {
-      obsidianNotifier.notice("Open a note in a Studio folder first.", 6000);
-      return;
-    }
-    const listed = await runStudioHoppers(this.env());
-    if (!listed.ok) return this.show(listed.outcome);
-    const note = noteRefOf(file);
     const vault = obsidianVault(this.app);
-    const read = readHopperNames(vault.frontmatterValue(note, HOPPERS_KEY));
-    const current = read.ok ? read.names : [];
-    const known = (n: string): boolean => listed.hoppers.some((h) => h.name.toLowerCase() === n.toLowerCase() || (h.slug !== null && h.slug.toLowerCase() === n.toLowerCase()));
-    const names = await chooseHoppers(this.app, listed.hoppers, current, current.filter((n) => !known(n)));
-    if (names === null) return;
-    try {
-      await vault.updateFrontmatter(note, (fm) => {
-        fm[HOPPERS_KEY] = names;
-      });
-      obsidianNotifier.notice(M.hoppersPicked(names), 8000);
-    } catch (err) {
-      this.logger().warn(`writing blyg_hoppers failed: ${err instanceof Error ? err.message : String(err)}`);
-      obsidianNotifier.notice("The note's hoppers could not be written. Try again.", 8000);
-    }
-    this.refreshPanels();
+    await chooseHoppersForNote({
+      activeFile: () => this.app.workspace.getActiveFile(),
+      inStudioRoute: (file) => routeFor(this.settings.routes, file.path)?.mode === "studio",
+      list: () => runStudioHoppers(this.env()),
+      current: (file) => vault.frontmatterValue(noteRefOf(file), HOPPERS_KEY),
+      choose: (hoppers, current, unknown) => chooseHoppers(this.app, hoppers, current, unknown),
+      write: (file, names) => vault.updateFrontmatter(noteRefOf(file), (fm) => { fm[HOPPERS_KEY] = names; }),
+      show: (outcome) => this.show(outcome),
+      warn: (line) => this.logger().warn(line),
+      refreshPanels: () => this.refreshPanels(),
+      notify: (text, ms) => obsidianNotifier.notice(text, ms),
+    });
   }
 
   /**
@@ -1045,38 +1035,19 @@ export default class BlygPlugin extends Plugin {
    * where you are, with the embed.
    */
   private async newItem(kind: "fragment" | "thread"): Promise<void> {
-    const view = this.activeMarkdownView();
-    const selection = view?.editor.getSelection() ?? "";
-    if (!view || !view.file || selection.trim() === "") {
-      await this.createNote(kind);
-      return;
-    }
-    const note = noteRefOf(view.file);
     const vault = obsidianVault(this.app);
-    const declared = localKind(vault.frontmatterValue(note, "blyg_kind"));
-    const verdict = extractionVerdict({
-      routeMode: routeFor(this.settings.routes, note.path)?.mode ?? null,
-      kind: "kind" in declared ? declared.kind : "fragment",
-      hasId: isBlygId(vault.blygId(note)),
-    });
-    if (!verdict.ok) {
-      new Notice(verdict.reason === "plain-route" ? TM.extractPlain : verdict.reason === "fragment" ? TM.extractFragment : TM.extractPublishedFragment, 10000);
-      return;
-    }
-    const editor = view.editor;
-    const from = editor.getCursor("from");
-    const to = editor.getCursor("to");
-    const created = await this.newItemFile.makeFile(kind, extractedItemBody(selection));
-    if (!created) return;
-    editor.replaceSelection(
-      embedReplacement({ before: editor.getLine(from.line).slice(0, from.ch), after: editor.getLine(to.line).slice(to.ch) }, this.linkTextOf(created, view.file.path)),
-    );
-    const cap = this.settings.blyg.fragmentCharCap;
-    const notices = [TM.extractDone(created.basename, selection.trim().length)];
-    if (kind === "fragment" && selection.trim().length > cap) notices.push(TM.extractTooLong(selection.trim().length, cap));
-    const fromMode = routeFor(this.settings.routes, note.path)?.mode;
-    if (fromMode === "blyg" || fromMode === "studio") notices.push(TM.extractPublishFirst);
-    new Notice(notices.join(" "), 14000);
+    const refAt = (path: string): NoteRef => { const name = path.split("/").pop() ?? path; return { path, name, extension: name.includes(".") ? (name.split(".").pop() ?? "") : "" }; }; // notes are looked up by path
+    await newItemFlow({
+      view: () => { const v = this.activeMarkdownView(); return v?.file ? { path: v.file.path, editor: v.editor } : null; },
+      createEmpty: (k) => this.createNote(k),
+      routeMode: (path) => routeFor(this.settings.routes, path)?.mode ?? null,
+      declaredKind: (path) => { const declared = localKind(vault.frontmatterValue(refAt(path), "blyg_kind")); return "kind" in declared ? declared.kind : "fragment"; },
+      hasId: (path) => isBlygId(vault.blygId(refAt(path))),
+      makeFile: (k, body) => this.newItemFile.makeFile(k, body),
+      linkText: (file, from) => this.linkTextOf(file, from),
+      fragmentCharCap: () => this.settings.blyg.fragmentCharCap,
+      notify: (text, ms) => void new Notice(text, ms),
+    }, kind);
   }
 
   private wholeRefOf = (pick: StudioPick, from: string): string => wholeRefFor(pick, from, { vault: obsidianVault(this.app), edit: obsidianNoteEdit(this.app), routes: this.settings.routes, origin: studioAddress(this.settings.studio)?.origin ?? null, fragmentCharCap: this.settings.blyg.fragmentCharCap, linkText: (path, f) => this.linkTextOf({ path }, f) });
@@ -1098,35 +1069,18 @@ export default class BlygPlugin extends Plugin {
 
   /** Turn an unpublished note in a Blyg folder into a thread (the kind never changes after the first publish). */
   private async makeThread(): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file) {
-      new Notice(TM.openNoteFirst, 4000);
-      return;
-    }
-    const note = noteRefOf(file);
     const vault = obsidianVault(this.app);
-    const verdict = threadConversion({
-      inBlygRoute: note.extension === "md" && ["blyg", "studio"].includes(routeFor(this.settings.routes, note.path)?.mode ?? ""),
-      id: vault.blygId(note),
-      kind: vault.frontmatterValue(note, "blyg_kind"),
+    await makeThreadFlow({
+      activeFile: () => { const f = this.app.workspace.getActiveFile(); return f ? Object.assign(f, { folder: f.parent && f.parent.path !== "/" ? `${f.parent.path}/` : "" }) : null; },
+      routeMode: (file) => routeFor(this.settings.routes, file.path)?.mode ?? null,
+      id: (file) => vault.blygId(noteRefOf(file)),
+      kind: (file) => vault.frontmatterValue(noteRefOf(file), "blyg_kind"),
+      setThread: (file) => vault.updateFrontmatter(noteRefOf(file), (fm) => void (fm.blyg_kind = "thread")),
+      exists: (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+      rename: (file, path) => this.app.fileManager.renameFile(file, path),
+      refreshPanels: () => this.refreshPanels(),
+      notify: (text, ms) => void new Notice(text, ms),
     });
-    if (!verdict.ok) {
-      new Notice(verdict.message, 8000);
-      return;
-    }
-    await vault.updateFrontmatter(note, (fm) => void (fm.blyg_kind = "thread"));
-    // An automatic "Fragment …" name becomes "Thread …"; renameFile keeps the embeds and links elsewhere in the vault pointing at it.
-    const folder = file.parent && file.parent.path !== "/" ? `${file.parent.path}/` : "";
-    const renamed = renamedForThread(file.basename, (n) => this.app.vault.getAbstractFileByPath(`${folder}${n}.${file.extension}`) !== null);
-    if (renamed !== null) {
-      try {
-        await this.app.fileManager.renameFile(file, `${folder}${renamed}.${file.extension}`);
-      } catch {
-        // the note is a thread either way; only the name stays as it was
-      }
-    }
-    this.refreshPanels();
-    new Notice(TM.nowThread, 6000);
   }
 
   /** The author's published notes the picker may offer (from the vault: no network), newest first. */
@@ -1156,77 +1110,38 @@ export default class BlygPlugin extends Plugin {
 
   /** A plain link `[[id]]` to one of your published notes, at the cursor. The publish checks it and freezes its label. */
   private async insertItemLink(editor: Editor): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file) return;
-    const note = noteRefOf(file);
-    const mode = routeFor(this.settings.routes, note.path)?.mode;
-    if (note.extension !== "md" || (mode !== "blyg" && mode !== "studio")) {
-      new Notice(TM.linksNeedBlygFolder, 6000);
-      return;
-    }
-    if (mode === "studio") {
-      await insertStudioLink(this.studioInsertDeps(editor, file), file.path);
-      return;
-    }
-    const candidates = await this.pickerCandidates(file.path);
-    if (candidates.length === 0) {
-      new Notice(TM.nothingToQuote, 8000);
-      return;
-    }
-    const picked = await promptForItem(this.app, candidates, "Choose a published item to link to…");
-    if (!picked) return;
-    editor.replaceSelection(`[[${this.linkTextOf(picked, file.path)}]]`);
-    new Notice(TM.linkInserted, 5000);
+    await insertItemLinkFlow(this.githubInsertDeps(editor));
   }
 
   /** Choose a published note, then all of it or a passage of what readers see, and put the quote in the thread at the cursor. */
   private async insertQuote(editor: Editor): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file) return;
-    const note = noteRefOf(file);
+    await insertQuoteFlow(this.githubInsertDeps(editor));
+  }
+
+  /** The ports "Insert quote" and "Insert item link" work through (app/githubInsert.ts). */
+  private githubInsertDeps(editor: Editor): GithubInsertDeps {
     const vault = obsidianVault(this.app);
-    const mode = routeFor(this.settings.routes, note.path)?.mode;
-    if (note.extension !== "md" || (mode !== "blyg" && mode !== "studio")) {
-      new Notice(TM.quotesNeedBlygFolder, 6000);
-      return;
-    }
-    const declared = localKind(vault.frontmatterValue(note, "blyg_kind"));
-    if (!("kind" in declared) || declared.kind !== "thread") {
-      new Notice(TM.notAThread, 8000);
-      return;
-    }
-    if (mode === "studio") {
-      await insertStudioQuote(this.studioInsertDeps(editor, file), file.path);
-      return;
-    }
-
-    const candidates = await this.pickerCandidates(file.path);
-    if (candidates.length === 0) {
-      new Notice(TM.nothingToQuote, 8000);
-      return;
-    }
-
-    const picked = await promptForItem(this.app, candidates);
-    if (!picked) return;
-    new Notice(TM.reading, 3000);
-    const quotable = await runFetchQuotable(this.env(), picked.id);
-    if (!quotable.ok) {
-      this.show(quotable.outcome);
-      return;
-    }
-    const choice = await promptForQuote(this.app, quotable);
-    if (!choice) return;
-    if (choice === "link") {
-      editor.replaceSelection(`[[${this.linkTextOf(picked, file.path)}]]`);
-      new Notice(TM.linkInserted, 5000);
-      return;
-    }
-    const block = quoteBlock(this.linkTextOf(picked, file.path), choice);
-    if (!block.ok) {
-      new Notice(block.reason === "cannot" ? TM.cannotQuote : TM.selectFirst, 8000);
-      return;
-    }
-    this.putBlock(editor, block.text, choice);
+    const studioFor = (note: { path: string }): StudioInsertDeps => {
+      const file = this.app.vault.getFileByPath(note.path);
+      if (!file) throw new Error(`the note ${note.path} is gone`);
+      return this.studioInsertDeps(editor, file);
+    };
+    return {
+      note: () => this.app.workspace.getActiveFile(),
+      routeMode: (path) => routeFor(this.settings.routes, path)?.mode ?? null,
+      kindOf: (path) => { const file = this.app.vault.getFileByPath(path); const declared = localKind(file ? vault.frontmatterValue(noteRefOf(file), "blyg_kind") : undefined); return "kind" in declared ? declared.kind : undefined; },
+      studioQuote: (note) => insertStudioQuote(studioFor(note), note.path),
+      studioLink: (note) => insertStudioLink(studioFor(note), note.path),
+      candidates: (activePath) => this.pickerCandidates(activePath),
+      pickItem: (candidates, placeholder) => promptForItem(this.app, candidates, placeholder),
+      fetchQuotable: (id) => runFetchQuotable(this.env(), id),
+      choosePassage: (quotable) => promptForQuote(this.app, quotable),
+      linkText: (file, from) => this.linkTextOf(file, from),
+      replaceSelection: (text) => editor.replaceSelection(text),
+      putBlock: (block, choice) => this.putBlock(editor, block, choice),
+      notify: (text, ms) => void new Notice(text, ms),
+      show: (outcome) => this.show(outcome),
+    };
   }
 
   /** The quote's lines at the cursor, standing on their own lines. */
