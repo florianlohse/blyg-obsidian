@@ -8,7 +8,7 @@ import { createDataUpdater } from "./app/dataUpdater";
 import { createDataWatch } from "./app/dataWatch";
 import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
-import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile"; import { createReaderReply } from "./app/readerReply";
+import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile"; import { createReaderReply } from "./app/readerReply"; import { insertStudioLink, insertStudioQuote, type StudioInsertDeps } from "./app/studioInsert";
 import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
 import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, quoteBlockOf, renamedForThread, replyBody, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
@@ -1261,7 +1261,7 @@ export default class BlygPlugin extends Plugin {
       return;
     }
     if (mode === "studio") {
-      await this.insertStudioLink(editor, file);
+      await insertStudioLink(this.studioInsertDeps(editor, file), file.path);
       return;
     }
     const candidates = await this.pickerCandidates(file.path);
@@ -1292,7 +1292,7 @@ export default class BlygPlugin extends Plugin {
       return;
     }
     if (mode === "studio") {
-      await this.insertStudioQuote(editor, file);
+      await insertStudioQuote(this.studioInsertDeps(editor, file), file.path);
       return;
     }
 
@@ -1405,45 +1405,19 @@ export default class BlygPlugin extends Plugin {
     );
   }
 
-  /** "Insert link" in a Studio folder: `[[Name]]` for a note of the vault, `[[id | label]]` for any other item the Studio knows. */
-  private async insertStudioLink(editor: Editor, file: TFile): Promise<void> {
-    const picked = await this.chooseStudioItem(file, "Search words or paste a post link…");
-    if (!picked) return;
-    if (picked.quotable === false) {
-      new Notice(M.stubCannotQuote, 10000);
-      return;
-    }
-    editor.replaceSelection(`[[${this.wholeRefOf(picked, file.path)}]]`);
-    new Notice(TM.studioLinkInserted, 5000);
-  }
-
-  /** "Insert quote" in a Studio folder: the whole item or a passage of what readers see, from your own items or a blyg you read. */
-  private async insertStudioQuote(editor: Editor, file: TFile): Promise<void> {
-    const picked = await this.chooseStudioItem(file, "Search words or paste a post link…");
-    if (!picked) return;
-    if (picked.quotable === false) {
-      new Notice(M.stubCannotQuote, 10000);
-      return;
-    }
-    new Notice(TM.reading, 3000);
-    const quotable = await runStudioQuotable(this.env(), picked);
-    if (!quotable.ok) {
-      this.show(quotable.outcome);
-      return;
-    }
-    const choice = await promptForQuote(this.app, quotable);
-    if (!choice) return;
-    if (choice === "link") {
-      editor.replaceSelection(`[[${this.wholeRefOf(picked, file.path)}]]`);
-      new Notice(TM.studioLinkInserted, 5000);
-      return;
-    }
-    const block = quoteBlockOf(choice.kind === "whole" ? this.wholeRefOf(picked, file.path) : writtenRef(picked, picked.path ? this.linkTextOf({ path: picked.path }, file.path) : ""), choice);
-    if (!block.ok) {
-      new Notice(block.reason === "cannot" ? TM.cannotQuote : TM.selectFirst, 8000);
-      return;
-    }
-    this.putBlock(editor, block.text, choice);
+  /** The ports "Insert link" and "Insert quote" in a Studio folder work through (app/studioInsert.ts). */
+  private studioInsertDeps(editor: Editor, file: TFile): StudioInsertDeps {
+    return {
+      choose: () => this.chooseStudioItem(file, "Search words or paste a post link…"),
+      quotable: (pick) => runStudioQuotable(this.env(), pick),
+      choosePassage: (quotable) => promptForQuote(this.app, quotable),
+      wholeRef: (pick, from) => this.wholeRefOf(pick, from),
+      linkText: (path, from) => this.linkTextOf({ path }, from),
+      replaceSelection: (text) => editor.replaceSelection(text),
+      putBlock: (block, choice) => this.putBlock(editor, block, choice),
+      notify: (text, ms) => void new Notice(text, ms),
+      show: (outcome) => this.show(outcome),
+    };
   }
 
   private async toggleTarget(): Promise<void> {
