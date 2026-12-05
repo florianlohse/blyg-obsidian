@@ -1,7 +1,8 @@
 import { debounce, MarkdownView, normalizePath, Notice, Plugin, type Editor, type TAbstractFile, type TFile, type WorkspaceLeaf } from "obsidian";
 import { activeBranch, activeChannel, describeTarget } from "./app/publishSettings";
 import { buildImportDeps, runStudioLookup, runStudioReplyTarget, runStudioHoppers, runTakeHoppers, runDeleteDraft, runFetchQuotable, runPublish, runPull, runRepost, runStudioFacts, runStudioQuotable, runStudioSearch, runStudioWarnings, runWithdraw, type AppEnv, buildStudio } from "./app/run";
-import { watchCommit } from "./app/deploy";
+import { watchCommit, type WatchedCommit } from "./app/deploy";
+import { watchDeploy } from "./app/deployWatch";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
@@ -10,6 +11,7 @@ import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
 import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile"; import { createReaderReply } from "./app/readerReply"; import { insertStudioLink, insertStudioQuote, type StudioInsertDeps } from "./app/studioInsert";
 import { replyToItem as replyToItemFlow, makeActiveThreadAReply as makeThreadAReplyFlow, type ReplyCommandDeps } from "./app/replyCommands";
+import { importFromStudio as importFromStudioFlow } from "./app/studioImportFlow";
 import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
 import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, renamedForThread, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
@@ -53,12 +55,12 @@ import { replyPreviewExtension } from "./editor/replyPreviewExtension";
 import { previewOfPost, resolvePreview, type PreviewResult } from "./studio/previewResolver";
 import { drawPreview, type PreviewDeps } from "./ui/replyPreview";
 import { limiter } from "./ui/readerMentions"; import { createReaderLookups } from "./app/readerLookups";
-import { parseReaderCache, readerCacheOf } from "./ui/readerCache";
+import { createReaderCacheStore, type ReaderCacheData, type ReaderCacheStore } from "./app/readerCacheStore";
 import { registerFeatureEntries } from "./features/register"; import { createFeatures } from "./features/registry";
 import { reopenInLastMode } from "./ui/readerMode"; import { BLYG_READER_VIEW, BlygReaderView, excerptOf, type ReaderHost } from "./ui/ReaderView"; import { createMarginalia } from "./marginalia/wire";
 import { createReaderService } from "./app/readerService"; import { createShelf } from "./app/shelfService"; import { createReaderWrites } from "./app/readerWrites";
 import { createFollowHost } from "./app/followHost";
-import type { InboundMention, ReadingPost } from "./studio/reading";
+import type { ReadingPost } from "./studio/reading";
 import { confirmWithModal } from "./ui/WritePreviewModal";
 import { chooseImports } from "./ui/ImportModal";
 import { chooseHoppers } from "./ui/HopperModal";
@@ -137,7 +139,7 @@ export default class BlygPlugin extends Plugin {
       id: "clear-reader-cache",
       name: "Clear the reader's saved list",
       callback: () => {
-        void this.app.vault.adapter.remove(this.readerCachePath()).then(() => new Notice("The reader's saved list is cleared."), () => new Notice("There was no saved list."));
+        void this.readerCache.clear().then(() => new Notice("The reader's saved list is cleared."), () => new Notice("There was no saved list."));
       },
     });
     this.registerPanelRefresh();
@@ -481,51 +483,22 @@ export default class BlygPlugin extends Plugin {
    * sent to the Studio. `showHidden`: list the items the owner chose not to import as well.
    */
   private async importFromStudio(showHidden = false): Promise<void> {
-    if (this.writing) {
-      obsidianNotifier.notice("Another publish or withdraw is still in progress. Finish or cancel it first.", 6000);
-      return;
-    }
-    const built = buildImportDeps(this.env(), { files: this.noteFiles(), templateProps: this.importTemplateProps() });
-    if (!built.ok) return this.show(built.outcome);
-    const ignored = readIgnored(await this.loadData());
-    const scan = await scanStudioImport(built.deps, showHidden ? new Set() : ignored);
-    if (!scan.ok) return this.show(scan.outcome);
-    const { candidates, skipped } = scan.scan;
-    const notes = [
-      ...(skipped.withdrawn > 0 ? [`${skipped.withdrawn} withdrawn item${skipped.withdrawn === 1 ? " is" : "s are"} not offered.`] : []),
-      ...(skipped.unreadable > 0 ? [`${skipped.unreadable} item${skipped.unreadable === 1 ? "" : "s"} could not be read and ${skipped.unreadable === 1 ? "is" : "are"} not offered.`] : []),
-      ...(scan.complete ? [] : [M.studioImportIncomplete]),
-    ];
-    if (candidates.length === 0 && (skipped.ignored === 0 || showHidden)) {
-      obsidianNotifier.notice([M.studioImportNone, ...notes].join(" "), 8000);
-      return;
-    }
-    const folders = importFolderChoices(this.settings.routes, "");
-    const answer = await chooseImports(this.app, { folder: scan.route.vaultPrefix, folders, candidates, notes, hidden: skipped.ignored, hiddenShown: showHidden });
-    if (answer === "show-hidden") return this.importFromStudio(true);
-    if (answer === null) {
-      obsidianNotifier.notice(M.studioImportCancelled, 6000);
-      return;
-    }
-    try {
-      await this.updateData((data) => updateIgnored(data, { add: answer.ignore, remove: answer.chosen }));
-    } catch (err) {
-      this.logger().warn(`saving the import's ignore list failed (ignored): ${err instanceof Error ? err.message : String(err)}`);
-    }
-    if (answer.chosen.length === 0) {
-      obsidianNotifier.notice(answer.ignore.length > 0 ? `Nothing imported. ${answer.ignore.length} item${answer.ignore.length === 1 ? " is" : "s are"} not offered again.` : M.studioImportCancelled, 6000);
-      return;
-    }
-    if (this.writing) return;
-    this.writing = true;
-    try {
-      const chosen = new Set(answer.chosen);
-      const target = importRoute(this.settings.routes, answer.folder);
-      this.show(target.ok ? await importStudioItems(built.deps, candidates.filter((c) => chosen.has(c.id)), target.route) : { status: "refused", notices: [target.message] });
-    } finally {
-      this.writing = false;
-    }
-    this.refreshPanels();
+    await importFromStudioFlow({
+      busy: () => this.writing,
+      setBusy: (busy) => { this.writing = busy; },
+      build: () => buildImportDeps(this.env(), { files: this.noteFiles(), templateProps: this.importTemplateProps() }),
+      ignored: async () => readIgnored(await this.loadData()),
+      scan: scanStudioImport,
+      folders: () => importFolderChoices(this.settings.routes, ""),
+      choose: (info) => chooseImports(this.app, info),
+      saveIgnored: (change) => this.updateData((data) => updateIgnored(data, change)),
+      routeOf: (folder) => importRoute(this.settings.routes, folder),
+      create: importStudioItems,
+      notify: (text, ms) => obsidianNotifier.notice(text, ms),
+      warn: (line) => this.logger().warn(line),
+      show: (outcome) => this.show(outcome),
+      refreshPanels: () => this.refreshPanels(),
+    }, showHidden);
   }
 
   /**
@@ -661,48 +634,15 @@ export default class BlygPlugin extends Plugin {
     void this.watch(this.lastCommit);
   }
 
-  private async watch(commit: { branch: string; sha: string; version?: number; path?: string }, opts: { firstDelayMs?: number } = {}): Promise<void> {
-    if (this.settings.github.watchDeploy) {
-      this.deploys.set(commit.path, {
-        phase: "watching",
-        branch: commit.branch,
-        ...(commit.version !== undefined ? { version: commit.version } : {}),
-        ...(commit.path !== undefined ? { path: commit.path } : {}),
-      });
-      this.refreshPanels();
-    }
-    const record = await watchCommit(
-      {
-        settings: this.settings,
-        keychain: obsidianKeychain(this.app),
-        http: this.http(),
-        timers: windowTimers,
-        clock: systemClock,
-        logger: this.logger(),
-        shouldStop: () => this.unloading,
-      },
-      commit,
-      opts,
-    );
-    if (!record) {
-      this.deploys.forget(commit.path);
-      this.refreshPanels();
-      return;
-    }
-    this.deploys.set(commit.path, {
-      phase: "done",
-      branch: record.branch,
-      ...(record.version !== undefined ? { version: record.version } : {}),
-      ...(record.path !== undefined ? { path: record.path } : {}),
-      kind: record.report.result.kind,
-      text: record.report.text,
-      attention: record.report.attention,
-      at: record.at,
-    });
-    this.refreshPanels();
-    // A failure is always a notice (it needs attention). A success is one only when the panel is not on screen to say it:
-    // my reading of "I want it in the panel" (Florian, 2026-10-07), to be confirmed.
-    if (record.report.attention || !this.panelVisible()) obsidianNotifier.notice(record.report.text, record.report.attention ? 30000 : 10000);
+  private async watch(commit: WatchedCommit, opts: { firstDelayMs?: number } = {}): Promise<void> {
+    await watchDeploy({
+      enabled: () => this.settings.github.watchDeploy,
+      memory: this.deploys,
+      watchCommit: (c, o) => watchCommit({ settings: this.settings, keychain: obsidianKeychain(this.app), http: this.http(), timers: windowTimers, clock: systemClock, logger: this.logger(), shouldStop: () => this.unloading }, c, o),
+      panelVisible: () => this.panelVisible(),
+      refreshPanels: () => this.refreshPanels(),
+      notice: (text, ms) => obsidianNotifier.notice(text, ms),
+    }, commit, opts);
   }
 
   // ---- the panel -------------------------------------------------------------------------------------------------
@@ -874,36 +814,19 @@ export default class BlygPlugin extends Plugin {
   private readerCachePath(): string {
     return normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/reader-cache.json`);
   }
-  private readerCacheTimer: number | null = null; private readonly recent = new RecentViews(this.app.vault.adapter, () => normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recent-views.json`), () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, (l) => this.logger().warn(l)); // ids of the posts opened last, for the quote picker (src/studio/recentStore.ts)
+  private readonly readerCache = createReaderCacheStore({ // the reader's saved list (app/readerCacheStore.ts)
+    files: { exists: (p) => this.app.vault.adapter.exists(p), read: (p) => this.app.vault.adapter.read(p), write: (p, t) => this.app.vault.adapter.write(p, t), remove: (p) => this.app.vault.adapter.remove(p) },
+    path: () => this.readerCachePath(), origin: () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, now: () => Date.now(),
+    setTimer: (fn, ms) => window.setTimeout(fn, ms), clearTimer: (id) => window.clearTimeout(id), warn: (line) => this.logger().warn(line),
+  });
+  private readonly recent = new RecentViews(this.app.vault.adapter, () => normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recent-views.json`), () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, (l) => this.logger().warn(l)); // ids of the posts opened last, for the quote picker (src/studio/recentStore.ts)
 
   /**
    * The list from the last session, so the feed shows at once and is brought up to date behind it. It lives in the plugin's own folder (inside the vault's
    * configuration folder, never in a note), is only used for the Studio it came from, and only while it is fresh (two weeks); the posts' Markdown is left out.
    */
-  private async readReaderCache(): Promise<{ posts: ReadingPost[]; mentions: InboundMention[]; savedAt: number; studioOrigin: string } | null> {
-    try {
-      const path = this.readerCachePath();
-      const adapter = this.app.vault.adapter;
-      if (!(await adapter.exists(path))) return null;
-      const raw = JSON.parse(await adapter.read(path)) as unknown;
-      const built = buildStudio(this.env());
-      if (!built.ok) return null;
-      const got = parseReaderCache(raw, built.studio.address.origin, Date.now());
-      return got;
-    } catch {
-      return null;
-    }
-  }
-  private writeReaderCache(data: { posts: ReadingPost[]; mentions: InboundMention[] }): void {
-    if (this.readerCacheTimer !== null) window.clearTimeout(this.readerCacheTimer);
-    this.readerCacheTimer = window.setTimeout(() => {
-      this.readerCacheTimer = null;
-      const built = buildStudio(this.env());
-      if (!built.ok) return;
-      const text = JSON.stringify(readerCacheOf(data.posts, data.mentions, built.studio.address.origin, Date.now()));
-      void this.app.vault.adapter.write(this.readerCachePath(), text).catch((err: unknown) => this.logger().warn(`reader cache not written: ${err instanceof Error ? err.message : String(err)}`));
-    }, 3000);
-  }
+  private readReaderCache(): ReturnType<ReaderCacheStore["read"]> { return this.readerCache.read(); }
+  private writeReaderCache(data: ReaderCacheData): void { this.readerCache.write(data); }
 
   /** The owner's own items, kept for a few minutes for the replies chip of the reader. */
   private readonly newItemFile = createNewItemFile<TFile>({
