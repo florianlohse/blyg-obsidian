@@ -13,7 +13,7 @@ import { plainText, renderForeign, type ImageMode } from "./defang"; import { ro
 import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
 import { ReturnPoint, whenIdle } from "./readerExtras";
-import { clearVisitFilter, drawVisitChip, visitedFilter } from "./readerVisitFilter"; import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
+import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart";
 import { askAndWait } from "../app/readerRefresh";
@@ -263,7 +263,7 @@ export class BlygReaderView extends ItemView {
   }
 
   override async onClose(): Promise<void> {
-    this.checking++; this.autoRead.cancel(); clearVisitFilter();
+    this.checking++; this.autoRead.cancel();
     await Promise.resolve();
   }
 
@@ -653,7 +653,7 @@ export class BlygReaderView extends ItemView {
     const digest = this.walk.where(p);
     if (digest) return digest;
     if (!this.data || !this.inFeed(p)) return null;
-    this.stepKeys ??= (this.shelfUi.view?.map((q) => this.live(q)) ?? arrange(this.data.posts, visitedFilter(this.filter), this.mineIds)).map(keyOf);
+    this.stepKeys ??= (this.shelfUi.view?.map((q) => this.live(q)) ?? arrange(this.data.posts, this.filter, this.mineIds)).map(keyOf);
     const at = this.stepKeys.indexOf(keyOf(p));
     return at < 0 ? null : { keys: this.stepKeys, at, mode: "feed" };
   }
@@ -974,9 +974,9 @@ export class BlygReaderView extends ItemView {
   }
 
   private drawStream(col: HTMLElement, posts: ReadingPost[]): void {
-    this.cardEls.clear(); drawVisitChip(col, () => this.drawBody());
+    this.cardEls.clear();
     if (posts.length === 0) return void col.createDiv({ cls: "blyg-reader-note", text: "Nothing to read yet. Follow a blyg with the Following button." });
-    const shown = this.shelfUi.view?.map((p) => this.live(p)) ?? arrange(posts, visitedFilter(this.filter), this.mineIds); // the Saved view keeps the shelf's own order
+    const shown = this.shelfUi.view?.map((p) => this.live(p)) ?? arrange(posts, this.filter, this.mineIds); // the Saved view keeps the shelf's own order
     if (shown.length === 0 && this.shelfUi.view !== null) col.createDiv({ cls: "blyg-reader-note", text: "Nothing saved yet. Press and hold a post, then choose “Save for later”." });
     else if (shown.length === 0) {
       const restricted = this.filter.source !== null || this.filter.unreadOnly || this.filter.length !== "any" || this.filter.repliesToMe;
@@ -984,7 +984,7 @@ export class BlygReaderView extends ItemView {
       if (restricted) this.button(note, "Clear filters", () => this.clearFilters(), { title: "Show every post again (the order stays)" });
     }
     // Only a stretch of the feed is built, and it moves as you scroll (readerWindow.ts): Obsidian's start must not pay for 200 cards, and 5000 loaded posts must not mean 5000 cards.
-    restartWindow(this.win, JSON.stringify([visitedFilter(this.filter), this.shelfUi.view !== null]));
+    restartWindow(this.win, JSON.stringify([this.filter, this.shelfUi.view !== null]));
     new StreamWindow({
       into: col.createDiv({ cls: "blyg-reader-window" }),
       scroller: this.scrollEl,

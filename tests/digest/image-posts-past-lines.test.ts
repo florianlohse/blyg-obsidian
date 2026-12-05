@@ -1,6 +1,12 @@
 // Hub #336 (an earlier edition's standalone post keeps topic + separate byline, held or not), #202 (a cut line says it is cut), #352 (an image-only post is called what it is).
 // Invented names and example.com addresses only.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", async () => (await import("./fakeObsidian")).fakeObsidian());
+
+import { ItemView } from "obsidian";
+import { drawPast } from "../../src/ui/DigestPast";
+import type { PastEdition } from "../../src/digest/history";
 import { clusterPosts } from "../../src/digest/cluster";
 import { contentLine, pastLine } from "../../src/digest/singleLine";
 import { isImageOnly } from "../../src/digest/quotes";
@@ -53,5 +59,31 @@ describe("#352 image-only posts", () => {
     const c = clusterPosts([post(img, "Ann"), post(img, "Ann")]);
     for (const x of c) expect(x.headline).not.toBe("(no text)");
     expect(c.every((x) => /image post/i.test(x.headline))).toBe(true);
+  });
+});
+
+describe("#336 an earlier edition on the page: the same edition, a held post and a post the reader no longer holds", () => {
+  type El = { text: string; tag: string; cls: Set<string>; children: El[]; all(): El[] };
+  const held = post("<p>Lake swimming in autumn is underrated.</p>", "Ann");
+  const gone = { id: "gone".padEnd(26, "x"), who: "Bo" };
+  const draw = (rec: Partial<PastEdition>): El => {
+    const root = new (ItemView as unknown as new () => { contentEl: El })().contentEl;
+    const full: PastEdition = { id: Date.parse("2030-03-09T07:00:00Z"), at: 1, stories: [], singles: [held.remoteId, gone.id], sections: null, who: { [held.remoteId]: "Ann", [gone.id]: gone.who }, ...rec };
+    drawPast(root as unknown as HTMLElement, full, new Map([[held.remoteId, held]]), { open: () => undefined, section: () => undefined, go: () => undefined });
+    return root;
+  };
+  const rows = (root: El): El[] => root.all().filter((e) => e.cls.has("blyg-story-mixed"));
+  const textsOf = (r: El): string[] => r.all().map((e) => e.text).filter((t) => t !== "");
+  it("a saved 'Author on topic' line: topic as the headline, the author once below, for the held post and for the missing one; the status stays on the missing one", () => {
+    const [h, g] = rows(draw({ lines: { [held.remoteId]: "Ann on lake swimming", [gone.id]: "Bo on harbour lights" } }));
+    expect(textsOf(h as El)).toEqual(["Lake swimming", "by Ann"]);
+    expect(textsOf(g as El)).toEqual(["Harbour lights", "by Bo", "(no longer in the reader's list)"]);
+  });
+  it("older records without a line or an author still render readably, with the status where it applies", () => {
+    const [h, g] = rows(draw({ lines: {}, who: { [held.remoteId]: "Ann" } }));
+    expect(textsOf(h as El)).toEqual(["by Ann"]);
+    expect(textsOf(g as El)).toEqual(["A post", "(no longer in the reader's list)"]);
+    const [, g2] = rows(draw({ lines: { [gone.id]: "Bo on harbour lights" }, who: {} }));
+    expect(textsOf(g2 as El)).toEqual(["Bo on harbour lights", "(no longer in the reader's list)"]);
   });
 });

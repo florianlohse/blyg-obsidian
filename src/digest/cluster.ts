@@ -162,9 +162,14 @@ export function clusterPosts(posts: readonly ReadingPost[], similarity = SIMILAR
     groups.set(r, [...(groups.get(r) ?? []), i]);
   });
 
+  // Pictures with no words never make a story among themselves (they have nothing to say together); each stays a single row. A picture that answers or quotes a post of words still joins that story.
   const clusters = [...groups.values()].flatMap((members): Cluster[] => {
-    const c = finishCluster(members.map((i) => docs[i] as Doc));
-    return c ? [c] : [];
+    const ds = members.map((i) => docs[i] as Doc);
+    const parts = ds.length >= 2 && ds.every((d) => isImageOnly(d.post)) ? ds.map((d) => [d]) : [ds];
+    return parts.flatMap((part) => {
+      const c = finishCluster(part);
+      return c ? [c] : [];
+    });
   });
   return clusters.sort((a, b) => b.posts.length - a.posts.length || b.newest - a.newest || (a.headline < b.headline ? -1 : a.headline > b.headline ? 1 : 0));
 }
