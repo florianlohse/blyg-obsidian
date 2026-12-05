@@ -53,12 +53,12 @@ import { replyPreviewExtension } from "./editor/replyPreviewExtension";
 import { previewOfPost, resolvePreview, type PreviewResult } from "./studio/previewResolver";
 import { drawPreview, type PreviewDeps } from "./ui/replyPreview";
 import { limiter } from "./ui/readerMentions"; import { createReaderLookups } from "./app/readerLookups";
-import { parseReaderCache, readerCacheOf } from "./ui/readerCache";
+import { createReaderCacheStore, type ReaderCacheData, type ReaderCacheStore } from "./app/readerCacheStore";
 import { registerFeatureEntries } from "./features/register"; import { createFeatures } from "./features/registry";
 import { reopenInLastMode } from "./ui/readerMode"; import { BLYG_READER_VIEW, BlygReaderView, excerptOf, type ReaderHost } from "./ui/ReaderView"; import { createMarginalia } from "./marginalia/wire";
 import { createReaderService } from "./app/readerService"; import { createShelf } from "./app/shelfService"; import { createReaderWrites } from "./app/readerWrites";
 import { createFollowHost } from "./app/followHost";
-import type { InboundMention, ReadingPost } from "./studio/reading";
+import type { ReadingPost } from "./studio/reading";
 import { confirmWithModal } from "./ui/WritePreviewModal";
 import { chooseImports } from "./ui/ImportModal";
 import { chooseHoppers } from "./ui/HopperModal";
@@ -137,7 +137,7 @@ export default class BlygPlugin extends Plugin {
       id: "clear-reader-cache",
       name: "Clear the reader's saved list",
       callback: () => {
-        void this.app.vault.adapter.remove(this.readerCachePath()).then(() => new Notice("The reader's saved list is cleared."), () => new Notice("There was no saved list."));
+        void this.readerCache.clear().then(() => new Notice("The reader's saved list is cleared."), () => new Notice("There was no saved list."));
       },
     });
     this.registerPanelRefresh();
@@ -874,36 +874,19 @@ export default class BlygPlugin extends Plugin {
   private readerCachePath(): string {
     return normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/reader-cache.json`);
   }
-  private readerCacheTimer: number | null = null; private readonly recent = new RecentViews(this.app.vault.adapter, () => normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recent-views.json`), () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, (l) => this.logger().warn(l)); // ids of the posts opened last, for the quote picker (src/studio/recentStore.ts)
+  private readonly readerCache = createReaderCacheStore({ // the reader's saved list (app/readerCacheStore.ts)
+    files: { exists: (p) => this.app.vault.adapter.exists(p), read: (p) => this.app.vault.adapter.read(p), write: (p, t) => this.app.vault.adapter.write(p, t), remove: (p) => this.app.vault.adapter.remove(p) },
+    path: () => this.readerCachePath(), origin: () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, now: () => Date.now(),
+    setTimer: (fn, ms) => window.setTimeout(fn, ms), clearTimer: (id) => window.clearTimeout(id), warn: (line) => this.logger().warn(line),
+  });
+  private readonly recent = new RecentViews(this.app.vault.adapter, () => normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/recent-views.json`), () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; }, (l) => this.logger().warn(l)); // ids of the posts opened last, for the quote picker (src/studio/recentStore.ts)
 
   /**
    * The list from the last session, so the feed shows at once and is brought up to date behind it. It lives in the plugin's own folder (inside the vault's
    * configuration folder, never in a note), is only used for the Studio it came from, and only while it is fresh (two weeks); the posts' Markdown is left out.
    */
-  private async readReaderCache(): Promise<{ posts: ReadingPost[]; mentions: InboundMention[]; savedAt: number; studioOrigin: string } | null> {
-    try {
-      const path = this.readerCachePath();
-      const adapter = this.app.vault.adapter;
-      if (!(await adapter.exists(path))) return null;
-      const raw = JSON.parse(await adapter.read(path)) as unknown;
-      const built = buildStudio(this.env());
-      if (!built.ok) return null;
-      const got = parseReaderCache(raw, built.studio.address.origin, Date.now());
-      return got;
-    } catch {
-      return null;
-    }
-  }
-  private writeReaderCache(data: { posts: ReadingPost[]; mentions: InboundMention[] }): void {
-    if (this.readerCacheTimer !== null) window.clearTimeout(this.readerCacheTimer);
-    this.readerCacheTimer = window.setTimeout(() => {
-      this.readerCacheTimer = null;
-      const built = buildStudio(this.env());
-      if (!built.ok) return;
-      const text = JSON.stringify(readerCacheOf(data.posts, data.mentions, built.studio.address.origin, Date.now()));
-      void this.app.vault.adapter.write(this.readerCachePath(), text).catch((err: unknown) => this.logger().warn(`reader cache not written: ${err instanceof Error ? err.message : String(err)}`));
-    }, 3000);
-  }
+  private readReaderCache(): ReturnType<ReaderCacheStore["read"]> { return this.readerCache.read(); }
+  private writeReaderCache(data: ReaderCacheData): void { this.readerCache.write(data); }
 
   /** The owner's own items, kept for a few minutes for the replies chip of the reader. */
   private readonly newItemFile = createNewItemFile<TFile>({
