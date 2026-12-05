@@ -3,6 +3,7 @@ import { activeBranch, activeChannel, describeTarget } from "./app/publishSettin
 import { buildImportDeps, runStudioLookup, runStudioReplyTarget, runStudioHoppers, runTakeHoppers, runDeleteDraft, runFetchQuotable, runPublish, runPull, runRepost, runStudioFacts, runStudioQuotable, runStudioSearch, runStudioWarnings, runWithdraw, type AppEnv, buildStudio } from "./app/run";
 import { watchCommit, type WatchedCommit } from "./app/deploy";
 import { watchDeploy } from "./app/deployWatch";
+import { insertItemLink as insertItemLinkFlow, insertQuote as insertQuoteFlow, type GithubInsertDeps } from "./app/githubInsert";
 import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow } from "./app/noteCommands";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
 import { loadPanelState, type PanelState } from "./app/panelState";
@@ -15,7 +16,7 @@ import { replyToItem as replyToItemFlow, makeActiveThreadAReply as makeThreadARe
 import { importFromStudio as importFromStudioFlow } from "./app/studioImportFlow";
 import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
-import { blockToInsert, pickerCandidates, quoteBlock, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
+import { blockToInsert, pickerCandidates, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
 import { localKind } from "./core/blyg";
 import { isBlygId } from "./core/ids";
 import { routeFor } from "./core/routes";
@@ -1109,77 +1110,38 @@ export default class BlygPlugin extends Plugin {
 
   /** A plain link `[[id]]` to one of your published notes, at the cursor. The publish checks it and freezes its label. */
   private async insertItemLink(editor: Editor): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file) return;
-    const note = noteRefOf(file);
-    const mode = routeFor(this.settings.routes, note.path)?.mode;
-    if (note.extension !== "md" || (mode !== "blyg" && mode !== "studio")) {
-      new Notice(TM.linksNeedBlygFolder, 6000);
-      return;
-    }
-    if (mode === "studio") {
-      await insertStudioLink(this.studioInsertDeps(editor, file), file.path);
-      return;
-    }
-    const candidates = await this.pickerCandidates(file.path);
-    if (candidates.length === 0) {
-      new Notice(TM.nothingToQuote, 8000);
-      return;
-    }
-    const picked = await promptForItem(this.app, candidates, "Choose a published item to link to…");
-    if (!picked) return;
-    editor.replaceSelection(`[[${this.linkTextOf(picked, file.path)}]]`);
-    new Notice(TM.linkInserted, 5000);
+    await insertItemLinkFlow(this.githubInsertDeps(editor));
   }
 
   /** Choose a published note, then all of it or a passage of what readers see, and put the quote in the thread at the cursor. */
   private async insertQuote(editor: Editor): Promise<void> {
-    const file = this.app.workspace.getActiveFile();
-    if (!file) return;
-    const note = noteRefOf(file);
+    await insertQuoteFlow(this.githubInsertDeps(editor));
+  }
+
+  /** The ports "Insert quote" and "Insert item link" work through (app/githubInsert.ts). */
+  private githubInsertDeps(editor: Editor): GithubInsertDeps {
     const vault = obsidianVault(this.app);
-    const mode = routeFor(this.settings.routes, note.path)?.mode;
-    if (note.extension !== "md" || (mode !== "blyg" && mode !== "studio")) {
-      new Notice(TM.quotesNeedBlygFolder, 6000);
-      return;
-    }
-    const declared = localKind(vault.frontmatterValue(note, "blyg_kind"));
-    if (!("kind" in declared) || declared.kind !== "thread") {
-      new Notice(TM.notAThread, 8000);
-      return;
-    }
-    if (mode === "studio") {
-      await insertStudioQuote(this.studioInsertDeps(editor, file), file.path);
-      return;
-    }
-
-    const candidates = await this.pickerCandidates(file.path);
-    if (candidates.length === 0) {
-      new Notice(TM.nothingToQuote, 8000);
-      return;
-    }
-
-    const picked = await promptForItem(this.app, candidates);
-    if (!picked) return;
-    new Notice(TM.reading, 3000);
-    const quotable = await runFetchQuotable(this.env(), picked.id);
-    if (!quotable.ok) {
-      this.show(quotable.outcome);
-      return;
-    }
-    const choice = await promptForQuote(this.app, quotable);
-    if (!choice) return;
-    if (choice === "link") {
-      editor.replaceSelection(`[[${this.linkTextOf(picked, file.path)}]]`);
-      new Notice(TM.linkInserted, 5000);
-      return;
-    }
-    const block = quoteBlock(this.linkTextOf(picked, file.path), choice);
-    if (!block.ok) {
-      new Notice(block.reason === "cannot" ? TM.cannotQuote : TM.selectFirst, 8000);
-      return;
-    }
-    this.putBlock(editor, block.text, choice);
+    const studioFor = (note: { path: string }): StudioInsertDeps => {
+      const file = this.app.vault.getFileByPath(note.path);
+      if (!file) throw new Error(`the note ${note.path} is gone`);
+      return this.studioInsertDeps(editor, file);
+    };
+    return {
+      note: () => this.app.workspace.getActiveFile(),
+      routeMode: (path) => routeFor(this.settings.routes, path)?.mode ?? null,
+      kindOf: (path) => { const file = this.app.vault.getFileByPath(path); const declared = localKind(file ? vault.frontmatterValue(noteRefOf(file), "blyg_kind") : undefined); return "kind" in declared ? declared.kind : undefined; },
+      studioQuote: (note) => insertStudioQuote(studioFor(note), note.path),
+      studioLink: (note) => insertStudioLink(studioFor(note), note.path),
+      candidates: (activePath) => this.pickerCandidates(activePath),
+      pickItem: (candidates, placeholder) => promptForItem(this.app, candidates, placeholder),
+      fetchQuotable: (id) => runFetchQuotable(this.env(), id),
+      choosePassage: (quotable) => promptForQuote(this.app, quotable),
+      linkText: (file, from) => this.linkTextOf(file, from),
+      replaceSelection: (text) => editor.replaceSelection(text),
+      putBlock: (block, choice) => this.putBlock(editor, block, choice),
+      notify: (text, ms) => void new Notice(text, ms),
+      show: (outcome) => this.show(outcome),
+    };
   }
 
   /** The quote's lines at the cursor, standing on their own lines. */
