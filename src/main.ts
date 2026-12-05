@@ -8,10 +8,10 @@ import { createDataUpdater } from "./app/dataUpdater";
 import { createDataWatch } from "./app/dataWatch";
 import { adoptFromDisk } from "./app/settingsAdopt";
 import { createDeployMemory } from "./app/deployMemory";
-import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile";
+import { TM } from "./app/threadMessages"; import { createNewItemFile } from "./app/newItemFile"; import { createReaderReply } from "./app/readerReply";
 import { type ItemKind } from "./app/itemTemplate";
 import { templateClock } from "./app/momentFormat";
-import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, quoteBlockOf, renamedForThread, passageFromSelection, replyBody, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
+import { blockToInsert, embedReplacement, extractedItemBody, extractionVerdict, pickerCandidates, quoteBlock, quoteBlockOf, renamedForThread, replyBody, threadConversion, type PickerEntry, type QuoteChoice } from "./app/threadCommands";
 import { localKind } from "./core/blyg";
 import { isBlygId } from "./core/ids";
 import { routeFor } from "./core/routes";
@@ -56,7 +56,7 @@ import { parseReaderCache, readerCacheOf } from "./ui/readerCache";
 import { registerFeatureEntries } from "./features/register"; import { createFeatures } from "./features/registry";
 import { reopenInLastMode } from "./ui/readerMode"; import { BLYG_READER_VIEW, BlygReaderView, excerptOf, type ReaderHost } from "./ui/ReaderView"; import { createMarginalia } from "./marginalia/wire";
 import { createReaderService } from "./app/readerService"; import { createShelf } from "./app/shelfService"; import { createReaderWrites } from "./app/readerWrites";
-import { createFollowHost, replyPlan } from "./app/followHost";
+import { createFollowHost } from "./app/followHost";
 import type { InboundMention, ReadingPost } from "./studio/reading";
 import { confirmWithModal } from "./ui/WritePreviewModal";
 import { chooseImports } from "./ui/ImportModal";
@@ -1053,37 +1053,17 @@ export default class BlygPlugin extends Plugin {
       readCache: () => this.readReaderCache(),
       writeCache: (data) => this.writeReaderCache(data), viewed: (post) => void this.recent.viewed(post),
       openWeb: (url) => window.open(url, "_blank"),
-      replyTo: async (post: ReadingPost, wanted?: string) => {
-        this.rememberPosts([post]); // the note this starts shows this post's words at once
-        const { pick, selection } = replyPlan(post, wanted, excerptOf(post.contentHtml, 60));
-        const target = await runStudioReplyTarget(this.env(), pick);
-        if (!target.ok) return void new Notice(target.message, 10000);
-        const ref = writtenRef(pick, "");
-        // Text selected in the post: the reply quotes exactly that passage (a partial quote, protocol 10.2). The passage is cut from the item's own text, so it matches
-        // what the Studio checks; when the selection cannot be found there, the quote window opens and the passage is chosen in it.
-        if (selection !== undefined && selection.trim() !== "") {
-          new Notice(TM.reading, 3000);
-          const quotable = await runStudioQuotable(this.env(), pick);
-          if (!quotable.ok) return void this.show(quotable.outcome);
-          let choice: QuoteChoice | "link" | null = null;
-          const found = passageFromSelection(quotable.text, selection);
-          if (found !== null) choice = { kind: "passage", selected: found };
-          else {
-            new Notice(TM.selectionNotFound, 8000);
-            choice = await promptForQuote(this.app, quotable);
-          }
-          if (choice === null) return;
-          if (choice === "link") {
-            await this.createNote("thread", replyBody(this.wholeRefOf(pick, "")), target.target);
-            return;
-          }
-          const block = quoteBlockOf(ref, choice);
-          if (!block.ok) return void new Notice(block.reason === "cannot" ? TM.cannotQuote : TM.selectFirst, 8000);
-          await this.createNote("thread", `${block.text}\n\n`, target.target);
-          return;
-        }
-        await this.createNote("thread", pick.quotable === false ? "" : replyBody(this.wholeRefOf(pick, "")), target.target);
-      },
+      replyTo: createReaderReply({ // the reader's Reply (app/readerReply.ts)
+        remember: (posts) => this.rememberPosts(posts),
+        excerpt: (post) => excerptOf(post.contentHtml, 60),
+        target: (pick) => runStudioReplyTarget(this.env(), pick),
+        quotable: (pick) => runStudioQuotable(this.env(), pick),
+        choosePassage: (quotable) => promptForQuote(this.app, quotable),
+        wholeRef: (pick) => this.wholeRefOf(pick, ""),
+        createThread: (body, target) => this.createNote("thread", body, target),
+        notify: (text, ms) => void new Notice(text, ms),
+        show: (outcome) => this.show(outcome),
+      }),
       ...this.readerLookups, // the reader's one-off Studio questions (app/readerLookups.ts)
       openOwnItem: async (itemId) => {
         const file = this.app.vault.getMarkdownFiles().find((f) => this.app.metadataCache.getFileCache(f)?.frontmatter?.blyg_id === itemId);
