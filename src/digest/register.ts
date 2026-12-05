@@ -44,11 +44,14 @@ import { PostPool } from "./editionPosts";
 import { latestCutoff, nextCutoff, EDITION_MS } from "./edition";
 import { type EventRef } from "obsidian";
 import type { ShelfFacade } from "../app/shelfService";
+import type { PhotoSource } from "../ui/digestPhoto";
 
 export interface DigestDeps {
   /** The reader's saved list (plugin storage), or null. */
   /** The reader's font setting (the digest follows it). */
   font: () => ReaderFont;
+  /** The Daily's thumbnails: the setting "Pictures in the Daily" and the owner's Studio origin (its pictures load without a tap). Absent: no thumbnails. */
+  photos?: PhotoSource;
   /** The setting "Digest time" ("HH:MM", the device's clock). */
   time: () => string;
   /** Change the settings the Daily menu owns (Digest time, Write automatically) and keep them. */
@@ -258,6 +261,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     retain: (posts) => pool.retain(posts),
     coverage: () => pool.coverage(),
     font: () => deps.font(),
+    ...(deps.photos ? { photos: deps.photos } : {}),
     showFeed: async (leaf) => void (await leaf.setViewState({ type: BLYG_READER_VIEW, active: true })),
     openPost: async (post, leaf, order) => {
       await leaf.setViewState({ type: BLYG_READER_VIEW, active: true });

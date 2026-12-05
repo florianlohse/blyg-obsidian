@@ -108,6 +108,8 @@ export interface BlygSettings {
    */
   readerPane: {
     images: "click" | "always";
+    /** Pictures in the Daily's thumbnails (ui/digestPhoto.ts). `always` (the default): loaded as the row is drawn; `click`: a placeholder that loads that picture when tapped. Own-Studio pictures load either way. Separate from `images`, which the reader's text view uses. */
+    dailyImages: "click" | "always";
     /** How a post opens: `web` shows the author's own page inside Obsidian (sandboxed, no scripts; it loads like a visit to that page), `text` draws the
      *  post's text in Obsidian (images follow `images`). A page that refuses to be shown inside another app falls back to `text`. */
     /** The font of a post's content (not the interface). See ui/readerFonts.ts. */
@@ -182,7 +184,7 @@ export function defaultSettings(flavour: "release" | "dev" = "release"): BlygSet
     respond: { draftsPrefix: "blyg/" },
     mentions: { repoPath: "data/mentions.json" },
     webQuote: { ...DEFAULT_WEB_QUOTE },
-    readerPane: { images: "click", font: "default", contrast: "normal", shareInbox: "", autoRead: true, filter: { sort: "newest", source: null, unreadOnly: false, length: "any", repliesToMe: false } },
+    readerPane: { images: "click", dailyImages: "always", font: "default", contrast: "normal", shareInbox: "", autoRead: true, filter: { sort: "newest", source: null, unreadOnly: false, length: "any", repliesToMe: false } },
     digest: { useAi: false, endpoint: "https://api.anthropic.com", model: "claude-sonnet-5-5", keySecretName: "", dailyTokenCeiling: 2000000, autoWrite: false, time: "07:00" },
     marginalia: { markers: true, bottom: true },
     features: {},
