@@ -18,6 +18,11 @@ describe("HX2: the read look of the Daily", () => {
       expect(ratio(mix(fg, bg, pct), bg)).toBeLessThan(ratio(fg, bg) - 3); // clearly below the unread text
     }
   });
+  it("a read story's thumbnail fades by the same degree as its text, and only in a read story", () => {
+    const fade = Number(/--blyg-read-fade: ([\d.]+);/.exec(css)?.[1]);
+    expect(fade).toBeCloseTo(pct, 2);
+    expect(css).toMatch(/\.blyg-story\.blyg-is-read > \.blyg-photo-lead \{ opacity: var\(--blyg-read-fade/);
+  });
   it("shows a read item by one small mark at the right (a filled disc with a check), not by a disc before the headline; the dimmed text stays", () => {
     expect(css).toMatch(/\.blyg-readmark\[data-state="read"\] \{[^}]*background: var\(--interactive-accent\)/);
     expect(css).toMatch(/\.blyg-readmark\[data-state="read"\]::after \{ content: "\\2713"/);
