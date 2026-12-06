@@ -26,7 +26,7 @@ import { OlderPosts } from "./readerOlderRow";
 import { newWindowMemory, restartWindow, StreamWindow } from "./readerWindow";
 import type { StudioListedItem } from "../studio/types";
 import { bottomClearance } from "./readerBottom";
-import { hostOf, limiter, mentionBadge, postOfMention, visibleMentions } from "./readerMentions";
+import { hostOf, limiter, markMentionsSeen, mentionBadge, mentionsLabel, mentionsSeenAt, newMentionCount, postOfMention, visibleMentions } from "./readerMentions";
 import { drawDigestChip } from "./readerDigestChip";
 import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
 import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, unfollowedReplyTitle, type FollowHost } from "./readerFollow";
@@ -776,9 +776,9 @@ export class BlygReaderView extends ItemView {
 
   private drawFeedHeader(h: HTMLElement): void {
     const row = h.createDiv({ cls: "blyg-reader-bar" });
-    for (const [id, label] of [["stream", "Reading"], ["mentions", `Mentions${this.data ? ` (${visibleMentions(this.data.mentions).length})` : ""}`]] as const) {
+    for (const [id, label] of [["stream", "Reading"], ["mentions", this.data ? mentionsLabel(visibleMentions(this.data.mentions).length, this.tab === "mentions" ? 0 : newMentionCount(this.data.mentions, mentionsSeenAt(this.app))) : "Mentions"]] as const) {
       this.button(row, label, () => {
-        this.tab = id;
+        if (id === "mentions" || this.tab === "mentions") markMentionsSeen(this.app); this.tab = id; // opening and leaving the tab are both a look
         this.drawHeader();
         this.drawBody();
         // The mentions are read with the whole window, not with every quick look: when they are old, read them as the tab opens.

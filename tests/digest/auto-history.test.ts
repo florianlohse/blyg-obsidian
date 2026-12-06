@@ -311,7 +311,7 @@ describe("the editions under the date", () => {
     const back = m.root.all().find((e) => cls(e).has("blyg-daily-back"))!;
     expect(back.text).toBe("‹ Back to today");
     back.click();
-    expect(m.texts()).toContain("Your digest");
+    expect(m.texts()).toContain("Your digest · not edited by AI"); // no story of this edition was written by the AI (#327)
     expect(m.root.all().some((e) => cls(e).has("blyg-daily-back"))).toBe(false);
   });
   it("opens a post the reader still holds, and shows a missing one as a plain row with a note", async () => {

@@ -1,7 +1,7 @@
 // S15 chunk 2b: mentions shown like posts.
 import { describe, expect, it } from "vitest";
 import type { InboundMention, ReadingPost } from "../src/studio/reading";
-import { hostOf, limiter, mentionBadge, mentionLead, postFromPeek, postOfMention, sameOrigin, visibleMentions } from "../src/ui/readerMentions";
+import { hostOf, limiter, mentionBadge, mentionLead, postFromPeek, postOfMention, sameOrigin, visibleMentions, mentionsLabel, newMentionCount } from "../src/ui/readerMentions";
 
 const m = (over: Partial<InboundMention> = {}): InboundMention => ({ id: "m1", targetItemId: "t1", relation: "stub", status: "verified", hidden: false, sourceOrigin: "https://B.example/", sourceId: "x1", sourcePage: "https://b.example/x1/", sourceAuthorName: "Bea", firstSeen: "2026-11-10T10:00:00Z", ...over });
 const post = (over: Partial<ReadingPost> = {}): ReadingPost => ({ subscriptionId: "s1", subscriptionTitle: "B", origin: "https://b.example", remoteId: "x1", kind: "fragment", withdrawn: false, version: 1, readVersion: null, observedAt: "", created: null, isReply: false, contentHtml: "<p>hi</p>", contentMd: "hi", authorName: null, authorUrl: null, sourceUrl: null, ...over });
@@ -61,5 +61,24 @@ describe("the badge of a mention card", () => {
     expect(hostOf("https://b.example/x")).toBe("b.example");
     expect(hostOf(null)).toBeNull();
     expect(hostOf("not an address")).toBeNull();
+  });
+});
+
+describe("the Mentions tab's count of new mentions (#315)", () => {
+  const at = (iso: string, over: Partial<InboundMention> = {}): InboundMention => m({ firstSeen: iso, ...over });
+  const seen = Date.parse("2026-12-05T12:00:00Z");
+  it("counts the visible mentions first seen after the last look", () => {
+    const all = [at("2026-12-05T13:00:00Z", { id: "a" }), at("2026-12-06T09:00:00Z", { id: "b" }), at("2026-12-04T09:00:00Z", { id: "c" })];
+    expect(newMentionCount(all, seen)).toBe(2);
+  });
+  it("does not count hidden or failed mentions", () => {
+    const all = [at("2026-12-06T09:00:00Z", { id: "a", hidden: true }), at("2026-12-06T09:00:00Z", { id: "b", status: "failed" })];
+    expect(newMentionCount(all, seen)).toBe(0);
+  });
+  it("counts nothing before a first look has set the mark", () => expect(newMentionCount([at("2026-12-06T09:00:00Z")], null)).toBe(0));
+  it("says how many are new, else the total as before", () => {
+    expect(mentionsLabel(7, 3)).toBe("Mentions · 3 new");
+    expect(mentionsLabel(7, 0)).toBe("Mentions (7)");
+    expect(mentionsLabel(0, 0)).toBe("Mentions (0)");
   });
 });
