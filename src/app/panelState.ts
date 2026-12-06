@@ -24,7 +24,7 @@ import { studioAddress, studioItemUrl } from "../studio/address";
 import { sameOrigin, ORIGIN_KEY, SENT_KEY, URL_KEY } from "../studio/record";
 import { editedInStudio, type StudioFacts } from "../studio/live";
 import { localStudioHash, resolveImages, type DigestCache } from "../studio/media";
-import { panelLines, prepareStudioText } from "../studio/text";
+import { BREAKS_KEY, joinLinesOf, panelLines, prepareStudioText } from "../studio/text";
 import type { PublishedRecord, PublishedStore } from "./publishedStore";
 import { githubInUse } from "../settings/studioOnly";
 import { activeBranch, activeChannel, toPublishSettings } from "./publishSettings";
@@ -48,6 +48,8 @@ export interface LocalBlygFrontmatter {
   hoppers?: unknown;
   /** Studio routes: `blyg_stub_of`, what the thread is a reply to (roadmap S10). */
   stubOf?: unknown;
+  /** Studio routes: `blyg_breaks`, "join" when the note joins single line breaks into paragraphs (#292); absent keeps them. */
+  breaks?: unknown;
 }
 
 /** What a note quotes and links to, counted locally (no network), and whatever already stops it from being published. */
@@ -238,6 +240,8 @@ export interface PanelState {
    * not known), and whether the two differ. Changing hoppers needs no published item; "Use the Studio's hoppers" does.
    */
   hoppers?: { note: string[] | null; studio: string[] | null; differ: boolean; canTake: boolean };
+  /** Studio notes (#292): whether single line breaks are kept as breaks (the default) or joined into paragraphs, as the note says. */
+  breaks?: "keep" | "join";
   /**
    * Fragments in a Blyg or Studio folder: how long the text is that a publish would send (properties and `%%` comments left out, the same count as the limit
    * check) and the limit that applies (the setting, never more than the contract allows). Absent for threads and for notes outside a publish folder.
@@ -344,7 +348,7 @@ export function computePanelState(input: PanelInput): PanelState {
     ok: core.status === "in-sync" || core.status === "plain-in-sync",
     showWithdraw: (blygRoute || core.route?.mode === "studio") && !draftsOnly,
     ...(core.route?.mode === "studio" && input.studio ? { studio: studioInfo(input.studio) } : {}),
-    ...(core.route?.mode === "studio" && input.note?.extension === "md" && core.status !== "studio-missing" ? { hoppers: hopperInfo(input) } : {}),
+    ...(core.route?.mode === "studio" && input.note?.extension === "md" && core.status !== "studio-missing" ? { hoppers: hopperInfo(input), breaks: joinLinesOf(input.frontmatter.breaks) ? ("join" as const) : ("keep" as const) } : {}),
     ...(core.route?.mode === "studio" && input.note?.extension === "md" ? stubInfo(input.frontmatter.stubOf, core.kind) : {}),
     // Repost is a corner case of the older GitHub way: offered only to a setup that uses GitHub (settings/studioOnly.ts). Hidden, not removed.
     showRepost: core.status === "other-blyg" && githubInUse(input.settings),
@@ -893,6 +897,7 @@ export async function loadPanelState(env: PanelEnv, note: NoteRef | null): Promi
       url: vault.frontmatterValue(note, URL_KEY),
       hoppers: vault.frontmatterValue(note, HOPPERS_KEY),
       stubOf: vault.frontmatterValue(note, STUB_KEY),
+      breaks: vault.frontmatterValue(note, BREAKS_KEY),
     };
     const route = routeFor(settings.routes, note.path);
     const needsHash = route?.mode === "blyg" && note.extension === "md" && isBlygId(frontmatter.id) && frontmatter.withdrawn !== true;
