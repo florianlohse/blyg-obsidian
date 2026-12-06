@@ -1,5 +1,6 @@
 // S15 chunk 2b: what the reader needs to show a mention like a post. A mention row says who mentioned one of the owner's items and where; the TEXT of the
 // mentioning item comes from the reading list when the Studio reads that blyg, otherwise from a peek at it by address (no subscription needed).
+import type { App } from "obsidian";
 import type { StudioPeek } from "../studio/types";
 import type { InboundMention, ReadingPost } from "../studio/reading";
 
@@ -102,3 +103,23 @@ export function limiter(limit: number): <T>(job: () => Promise<T>) => Promise<T>
     }
   };
 }
+
+/** #315: the label of the Mentions tab: how many mentions are new since the reader last looked ("Mentions · 3 new"), else the total as before ("Mentions (7)"). */
+export const mentionsLabel = (total: number, fresh: number): string => (fresh > 0 ? `Mentions · ${fresh} new` : `Mentions (${total})`);
+
+/** Visible mentions first seen after `seenAt` (a time in ms). With no memory yet (null) nothing counts as new: the first look sets the mark, so old mentions are not announced as news. */
+export function newMentionCount(all: InboundMention[], seenAt: number | null): number {
+  if (seenAt === null) return 0;
+  return visibleMentions(all).filter((m) => Date.parse(m.firstSeen) > seenAt).length;
+}
+
+const MENTIONS_SEEN_KEY = "blyg-mentions-seen-at";
+/** When the Mentions tab was last looked at, on this device only (Obsidian's local storage: not synced). The very first call sets the mark and answers null, so old mentions are not announced as news. */
+export function mentionsSeenAt(app: App): number | null {
+  const v: unknown = app.loadLocalStorage(MENTIONS_SEEN_KEY);
+  const n = typeof v === "string" ? Number(v) : NaN;
+  if (Number.isFinite(n)) return n;
+  markMentionsSeen(app);
+  return null;
+}
+export const markMentionsSeen = (app: App): void => app.saveLocalStorage(MENTIONS_SEEN_KEY, String(Date.now()));

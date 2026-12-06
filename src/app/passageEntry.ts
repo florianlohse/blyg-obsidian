@@ -60,15 +60,24 @@ export function registerPassages(plugin: Plugin, deps: PassageDeps): void {
 
   plugin.addCommand({
     id: "send-passage-to-note",
-    name: "Send selected passage to a note",
+    name: "Send selected passage (or the open post) to a note",
     callback: () => {
       if (seen && Date.now() - seen.at < COMMAND_HOLD_MS) return send(seen.post, seen.text);
+      // Nothing selected: the open post as a whole (#316). The same checks run (own post, withdrawn, not followed).
+      const open = openReaderPost(app);
+      if (open) return send(open, "");
       new Notice(PM.noSelection, 6000);
     },
   });
 }
 
-/** The whole flow for one passage. Never throws: every failure is a notice, and nothing is written before the destination is confirmed. */
+/** The post open in a reader pane, if any. */
+function openReaderPost(app: App): ReadingPost | null {
+  for (const leaf of app.workspace.getLeavesOfType(BLYG_READER_VIEW)) if (leaf.view instanceof BlygReaderView) { const p = leaf.view.currentPost(); if (p) return p; }
+  return null;
+}
+
+/** The whole flow for one passage; an empty `selection` means the whole post. Never throws: every failure is a notice, and nothing is written before the destination is confirmed. */
 async function sendPassage(app: App, plugin: Plugin, deps: PassageDeps, post: ReadingPost, selection: string): Promise<void> {
   const settings = deps.settings();
   const folders = parseFolders(settings.passages.folders);
@@ -86,13 +95,14 @@ async function sendPassage(app: App, plugin: Plugin, deps: PassageDeps, post: Re
   try {
     const quotable = await readQuotable(built.studio.client, pick);
     if (!quotable.ok) return void new Notice(quotable.outcome.notices.join(" "), 10000);
-    const found = passageFromSelection(quotable.text, selection);
-    if (found === null) return void new Notice(PM.notFound, 10000);
+    const whole = selection.trim() === "";
+    const found = whole ? quotable.text.trim() : passageFromSelection(quotable.text, selection);
+    if (found === null || found === "") return void new Notice(PM.notFound, 10000);
     const label = cleanLabel(pick.label);
-    const made = quoteBlockOf(label === "" ? pick.id : `${pick.id} | ${label}`, { kind: "passage", selected: found });
+    const made = quoteBlockOf(label === "" ? pick.id : `${pick.id} | ${label}`, whole ? { kind: "whole" } : { kind: "passage", selected: found });
     if (!made.ok) return void new Notice(PM.cannotQuote, 8000);
     block = made.text;
-    passage = found;
+    passage = whole ? found.slice(0, 300) : found;
   } catch {
     return void new Notice(PM.writeFailed, 8000);
   }

@@ -129,7 +129,7 @@ export interface BlygSettings {
    * The Daily's optional AI layer (src/digest/llm.ts). Off by default; optional in data.json like `webQuote` (no schema change: an older plugin ignores it).
    * `keySecretName` is the NAME of the keychain entry holding the provider's API key, never the key.
    */
-  digest: { useAi: boolean; endpoint: string; model: string; keySecretName: string; dailyTokenCeiling: number; /** "Write the digest automatically": once per edition, in the background (default off). */ autoWrite: boolean; /** "Digest time": the local clock time ("HH:MM") an edition of the Daily starts at (src/digest/edition.ts). */ time: string; };
+  digest: { useAi: boolean; endpoint: string; model: string; keySecretName: string; dailyTokenCeiling: number; /** "Write the digest automatically": once per edition, in the background (default off). */ autoWrite: boolean; /** #364: "v2" groups the Daily by the experimental Story rules (src/digest/storyRules.ts); absent: "v1". Synced like the other settings. */ storyRules?: "v1" | "v2"; /** "Digest time": the local clock time ("HH:MM") an edition of the Daily starts at (src/digest/edition.ts). */ time: string; };
   /**
    * Marginalia (HK3, experimental, read-only): which of its two displays are drawn once the feature is on. `markers`: the small marks in the text where a paragraph was quoted;
    * `bottom`: the "Reception" section at the end of the note. Both on by default; turning one off only hides it.

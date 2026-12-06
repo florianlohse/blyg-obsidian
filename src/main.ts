@@ -9,7 +9,7 @@ import { createNote as createNoteFlow } from "./app/openNewNote";
 import { insertWebQuote as insertWebQuoteFlow } from "./app/webQuoteInsert";
 import { listRepostedItems as listRepostedItemsFlow } from "./app/repostedList";
 import { insertItemLink as insertItemLinkFlow, insertQuote as insertQuoteFlow, type GithubInsertDeps } from "./app/githubInsert";
-import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow } from "./app/noteCommands";
+import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow, toggleLineBreaks } from "./app/noteCommands";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
@@ -138,7 +138,7 @@ export default class BlygPlugin extends Plugin {
     this.addCommand({ id: "open-reader", name: "Open reader", callback: () => void this.openReader() });
     this.addCommand({ id: "open-reader-sidebar", name: "Open reader in the sidebar", callback: () => void this.openReader("sidebar") });
     // The switchable features (the Daily and its AI layer, the share entry, the dev commands) register here, each only when features/registry.ts says it is on.
-    registerFeatureEntries(this, this.features, { digest: { font: () => this.settings.readerPane.font, photos: { mode: () => this.settings.readerPane.dailyImages, origin: () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; } }, time: () => this.settings.digest.time, set: (patch) => { Object.assign(this.settings.digest, patch); void this.saveSettings(); }, readList: () => this.readReaderCache(), reader: { ...this.readerService, writeCache: (data) => this.writeReaderCache(data) }, mode: { get: () => this.settings.readerPane.mode ?? "feed", set: (m) => { this.settings.readerPane.mode = m; void this.saveSettings(); } }, markRead: (post) => this.writes.mark(post, true), markUnread: (post) => this.writes.mark(post, false), shelf: this.shelf, replyTo: (post) => this.readerHost().replyTo(post), data: { load: () => this.loadData() as Promise<unknown>, update: (change, opts) => this.updateData(change, opts) }, notes: async (sub, id) => { const b = buildStudio(this.env()); return b.ok ? b.studio.client.importedNotes(sub, id) : { kind: "error", status: 0, message: b.message }; }, ai: { settings: () => this.settings.digest, keychain: obsidianKeychain(this.app), transport: obsidianTransport } }, share: { settings: () => this.settings, build: () => buildStudio(this.env()), openReader: () => this.openReader() }, contrast: () => this.settings.readerPane.contrast });
+    registerFeatureEntries(this, this.features, { digest: { font: () => this.settings.readerPane.font, photos: { mode: () => this.settings.readerPane.dailyImages, origin: () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; } }, time: () => this.settings.digest.time, storyRules: () => this.settings.digest.storyRules ?? "v1", set: (patch) => { Object.assign(this.settings.digest, patch); void this.saveSettings(); }, readList: () => this.readReaderCache(), reader: { ...this.readerService, writeCache: (data) => this.writeReaderCache(data) }, mode: { get: () => this.settings.readerPane.mode ?? "feed", set: (m) => { this.settings.readerPane.mode = m; void this.saveSettings(); } }, markRead: (post) => this.writes.mark(post, true), markUnread: (post) => this.writes.mark(post, false), shelf: this.shelf, replyTo: (post) => this.readerHost().replyTo(post), data: { load: () => this.loadData() as Promise<unknown>, update: (change, opts) => this.updateData(change, opts) }, notes: async (sub, id) => { const b = buildStudio(this.env()); return b.ok ? b.studio.client.importedNotes(sub, id) : { kind: "error", status: 0, message: b.message }; }, ai: { settings: () => this.settings.digest, keychain: obsidianKeychain(this.app), transport: obsidianTransport } }, share: { settings: () => this.settings, build: () => buildStudio(this.env()), openReader: () => this.openReader() }, contrast: () => this.settings.readerPane.contrast });
     this.addCommand({
       id: "clear-reader-cache",
       name: "Clear the reader's saved list",
@@ -653,7 +653,7 @@ export default class BlygPlugin extends Plugin {
         const editor = this.activeEditor();
         return editor ? this.insertItem(editor) : Promise.resolve(void new Notice(TM.openANote, 6000));
       },
-      openReader: () => this.openReader(), reception: (path) => (this.features.enabled("marginalia") ? this.marginalia.reception(path) : Promise.resolve(null)),
+      openReader: () => this.openReader(), toggleBreaks: () => toggleLineBreaks({ file: () => this.app.workspace.getActiveFile(), update: (f, fn) => this.app.fileManager.processFrontMatter(f, fn), notify: (t) => void new Notice(t, 8000) }), reception: (path) => (this.features.enabled("marginalia") ? this.marginalia.reception(path) : Promise.resolve(null)),
     };
   }
 
