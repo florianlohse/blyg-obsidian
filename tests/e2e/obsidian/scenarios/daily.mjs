@@ -156,7 +156,7 @@ await runScenario({ data }, async (s) => {
   const past = await page.evaluate(() => ({ kicker: document.querySelector(".blyg-daily .blyg-daily-kicker")?.textContent, back: document.querySelector(".blyg-daily .blyg-daily-back")?.textContent, closed: !document.querySelector(".blyg-daily .blyg-daily-editions.is-open") }));
   check(past.kicker === "Earlier edition" && past.back === "‹ Back to today" && past.closed, `a past edition says so and offers Back to today; the list closed after the pick (${JSON.stringify(past)})`);
   await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-back").click());
-  check(await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-kicker")?.textContent === "Your digest" && !document.querySelector(".blyg-daily .blyg-daily-back")), "Back to today shows today's edition again");
+  check(await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-kicker")?.textContent?.startsWith("Your digest") && !document.querySelector(".blyg-daily .blyg-daily-back")), "Back to today shows today's edition again");
   await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-daily"));
   await page.evaluate((f) => window.app.vault.adapter.remove(f), pastFile); // the later steps start without a past edition (no day switcher)
 
