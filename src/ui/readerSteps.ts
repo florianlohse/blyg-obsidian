@@ -2,7 +2,7 @@
 // the open post was opened from, in that list's order, whatever the entry point. From the digest that list is the Daily's page top to bottom (every story's posts, then the
 // singles, read ones included); from the feed it is the feed as it is shown (its order, filter or Saved view). The counter counts that same list and names it ("Digest 4 of 12").
 import { heldSectionOf } from "../digest/placement";
-import type { ReadingPost } from "../studio/reading";
+import { isUnread, type ReadingPost } from "../studio/reading";
 
 const keyOf = (p: ReadingPost): string => `${p.subscriptionId}/${p.remoteId}`;
 
@@ -15,11 +15,24 @@ export interface Step {
   mode: StepMode;
   /** The heading of the Daily the open post is under ("Garden", "Top stories"), when the page drew sections; the counter names it. */
   section?: string;
+  /** Skip read is on: the indexes (into `keys`) that Previous and Next go to, null when no unread post lies that way. Absent: the plain neighbours. */
+  to?: { prev: number | null; next: number | null };
+  /** Skip read is on: how many posts of the walk are unread, and the open post's place among them (null while it is itself read). */
+  unread?: { total: number; at: number | null };
 }
+
+/** The index Previous (-1) or Next (1) goes to from where the open post is, or null when there is none that way. */
+export const stepTarget = (w: Step, delta: 1 | -1): number | null => {
+  if (w.to) return delta > 0 ? w.to.next : w.to.prev;
+  const i = w.at + delta;
+  return i >= 0 && i < w.keys.length ? i : null;
+};
 
 /** The Daily's posts in the order the page shows them, handed to the reader when a post is opened from the digest. */
 export class DigestWalk {
   private posts: ReadingPost[] = [];
+  /** "Skip read" (the Daily's post view): Previous and Next pass over posts already read. Off to begin with; kept while the reader is open, not saved. */
+  skipRead = false;
   set(posts: readonly ReadingPost[] | null): void {
     const seen = new Set<string>();
     this.posts = (posts ?? []).filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p)));
@@ -28,11 +41,17 @@ export class DigestWalk {
     this.set(null);
   }
   /** Where `p` is in the digest's order, or null when no digest list is held or `p` is not on it. */
-  where(p: ReadingPost): Step | null {
+  where(p: ReadingPost, live: (q: ReadingPost) => ReadingPost = (q) => q): Step | null {
     const keys = this.posts.map(keyOf);
     const at = keys.indexOf(keyOf(p));
     const section = at < 0 ? undefined : heldSectionOf(this.posts[at]?.remoteId ?? "");
-    return at < 0 ? null : { keys, at, mode: "digest", ...(section ? { section } : {}) };
+    if (at < 0) return null;
+    const step: Step = { keys, at, mode: "digest", ...(section ? { section } : {}) };
+    if (!this.skipRead) return step;
+    const open = this.posts.map((q) => isUnread(live(q)));
+    const before = open.slice(0, at).lastIndexOf(true);
+    const after = open.indexOf(true, at + 1);
+    return { ...step, to: { prev: before < 0 ? null : before, next: after < 0 ? null : after }, unread: { total: open.filter(Boolean).length, at: open[at] ? open.slice(0, at + 1).filter(Boolean).length : null } };
   }
   post(key: string): ReadingPost | null {
     return this.posts.find((q) => keyOf(q) === key) ?? null;
@@ -52,7 +71,7 @@ const LONG_PRESS_MS = 500;
 export function drawSteps(row: HTMLElement, where: Step, h: StepHooks): void {
   const what = where.mode === "digest" ? "digest" : "feed";
   const steps = row.createDiv({ cls: "blyg-reader-steps" });
-  const prev = h.button(steps, "", () => h.step(-1, false), { cls: "blyg-reader-step blyg-reader-step-prev", disabled: where.at <= 0, title: `The post before this one in the ${what}` });
+  const prev = h.button(steps, "", () => h.step(-1, false), { cls: "blyg-reader-step blyg-reader-step-prev", disabled: stepTarget(where, -1) === null, title: `The post before this one in the ${what}` });
   h.addIcon(prev, "chevron-left");
   let longPressed = false;
   const next = h.button(steps, "", () => {
@@ -61,7 +80,7 @@ export function drawSteps(row: HTMLElement, where: Step, h: StepHooks): void {
       return;
     }
     return h.step(1, false);
-  }, { cls: "blyg-reader-step blyg-reader-step-next", disabled: where.at >= where.keys.length - 1, title: `The post after this one in the ${what}. Hold to mark this one read and go on.` });
+  }, { cls: "blyg-reader-step blyg-reader-step-next", disabled: stepTarget(where, 1) === null, title: `The post after this one in the ${what}. Hold to mark this one read and go on.` });
   h.addIcon(next, "chevron-right");
   prev.setAttr("aria-label", "Previous");
   next.setAttr("aria-label", "Next");
@@ -80,7 +99,8 @@ export function drawSteps(row: HTMLElement, where: Step, h: StepHooks): void {
 
 /** The counter text: the mode word, the heading the post is under when the Daily has one, then the numbers ("Feed · 9 of 38", "Digest · Work and Culture · 4 of 12"). */
 export function stepLabel(where: Step): { name: string; numbers: string } {
-  return { name: where.mode === "digest" ? (where.section ? `Digest · ${where.section}` : "Digest") : "Feed", numbers: `${where.at + 1} of ${where.keys.length}` };
+  const numbers = where.unread ? (where.unread.at === null ? `${where.unread.total} unread` : `${where.unread.at} of ${where.unread.total} unread`) : `${where.at + 1} of ${where.keys.length}`;
+  return { name: where.mode === "digest" ? (where.section ? `Digest · ${where.section}` : "Digest") : "Feed", numbers };
 }
 
 /** Where the open post is in what Next and Previous walk, short, italic and muted, in the right half of the header's first row. The name of the list gives way with an ellipsis; the numbers never do. */
@@ -91,6 +111,14 @@ export function stepCount(parent: HTMLElement, where: Step): void {
   const num = count.createSpan({ cls: "blyg-reader-stepnum" });
   num.appendText(" · ");
   const [at, of] = numbers.split(" of ");
+  if (of === undefined) return void num.appendText(numbers); // "3 unread": the open post is read, so it has no place among them
   num.createEl("strong", { text: at });
   num.appendText(` of ${of}`);
+}
+
+/** The "Skip read" switch beside the counter (the Daily's walk only): on, Previous and Next pass over read posts. It changes only how the walk steps; the open post stays. */
+export function skipToggle(parent: HTMLElement, where: Step, on: boolean, h: Pick<StepHooks, "button">, flip: () => void): void {
+  if (where.mode !== "digest") return;
+  const b = h.button(parent, "Skip read", flip, { cls: `blyg-reader-skipread${on ? " is-on" : ""}`, title: on ? "Previous and Next skip posts you have read. Tap to walk all posts again." : "Tap to make Previous and Next skip posts you have read." });
+  b.setAttr("aria-pressed", on ? "true" : "false");
 }

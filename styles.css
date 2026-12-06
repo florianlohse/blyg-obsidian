@@ -1239,3 +1239,7 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-image-mark { display: inline-flex; align-items: center; gap: 2px; margin-left: var(--size-4-2); color: var(--text-muted); font-style: normal; font-size: var(--font-ui-smaller); line-height: 1; vertical-align: middle; }
 .blyg-image-mark-icon { display: inline-flex; }
 .blyg-image-mark-icon svg { width: 1em; height: 1em; }
+
+/* Skip read: a small switch beside the post counter; quiet while off, filled while on (#193). */
+.blyg-reader .blyg-reader-bar-main .blyg-reader-skipread { flex: none; border-radius: 999px; background: transparent; box-shadow: none; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); }
+.blyg-reader .blyg-reader-bar-main .blyg-reader-skipread.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }

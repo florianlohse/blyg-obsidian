@@ -18,7 +18,7 @@ import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from ".
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart"; import { connectFor } from "./readerConnect";
 import { askAndWait } from "../app/readerRefresh";
-import { drawSteps, DigestWalk, stepCount, type Step } from "./readerSteps";
+import { drawSteps, DigestWalk, skipToggle, stepCount, stepTarget, type Step } from "./readerSteps";
 import { CONTRASTS, type ReaderContrast } from "./readerLook";
 import { responseChip, responseIndex, type ResponseEntry } from "./readerResponses";
 import { changedCount, chooseWalk, keepOlderTail, keepOwnPosts, knownOf, mergeFresh, READER_KEEP, type OlderResult, type SyncMemory } from "./readerSync";
@@ -645,7 +645,7 @@ export class BlygReaderView extends ItemView {
   private stepKeys: string[] | null = null;
   /** Where the open post is in what Next and Previous walk: the digest's whole order when it was opened from the Daily, else the feed's list. */
   private stepIndex(p: ReadingPost): Step | null {
-    const digest = this.walk.where(p);
+    const digest = this.walk.where(p, (q) => this.live(q));
     if (digest) return digest;
     if (!this.data || !this.inFeed(p)) return null;
     this.stepKeys ??= (this.shelfUi.view?.map((q) => this.live(q)) ?? arrange(this.data.posts, this.filter, this.mineIds)).map(keyOf);
@@ -657,7 +657,7 @@ export class BlygReaderView extends ItemView {
   private async stepTo(p: ReadingPost, delta: 1 | -1, markRead: boolean): Promise<void> {
     const where = this.stepIndex(p);
     if (!where || this.moving) return;
-    const key = where.keys[where.at + delta];
+    const to = stepTarget(where, delta), key = to === null ? undefined : where.keys[to];
     const target = key === undefined ? null : (where.mode === "digest" ? this.walk.post(key) : null) ?? this.data?.posts.find((q) => keyOf(q) === key) ?? null;
     if (!target) return;
     this.moving = true;
@@ -854,7 +854,7 @@ export class BlygReaderView extends ItemView {
     const top = h.createDiv({ cls: "blyg-reader-bar blyg-reader-bar-main" });
     const toPost = this.trail.length > 0 || this.returnTo.active;
     this.button(top, toPost ? "Back" : "Reader", () => this.closePost(), { cls: "blyg-reader-back", title: toPost ? "Back to the post you came from" : "Back to the reader" });
-    if (where) stepCount(top, where); // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
+    if (where) { skipToggle(top, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); stepCount(top, where); } // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
     // The second line: the blyg (its name is the only link), and under it the small print, one line that gives way at its end: the saved mark, how long it takes to read (bold, first), when, and the replies chip when something answers it.
     const meta = h.createDiv({ cls: "blyg-reader-meta blyg-reader-postmeta" });
     const blygUrl = p.origin ?? (web ? new URL(web).origin : null);
