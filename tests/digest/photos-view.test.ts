@@ -33,6 +33,7 @@ async function mount(posts: ReadingPost[], photos?: DigestHost["photos"]): Promi
   await view.onOpen();
   return { root: (view as unknown as { contentEl: El }).contentEl, view };
 }
+const storyReply = (lead: ReadingPost): ReadingPost => post("<p>Lovely, I took some pictures there yesterday as well, here they are.</p>", { isReply: true, stubTarget: { origin: lead.origin ?? "", id: lead.remoteId } });
 const imgs = (root: El): El[] => root.all().filter((e) => e.tag === "img");
 const boxes = (root: El): El[] => root.all().filter((e) => e.cls.has("blyg-photo"));
 const always = { mode: () => "always" as const, origin: () => null };
@@ -44,20 +45,28 @@ describe("thumbnails in the Daily", () => {
     expect(boxes(root)).toHaveLength(0);
     expect(imgs(root)).toHaveLength(0);
   });
-  it("'always': a post with a picture gets one lazy, referrer-less thumbnail in its row, between the text and the read mark", async () => {
+  it("a single post with a picture gets no thumbnail and requests nothing, only a small image mark in its byline", async () => {
     const { root } = await mount([post(WORDS + A)], always);
+    expect(boxes(root)).toHaveLength(0);
+    expect(imgs(root)).toHaveLength(0);
     const row = root.all().find((e) => e.cls.has("blyg-story-mixed")) as El;
-    expect(row.children.map((c) => c.cls.has("blyg-story-main") ? "main" : c.cls.has("blyg-photo") ? "photo" : c.cls.has("blyg-story-markslot") ? "mark" : "?")).toEqual(["main", "photo", "mark"]);
-    const img = imgs(root)[0] as El;
-    expect(img.attrs).toMatchObject({ src: "https://img.example.com/a.png", alt: "A boat", loading: "lazy", referrerpolicy: "no-referrer" });
-    expect(imgs(root)).toHaveLength(1);
+    const mark = row.all().find((e) => e.cls.has("blyg-image-mark")) as El;
+    expect(mark.attrs["aria-label"]).toBe("1 image");
+    expect(mark.all().some((e) => e.cls.has("blyg-image-mark-count"))).toBe(false);
+  });
+  it("the image mark shows without a photo source too, and counts several pictures", async () => {
+    const { root } = await mount([post(WORDS + A + A.replace("a.png", "b.png"))]);
+    const mark = root.all().find((e) => e.cls.has("blyg-image-mark")) as El;
+    expect(mark.attrs["aria-label"]).toBe("2 images");
+    expect(mark.all().find((e) => e.cls.has("blyg-image-mark-count"))?.text).toBe("2");
   });
   it("a post without a picture, or with only a data: or javascript: address, gets none", async () => {
     const { root } = await mount([post(WORDS), post(WORDS + '<img src="data:image/png;base64,AAAA"><img src="javascript:alert(1)">')], always);
     expect(boxes(root)).toHaveLength(0);
   });
-  it("'click': a picture from another server waits behind a button and loads that one picture when tapped; nothing is requested before", async () => {
-    const { root } = await mount([post(WORDS + A)], { mode: () => "click", origin: () => null });
+  it("'click': a story's picture from another server waits behind a button and loads that one picture when tapped; nothing is requested before", async () => {
+    const lead = post(WORDS + A);
+    const { root } = await mount([lead, storyReply(lead)], { mode: () => "click", origin: () => null });
     expect(imgs(root)).toHaveLength(0);
     const box = boxes(root)[0] as El;
     expect(box.cls.has("is-waiting")).toBe(true);
@@ -66,28 +75,33 @@ describe("thumbnails in the Daily", () => {
     btn.click();
     expect(imgs(root).map((i) => i.attrs.src)).toEqual(["https://img.example.com/a.png"]);
   });
-  it("'click': a picture from the owner's own Studio loads without a tap, as in the reader", async () => {
-    const { root } = await mount([post(WORDS + '<img src="https://studio.example.net/m/1.png">')], { mode: () => "click", origin: () => "https://studio.example.net" });
+  it("'click': a story's picture from the owner's own Studio loads without a tap, as in the reader", async () => {
+    const lead = post(WORDS + '<img src="https://studio.example.net/m/1.png">');
+    const { root } = await mount([lead, storyReply(lead)], { mode: () => "click", origin: () => "https://studio.example.net" });
     expect(imgs(root)).toHaveLength(1);
   });
-  it("a post of pictures only keeps 'Image post' and its credit line reads 'Photo: <author>'", async () => {
+  it("a post of pictures only keeps 'Image post' with its normal byline and the image mark, no credit line and no thumbnail", async () => {
     const { root } = await mount([post(A, { authorName: "Bo" }), post(WORDS)], always);
     const row = root.all().filter((e) => e.cls.has("blyg-story-mixed")).find((e) => e.all().some((x) => x.text === "Image post")) as El;
-    expect(row.all().some((x) => x.cls.has("blyg-photo-credit") && x.text === "Photo: Bo")).toBe(true);
-    expect(row.all().some((x) => x.tag === "img")).toBe(true);
+    expect(row.all().some((x) => x.cls.has("blyg-photo-credit"))).toBe(false);
+    expect(row.all().some((x) => x.cls.has("blyg-image-mark"))).toBe(true);
+    expect(row.all().some((x) => x.tag === "img")).toBe(false);
   });
-  it("a story's thumbnail is its card's first child and counts every picture of its posts in a '+N' badge", async () => {
+  it("a story's thumbnail comes after its headline (never on the headline's line), before the summary, and counts every picture of its posts in a '+N' badge", async () => {
     const lead = post(WORDS + A);
     const reply = post("<p>Lovely, I took two pictures yesterday as well, here they are.</p>" + A.replace("a.png", "b.png") + A.replace("a.png", "c.png"), { isReply: true, stubTarget: { origin: lead.origin ?? "", id: lead.remoteId } });
     const { root } = await mount([lead, reply], always);
     const card = root.all().find((e) => e.cls.has("blyg-story") && !e.cls.has("blyg-story-group")) as El;
     expect(card.cls.has("blyg-has-photo")).toBe(true);
-    expect(card.children[0]?.cls.has("blyg-photo-lead")).toBe(true);
+    expect(card.children[0]?.cls.has("blyg-story-headline")).toBe(true);
+    expect(card.children[1]?.cls.has("blyg-photo-lead")).toBe(true);
     expect(card.all().find((e) => e.cls.has("blyg-photo-count"))?.text).toBe("+2");
     expect(imgs(card)).toHaveLength(1); // one thumbnail, not one per picture
   });
   it("the page's facts count what was drawn to load and what waits (report line I9)", async () => {
-    const posts = [post(WORDS + A), post("<p>Dahlias overwinter best in a cold dry shed, wrapped in newspaper.</p>" + A.replace("img.example.com", "two.example.com")), post("<p>Why I stopped keeping a reading log, after six years of it.</p>")];
+    const l1 = post(WORDS + A);
+    const l2 = post("<p>Dahlias overwinter best in a cold dry shed, wrapped in newspaper.</p>" + A.replace("img.example.com", "two.example.com"));
+    const posts = [l1, storyReply(l1), l2, storyReply(l2), post("<p>Why I stopped keeping a reading log, after six years of it.</p>")];
     const { view } = await mount(posts, { mode: () => "click", origin: () => null });
     expect((view as { pageFacts(): { photos?: unknown } }).pageFacts().photos).toEqual({ mode: "click", loading: 0, waiting: 2 });
     const second = await mount(posts, always);

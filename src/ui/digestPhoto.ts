@@ -1,4 +1,5 @@
-// One thumbnail of the Daily (board B of the image mockups, 2026-12-05): a small framed picture, grayscale with halftone dots in the stylesheet only (the picture itself is untouched,
+// One thumbnail of the Daily (board B of the image mockups, 2026-12-05), drawn for a story only (a single post or a post inside a group gets `drawImageMark`, a small
+// indicator, so the Daily stays text-heavy): a small framed picture, grayscale with halftone dots in the stylesheet only (the picture itself is untouched,
 // and the reader shows it in colour). `mode` is the setting "Images in the Daily": "always" loads the picture as the row is drawn (natively lazy, so only rows near the screen are
 // fetched); "click" draws a placeholder that loads that one picture when tapped (a picture from the owner's own Studio loads either way, as in the reader). Pictures are loaded without a
 // referrer. Nothing here reads post markup: the addresses come from digest/photos.ts, which takes them from the reader's rewriter.
@@ -6,7 +7,7 @@ import { setIcon } from "obsidian";
 import type { Photo } from "../digest/photos";
 import type { ImageMode } from "./defang";
 
-export type PhotoSize = "row" | "lead";
+export type PhotoSize = "lead";
 /** Below this many pixels on a side a loaded picture is taken for a tracking pixel or a spacer and its frame is removed. */
 export const MIN_SIDE = 40;
 
@@ -57,4 +58,14 @@ export function drawPhoto(into: HTMLElement, photos: readonly Photo[], size: Pho
   });
   badge();
   return box;
+}
+
+/** The indicator of a single post or a group's post that carries pictures: a small image icon, and the number when there is more than one. No picture is drawn and nothing is requested. */
+export function drawImageMark(into: HTMLElement, count: number): HTMLElement | null {
+  if (count < 1) return null;
+  const label = count === 1 ? "1 image" : `${count} images`;
+  const mark = into.createSpan({ cls: "blyg-image-mark", attr: { "aria-label": label, title: label } });
+  setIcon(mark.createSpan({ cls: "blyg-image-mark-icon" }), "image");
+  if (count > 1) mark.createSpan({ cls: "blyg-image-mark-count", text: String(count) });
+  return mark;
 }

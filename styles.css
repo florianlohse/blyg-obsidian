@@ -1209,20 +1209,21 @@ body div.blyg-menu-billing { cursor: default; }
 .blyg-reader-connect-result { color: var(--text-muted); font-size: var(--font-ui-small); min-height: 1.2em; overflow-wrap: anywhere; }
 .blyg-reader-connect-actions { display: flex; flex-direction: column; gap: var(--size-4-2); }
 .blyg-reader .blyg-reader-connect-actions .blyg-reader-btn { width: 100%; min-height: 44px; }
-/* Thumbnails in the Daily (src/ui/digestPhoto.ts; mockup B of 2026-12-05): a small framed picture at the right of a row or of a story's headline, grayscale with halftone dots like a newspaper's. The picture itself is untouched
+/* Thumbnails in the Daily (src/ui/digestPhoto.ts; mockup B of 2026-12-05): a small framed picture at the right of a story's summary, grayscale with halftone dots like a newspaper's. The picture itself is untouched
    (the filter and the dots are only drawn over it); a post opened in the reader shows it in colour. */
 .blyg-photo { position: relative; flex: none; overflow: hidden; box-sizing: border-box; border: 1px solid var(--text-normal); background: var(--background-modifier-border); }
-.blyg-photo-row { width: 72px; height: 72px; align-self: flex-start; }
 .blyg-photo-lead { width: 96px; height: 96px; }
 .blyg-photo img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.12); }
 .blyg-photo:not(.is-waiting):not(.is-failed)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle at center, rgba(0, 0, 0, 0.6) 0.7px, transparent 1.1px); background-size: 3px 3px; mix-blend-mode: multiply; opacity: 0.35; }
 .blyg-photo.is-waiting, .blyg-photo.is-failed { display: flex; align-items: center; justify-content: center; border-style: dashed; color: var(--text-muted); background: repeating-linear-gradient(135deg, var(--background-secondary) 0 6px, var(--background-modifier-border) 6px 12px); }
 button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none; box-shadow: none; border: 0; color: inherit; display: flex; align-items: center; justify-content: center; }
 .blyg-photo-count { position: absolute; right: 0; bottom: 0; z-index: 1; background: var(--text-normal); color: var(--background-primary); font-size: var(--font-ui-smaller); line-height: 1; padding: 3px 5px; }
-/* A story with a thumbnail: the thumbnail sits at the card's top right; the headline, summary and meta line keep clear of it, the unfolded list (the story's posts) keeps the whole width. */
-.blyg-daily-cluster.blyg-has-photo { position: relative; min-height: calc(96px + var(--size-4-4)); }
-.blyg-has-photo > .blyg-photo-lead { position: absolute; top: var(--size-4-2); right: 0; }
-.blyg-has-photo > :not(.blyg-photo-lead):not(.blyg-daily-members) { max-width: calc(100% - 108px); }
-.blyg-has-photo > button.blyg-daily-link.blyg-story-summary { width: calc(100% - 108px); }
-/* A post of pictures only that shows its picture: "Photo: Author" as its own line, right-aligned, small capitals (version ii of the credit mockup). */
-.blyg-story-by.blyg-photo-credit { font-style: normal; text-transform: uppercase; letter-spacing: 0.08em; font-size: var(--font-ui-smaller); text-align: right; }
+/* A story with a thumbnail (a newspaper's lede): the headline keeps the whole width (and the read mark its corner); the thumbnail floats right under it, level with the summary, which takes the room beside it. The meta line and the unfolded list start below both. */
+.blyg-daily-cluster.blyg-has-photo { display: flow-root; }
+.blyg-has-photo > .blyg-photo-lead { float: right; margin: var(--size-4-2) 0 var(--size-4-1) var(--size-4-3); }
+.blyg-has-photo > button.blyg-daily-link.blyg-story-summary { width: auto; }
+.blyg-has-photo > .blyg-daily-meta, .blyg-has-photo > .blyg-daily-members { clear: both; }
+/* The mark of a single post or a group's post that has a picture (no thumbnail there): a small muted image icon, and the number when there are several. */
+.blyg-image-mark { display: inline-flex; align-items: center; gap: 2px; margin-left: var(--size-4-2); color: var(--text-muted); font-style: normal; font-size: var(--font-ui-smaller); line-height: 1; vertical-align: middle; }
+.blyg-image-mark-icon { display: inline-flex; }
+.blyg-image-mark-icon svg { width: 1em; height: 1em; }
