@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { migrateSettings } from "../../src/settings/migrate";
 import { DigestWalk, stepLabel, stepTarget, skipToggle } from "../../src/ui/readerSteps";
 import type { ReadingPost } from "../../src/studio/reading";
 
@@ -55,5 +56,25 @@ describe("#193 skip read", () => {
     expect(made).toEqual([]);
     skipToggle({} as never, { keys: ["a"], at: 0, mode: "digest" }, true, h, () => undefined);
     expect(made).toEqual([{ text: "Skip read", cls: "blyg-reader-skipread is-on" }]);
+  });
+  it("is kept in a store (the settings) so a restart finds it; without one it stays in the object", () => {
+    let saved = false;
+    const store = { get: () => saved, set: (on: boolean) => void (saved = on) };
+    const a = new DigestWalk();
+    a.store = store;
+    a.skipRead = true;
+    expect(saved).toBe(true);
+    const b = new DigestWalk(); // a new session of the reader
+    b.store = store;
+    expect(b.skipRead).toBe(true);
+    const plain = new DigestWalk();
+    plain.skipRead = true;
+    expect(plain.skipRead).toBe(true);
+  });
+  it("the saved setting survives loading data.json, and absent means off", () => {
+    const rp = (migrateSettings({ readerPane: { skipRead: true } }).settings as { readerPane: { skipRead?: boolean } }).readerPane;
+    expect(rp.skipRead).toBe(true);
+    const off = (migrateSettings({ readerPane: {} }).settings as { readerPane: { skipRead?: boolean } }).readerPane;
+    expect(off.skipRead).toBeUndefined();
   });
 });

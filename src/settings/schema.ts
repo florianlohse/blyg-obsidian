@@ -125,6 +125,8 @@ export interface BlygSettings {
     /** The feed's order and choices, kept across restarts (ui/readerFeed.ts). `source` is a subscription id of the Studio, null for all blygs. */
     /** #315: when the Mentions tab was last looked at (ms). In data.json, so it follows the other settings between devices, like the mentions' own hidden state in the Studio. Absent: not looked yet. */
     mentionsSeenAt?: number;
+    /** #193: "Skip read" in the Daily's post view: Previous and Next pass over read posts. In data.json (my choice: it follows the other reading settings between devices). Absent: off. */
+    skipRead?: boolean;
     filter: { sort: "newest" | "oldest" | "shortest" | "longest"; source: string | null; unreadOnly: boolean; length: "any" | "short" | "medium" | "long"; repliesToMe: boolean };
   };
   /**

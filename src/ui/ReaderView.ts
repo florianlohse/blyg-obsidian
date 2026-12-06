@@ -18,7 +18,7 @@ import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from ".
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart"; import { connectFor } from "./readerConnect";
 import { askAndWait } from "../app/readerRefresh";
-import { drawSteps, DigestWalk, skipToggle, stepCount, stepTarget, type Step } from "./readerSteps";
+import { drawSteps, DigestWalk, skipToggle, stepCount, stepTarget, type SkipStore, type Step } from "./readerSteps";
 import { CONTRASTS, type ReaderContrast } from "./readerLook";
 import { responseChip, responseIndex, type ResponseEntry } from "./readerResponses";
 import { changedCount, chooseWalk, keepOlderTail, keepOwnPosts, knownOf, mergeFresh, READER_KEEP, type OlderResult, type SyncMemory } from "./readerSync";
@@ -66,7 +66,7 @@ export interface ChangeMarks {
 
 export interface ReaderHost extends FollowHost, ShelfHost {
   /** The plugin's own version, shown at the foot of the feed so you can tell which build a device runs. */
-  version: string; mentionsSeen?: SeenStore; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
+  version: string; mentionsSeen?: SeenStore; skipRead?: SkipStore; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
   /** Load the stream and the mentions, or say in words why not. */
   load(
     onProgress?: (postsSoFar: ReadingPost[]) => void,
@@ -185,7 +185,7 @@ export class BlygReaderView extends ItemView {
 
   constructor(leaf: WorkspaceLeaf, private readonly host: ReaderHost) {
     super(leaf);
-    this.filter = readFilter(host.filter()); // a saved filter from before a choice existed (or a hand-edited one) never leaves that choice undefined
+    this.walk.store = host.skipRead ?? null; this.filter = readFilter(host.filter()); // a saved filter from before a choice existed (or a hand-edited one) never leaves that choice undefined
   }
 
   override getViewType(): string {

@@ -28,11 +28,25 @@ export const stepTarget = (w: Step, delta: 1 | -1): number | null => {
   return i >= 0 && i < w.keys.length ? i : null;
 };
 
+export interface SkipStore {
+  get(): boolean;
+  set(on: boolean): void;
+}
+
 /** The Daily's posts in the order the page shows them, handed to the reader when a post is opened from the digest. */
 export class DigestWalk {
   private posts: ReadingPost[] = [];
-  /** "Skip read" (the Daily's post view): Previous and Next pass over posts already read. Off to begin with; kept while the reader is open, not saved. */
-  skipRead = false;
+  /** Where "Skip read" is kept (the plugin's settings, so it survives a restart); without one it lives only in this object. */
+  store: SkipStore | null = null;
+  private local = false;
+  /** "Skip read" (the Daily's post view): Previous and Next pass over posts already read. Off to begin with. */
+  get skipRead(): boolean {
+    return this.store ? this.store.get() : this.local;
+  }
+  set skipRead(on: boolean) {
+    this.local = on;
+    this.store?.set(on);
+  }
   set(posts: readonly ReadingPost[] | null): void {
     const seen = new Set<string>();
     this.posts = (posts ?? []).filter((p) => !seen.has(keyOf(p)) && !!seen.add(keyOf(p)));
