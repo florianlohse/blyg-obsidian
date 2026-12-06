@@ -990,6 +990,8 @@ button.blyg-daily-link.blyg-correction-note { font-size: inherit; }
 /* HX2 (#188): read is clearly read. The text is dimmed further (a 66 % mix of the text colour into the page: 5.4:1 in Obsidian's light theme and 6.0:1 in its dark one, so still above WCAG AA's 4.5:1) and one small mark per item stands at the right (see .blyg-readmark below), not one before the headline. Unread text keeps the full colour. */
 body { --blyg-read-text: var(--text-muted); }
 @supports (color: color-mix(in srgb, red 50%, blue)) { body { --blyg-read-text: color-mix(in srgb, var(--text-normal) 66%, var(--background-primary)); } }
+/* A read story's thumbnail fades by the same degree as its text: the text is drawn at 66% of its colour over the page, the picture at 66% opacity. */
+body { --blyg-read-fade: 0.66; }
 .blyg-story.blyg-is-read > button.blyg-story-headline, .blyg-story.blyg-is-read > button.blyg-story-summary,
 .blyg-daily-member.blyg-is-read button.blyg-daily-who, .blyg-story-mixed.blyg-is-read button.blyg-story-line { color: var(--blyg-read-text); }
 /* DG19: a story never takes the accent colour, open or pressed. A press is shown in type only: underlined, in lighter text; no tap highlight. */
@@ -1223,6 +1225,7 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-has-photo > .blyg-photo-lead { float: right; margin: var(--size-4-2) 0 var(--size-4-1) var(--size-4-3); }
 .blyg-has-photo > button.blyg-daily-link.blyg-story-summary { width: auto; }
 .blyg-has-photo > .blyg-daily-meta, .blyg-has-photo > .blyg-daily-members { clear: both; }
+.blyg-story.blyg-is-read > .blyg-photo-lead { opacity: var(--blyg-read-fade, 0.66); }
 /* The mark of a single post or a group's post that has a picture (no thumbnail there): a small muted image icon, and the number when there are several. */
 .blyg-image-mark { display: inline-flex; align-items: center; gap: 2px; margin-left: var(--size-4-2); color: var(--text-muted); font-style: normal; font-size: var(--font-ui-smaller); line-height: 1; vertical-align: middle; }
 .blyg-image-mark-icon { display: inline-flex; }
