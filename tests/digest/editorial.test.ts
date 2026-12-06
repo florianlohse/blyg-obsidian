@@ -283,7 +283,7 @@ describe("#331: Contents reads as a navigational overview", () => {
     const singles = [loose("x1", 1), loose("x2", 1.1), loose("x3", 1.2)];
     const { root } = await mountMany([...stories3, ...singles], [{ name: "Garden", ids: [0, 1, 2], posts: [singles[0]!.remoteId] }]);
     const rows = tocRows(root);
-    expect(rows).toEqual([["Top stories", "6 items"], ["Garden", "4 items"], ["Other posts", "2 items"]]);
+    expect(rows).toEqual([["Top stories", "6/6"], ["Garden", "4/4"], ["Other posts", "2/2"]]);
     expect(rows.reduce((k, [, c]) => k + Number.parseInt(c, 10), 0)).toBe(stories3.length + singles.length);
   });
 });
@@ -299,7 +299,7 @@ describe("#328: one catch-all section", () => {
   it("Other, Others, Mixed bag and the posts no section holds are one heading, one Contents entry, every post once", async () => {
     const { root, sections } = await mountMany([...stories3, ...singles], secs());
     expect(heads(root).filter((h) => /other|mixed/i.test(h))).toEqual(["Other posts"]);
-    expect(tocRows(root).filter(([n]) => /other|mixed/i.test(n))).toEqual([["Other posts", "5 items"]]);
+    expect(tocRows(root).filter(([n]) => /other|mixed/i.test(n))).toEqual([["Other posts", "5/5"]]);
     expect(tocRows(root).map(([n]) => n)).toEqual(heads(root));
     expect(root.all().filter((e) => e.cls.has("blyg-story-mixed"))).toHaveLength(5);
     expect(tocRows(root).reduce((k, [, c]) => k + Number.parseInt(c, 10), 0)).toBe(stories3.length + singles.length);
@@ -308,7 +308,7 @@ describe("#328: one catch-all section", () => {
   });
   it("a story no section holds joins the same heading", async () => {
     const { root } = await mountMany([...stories3, ...singles], [{ name: "Garden", ids: [0, 1], posts: [] }, { name: "Other", ids: [], posts: [singles[0]!.remoteId] }]);
-    expect(tocRows(root)).toEqual([["Top stories", "6 items"], ["Other posts", "8 items"]]); // the third story (3), the single in Other (1), the four in no section
+    expect(tocRows(root)).toEqual([["Top stories", "6/6"], ["Other posts", "8/8"]]); // the third story (3), the single in Other (1), the four in no section
   });
   it("no empty catch-all: when every post has a section there is no such heading", async () => {
     const { root } = await mountMany([...stories3, ...singles.slice(0, 2)], [{ name: "Garden", ids: [0, 1, 2], posts: singles.slice(0, 2).map((x) => x.remoteId) }]);

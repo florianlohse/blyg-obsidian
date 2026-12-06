@@ -402,7 +402,7 @@ describe("the page: bylines, lines, reading time, table of contents", () => {
     const toc = all.filter((e) => cls(e, "blyg-toc-name")).map((e) => e.text);
     expect(toc).toEqual(["Top stories", "Garden", "Town"]); // name, then the post count (a story's posts plus the singles)
     expect(text("blyg-toc-about")).toEqual([]);
-    expect(text("blyg-toc-count")).toEqual(["4 items", "5 items", "1 item"]); // Top stories, Garden, Town: in the order drawn; // what is drawn under each heading (the lead block holds the other stories)
+    expect(text("blyg-toc-count")).toEqual(["4/4", "5/5", "1/1"]); // Top stories, Garden, Town: in the order drawn; // what is drawn under each heading (the lead block holds the other stories)
     const heading = all.find((e) => e.tag === "h3" && e.text === "Town");
     expect(heading).toBeDefined();
     tocLink(all, "Town")?.click();
@@ -524,19 +524,19 @@ describe("DG11: the contents are the headings the page draws, in the order drawn
     const root = await mountList(list, ai);
     const toc = contents(root);
     expect(toc.map(([n]) => n)).toEqual(headings(root)); // the same lines in the same order as the headings
-    expect(toc[0]).toEqual(["Top stories", "4 items"]); // the lead block: 2 stories of 2 posts; it is the FIRST entry
+    expect(toc[0]).toEqual(["Top stories", "4/4"]); // the lead block: 2 stories of 2 posts; it is the FIRST entry
     expect(toc.map(([n]) => n)).not.toContain("Mixed bag");
-    expect(toc.at(-1)).toEqual(["Other posts", "1 item"]); // the singles no section holds: the one catch-all (#328)
+    expect(toc.at(-1)).toEqual(["Other posts", "1/1"]); // the singles no section holds: the one catch-all (#328)
     // a section's counter: its stories' posts plus its single posts, equal to what its card says
     const garden = toc.find(([n]) => n === "Garden");
-    expect(garden?.[1]).toBe("5 items");
+    expect(garden?.[1]).toBe("5/5");
   });
   it("without AI sections (the plain page): Top stories first, then Letters and the Mixed bag as drawn", async () => {
     const lone = [post("Mushrooms grow quietly under old oak trees.", "Cy"), post("Trains were late again today for everyone.", "Di")];
     const list = { posts: [...stories(["alpha", "beta"]).flatMap((c) => c.posts), ...lone], mentions: [] as never[], savedAt: NOW };
     const root = await mountList(list);
     const toc = contents(root);
-    expect(toc).toEqual([["Top stories", "4 items"], ["Mixed bag", "2 items"]]);
+    expect(toc).toEqual([["Top stories", "4/4"], ["Mixed bag", "2/2"]]);
     expect(toc.map(([n]) => n)).toEqual(headings(root));
   });
   it("a past edition: the contents are its headings in the order drawn, counts are the posts under each (a plain one starts with Top stories)", async () => {
