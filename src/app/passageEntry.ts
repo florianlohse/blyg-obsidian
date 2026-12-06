@@ -15,6 +15,7 @@ import { cleanLabel } from "../studio/text";
 import { BLYG_READER_VIEW, BlygReaderView, excerptOf } from "../ui/ReaderView";
 import { choosePassageDestination, type PassageChoice } from "../ui/PassageSendModal";
 import { PassageDock } from "../ui/passageDock";
+import { setWholePostSender } from "./passageBridge";
 import { replyPlan } from "./replyToPost";
 import { noteHeadings } from "./noteHeadings";
 import { insertPassage, newThreadBody } from "./passageInsert";
@@ -39,6 +40,8 @@ export function registerPassages(plugin: Plugin, deps: PassageDeps): void {
   const docs = new WeakSet<Document>();
 
   const send = (post: ReadingPost, selection: string): void => void sendPassage(app, plugin, deps, post, selection);
+  setWholePostSender((post) => send(post, "")); // the reader's quiet "send to note" button (#316)
+  plugin.register(() => setWholePostSender(null));
 
   const ensure = (): void => {
     for (const leaf of app.workspace.getLeavesOfType(BLYG_READER_VIEW)) {

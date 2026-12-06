@@ -906,15 +906,10 @@ export default class BlygPlugin extends Plugin {
       version: this.manifest.version, shelf: this.shelf, ...createFollowHost({ app: this.app, build: () => buildStudio(this.env()), manifest: this.manifest, check: () => this.runStudioConnectionCheck() }),
       imageMode: () => this.settings.readerPane.images,
       font: () => this.settings.readerPane.font,
-      setFont: async (font) => {
-        this.settings.readerPane.font = font;
-        await this.saveSettings();
-      },
+      setFont: async (font) => { this.settings.readerPane.font = font; await this.saveSettings(); },
       contrast: () => this.settings.readerPane.contrast,
-      setContrast: async (contrast) => {
-        this.settings.readerPane.contrast = contrast;
-        await this.saveSettings();
-      },
+      setContrast: async (contrast) => { this.settings.readerPane.contrast = contrast; await this.saveSettings(); },
+      mentionsSeen: { at: () => this.settings.readerPane.mentionsSeenAt ?? null, mark: () => { this.settings.readerPane.mentionsSeenAt = Date.now(); void this.saveSettings(); } }, // #315: in data.json, so it syncs
       filter: () => ({ ...this.settings.readerPane.filter }),
       setFilter: async (filter) => {
         this.settings.readerPane.filter = { ...filter };

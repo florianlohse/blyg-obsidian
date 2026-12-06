@@ -114,12 +114,23 @@ export function newMentionCount(all: InboundMention[], seenAt: number | null): n
 }
 
 const MENTIONS_SEEN_KEY = "blyg-mentions-seen-at";
-/** When the Mentions tab was last looked at, on this device only (Obsidian's local storage: not synced). The very first call sets the mark and answers null, so old mentions are not announced as news. */
-export function mentionsSeenAt(app: App): number | null {
-  const v: unknown = app.loadLocalStorage(MENTIONS_SEEN_KEY);
-  const n = typeof v === "string" ? Number(v) : NaN;
-  if (Number.isFinite(n)) return n;
-  markMentionsSeen(app);
+/** Where the "last looked" time is kept: the host's (the settings, synced) when it has one, else this device's local storage. */
+export interface SeenStore { at(): number | null; mark(): void }
+const localStore = (app: App): SeenStore => ({
+  at: () => {
+    const v: unknown = app.loadLocalStorage(MENTIONS_SEEN_KEY);
+    const n = typeof v === "string" ? Number(v) : NaN;
+    return Number.isFinite(n) ? n : null;
+  },
+  mark: () => app.saveLocalStorage(MENTIONS_SEEN_KEY, String(Date.now())),
+});
+const storeOf = (app: App, host: { mentionsSeen?: SeenStore }): SeenStore => host.mentionsSeen ?? localStore(app);
+/** When the Mentions tab was last looked at. The very first call sets the mark and answers null, so old mentions are not announced as news. */
+export function mentionsSeenAt(app: App, host: { mentionsSeen?: SeenStore } = {}): number | null {
+  const store = storeOf(app, host);
+  const n = store.at();
+  if (n !== null) return n;
+  store.mark();
   return null;
 }
-export const markMentionsSeen = (app: App): void => app.saveLocalStorage(MENTIONS_SEEN_KEY, String(Date.now()));
+export const markMentionsSeen = (app: App, host: { mentionsSeen?: SeenStore } = {}): void => storeOf(app, host).mark();

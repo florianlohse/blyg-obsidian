@@ -1,5 +1,9 @@
 // Small pieces of the reader that live outside ReaderView.ts (its size is capped): the way back to the digest and
 // the idle wait of the reader's first work.
+import type { ReadingPost } from "../studio/reading";
+import { passageBlocked } from "../app/passageScope";
+import { wholePostSender } from "../app/passageBridge";
+import type { ButtonOpts } from "./readerButton";
 
 /** Where Back goes after the trail of posts is used up, when the reader was opened from somewhere other than its own list (the digest). One use, then it is gone. */
 export class ReturnPoint {
@@ -28,4 +32,10 @@ export function whenIdle(fn: () => void): void {
   const win = activeWindow as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
   if (typeof win.requestIdleCallback === "function") win.requestIdleCallback(fn, { timeout: 3000 });
   else win.setTimeout(fn, 1500);
+}
+
+/** #316: the quiet "send this post to a note" button in the post bar (an icon; Reply stays the one prominent button). Drawn only while the passages feature is on and the post can be quoted. */
+export function drawSendToNote(row: HTMLElement, post: ReadingPost, button: (parent: HTMLElement, text: string, run: () => void, opts?: ButtonOpts) => HTMLButtonElement): void {
+  const send = wholePostSender();
+  if (send && passageBlocked(post) === null) button(row, "", () => send(post), { icon: "file-input", label: "Send this post to a note", title: "Send the whole post to a note", cls: "blyg-reader-sendnote" });
 }
