@@ -272,6 +272,9 @@ describe("#331: Contents reads as a navigational overview", () => {
   });
   it("rows are 44px tall and the name wraps (no clipping, no nowrap) while the count stays on one line", () => {
     expect(css).toMatch(/button\.blyg-daily-link\.blyg-toc-row \{[^}]*min-height: 44px/);
+    // #331: a fine dotted leader to the count, and no rule between the rows.
+    expect(css).toMatch(/\.blyg-toc-leader \{[^}]*border-bottom: 1px dotted/);
+    expect(css.match(/button\.blyg-daily-link\.blyg-toc-row \{[^}]*\}/)?.[0] ?? "").not.toMatch(/border-bottom/);
     expect(css).toMatch(/\.blyg-toc-name \{[^}]*overflow-wrap: anywhere/);
     expect(css).not.toMatch(/\.blyg-toc-name \{[^}]*(nowrap|text-overflow)/);
     expect(css).toMatch(/\.blyg-toc-title \{[^}]*font-size: var\(--font-ui-medium\)/);
