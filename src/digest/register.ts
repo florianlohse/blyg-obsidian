@@ -54,8 +54,10 @@ export interface DigestDeps {
   photos?: PhotoSource;
   /** The setting "Digest time" ("HH:MM", the device's clock). */
   time: () => string;
+  /** #364: the Story rules the Daily is viewed by ("v1" when unset). */
+  storyRules?: () => "v1" | "v2";
   /** Change the settings the Daily menu owns (Digest time, Write automatically) and keep them. */
-  set?: (patch: Partial<Pick<BlygSettings["digest"], "time" | "autoWrite">>) => void;
+  set?: (patch: Partial<Pick<BlygSettings["digest"], "time" | "autoWrite" | "storyRules">>) => void;
   readList: () => Promise<{ posts: ReadingPost[]; mentions: InboundMention[]; savedAt: number; studioOrigin: string } | null>;
   /** The reader's Studio conversation, so the digest's Refresh is the feed's Refresh (app/readerRefresh.ts). Absent: Refresh only reads the saved list again. */
   reader?: DigestReader;
@@ -214,6 +216,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       pickTime: (done) => new DigestTimeModal(plugin.app, deps.time(), (t) => (t !== null && deps.set?.({ time: t }), done())).open(),
       autoWrite: () => (ai?.settings().useAi === true && deps.set ? ai.settings().autoWrite : null),
       setAutoWrite: (on) => deps.set?.({ autoWrite: on }),
+      ...(deps.set && deps.storyRules ? { storyRules: deps.storyRules, setStoryRules: (r: "v1" | "v2") => deps.set?.({ storyRules: r }) } : {}),
       report: (page) => showReport(page),
       ...(llm ? { showSent: () => showSent(), monthCost: () => sync.monthCost(Date.now()) } : {}),
       settings: () => {

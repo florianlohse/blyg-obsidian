@@ -12,6 +12,7 @@ import { GROUPING_NOTE, previewOf, summarizeRest } from "../digest/layout";
 import { authorOf, authorsLine, keywordsOf } from "../digest/storyMeta";
 import { editionLabel, mastheadDate } from "../digest/window";
 import { kickerOf } from "../digest/kicker";
+import { earned, explicitGroups } from "../digest/storyRules";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
@@ -346,6 +347,7 @@ export class BlygDailyView extends ItemView {
       added: this.added.size,
       stories: (m ? storiesOf(m) : []).map((c, i) => ({ id: c.id ?? "", held: c.posts.length, heldIds: c.posts.map((p) => p.remoteId), fresh: this.written[i]?.fresh?.length ?? 0, written: this.written[i] != null, headline: this.written[i]?.headline ?? "", section: secOf(i) })),
       singles: m?.mixed.length ?? 0,
+      ...(this.host.menu?.storyRules ? { storyRules: { rules: this.host.menu.storyRules(), unearned: this.host.menu.storyRules() === "v2" ? (m ? storiesOf(m) : []).filter((c) => { const g = explicitGroups(c.posts); return g.length !== 1 || earned(g[0] ?? []) === null; }).length : 0 } } : {}),
       catchAllHeadings: this.toc.filter((t) => t.name === CATCH_ALL).length,
       ...(this.host.photos ? { photos: { mode: this.host.photos.mode(), ...this.photoCounts } } : {}),
       imageOnly: { singles: (m?.mixed ?? []).filter(isImageOnly).length, inStories: (m ? storiesOf(m) : []).reduce((k, c) => k + c.posts.filter(isImageOnly).length, 0) },
@@ -393,6 +395,7 @@ export class BlygDailyView extends ItemView {
    */
   private async writeMissing(model: DailyModel, base: string, n: number, run: number): Promise<void> {
     const ai = this.host.ai;
+    if (this.host.menu?.storyRules?.() === "v2") return; // #364: v2 is a view; it never causes a write
     if (!ai?.enabled() || this.busy || (this.written.slice(0, model.front.length).every((w) => w !== null) && n === 0)) return;
     if (!(await (ai.autoOn?.() ?? Promise.resolve(false)).catch(() => false))) {
       if (n > 0 && run === this.runs) this.setLine(`${plural(n, "new post", "new posts")} · ${AI_OFF}`);
@@ -475,7 +478,7 @@ export class BlygDailyView extends ItemView {
     if (this.host.coverage && this.coverageFresh === null) this.coverage = await this.host.coverage().catch(() => null);
     const aiOn = this.host.ai?.enabled() === true;
     this.windowRule = win.win ?? null;
-    const model = buildDaily(posts, list.mentions, win.since, win.until, win.grouped && !aiOn ? plainGrouped(win.grouped) : win.grouped, win.id, { ...(win.win === WINDOW_BY_CREATED ? { created: true } : {}), ...(aiOn ? { keepText: true } : {}), ...(seen ? { versions: seen } : {}) });
+    const model = buildDaily(posts, list.mentions, win.since, win.until, win.grouped && !aiOn ? plainGrouped(win.grouped) : win.grouped, win.id, { ...(win.win === WINDOW_BY_CREATED ? { created: true } : {}), ...(aiOn ? { keepText: true } : {}), ...(this.host.menu?.storyRules?.() === "v2" ? { storyRules: "v2" as const } : {}), ...(seen ? { versions: seen } : {}) });
     this.readOf.set(model, readFrom);
     this.checking = win.checking === true;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);

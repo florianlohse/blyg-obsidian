@@ -4,6 +4,7 @@
 // The reader's data carries no change note for a revised version (checked 2026-11: the Studio's reading rows have only `version` and `readVersion`), so `note` is ""
 // unless a row brings `changeNote` (the view then asks the Studio's history of the imported item once per item and version: digest/changeNotes.ts); a correction always says "revised to vN" (`revised`) and, when the owner had read an older version, which one.
 import { relationWords, type InboundMention, type ReadingPost } from "../studio/reading";
+import { applyStoryRules, type StoryRules } from "./storyRules";
 import { clusterPosts, firstSentence, postTime, type Cluster } from "./cluster";
 import { isImageOnly, ownWords } from "./quotes";
 import { IMAGE_POST } from "./singleLine";
@@ -78,6 +79,8 @@ export interface DailyOptions {
   keepText?: boolean;
   /** Which version of a post this device has seen, and when it first saw it (src/digest/versionMap.ts): it dates corrections. Absent: corrections follow the reader alone. */
   versions?: (id: string) => SeenVersion | undefined;
+  /** #364: "v2" shows the edition with Stories earned by explicit links only (src/digest/storyRules.ts). Absent or "v1": as ever. A view only: nothing is stored. */
+  storyRules?: StoryRules;
 }
 
 /** `grouped`: the stories and Mixed bag an edition has already settled (src/digest/stable.ts); absent: group the window's posts afresh. */
@@ -87,8 +90,9 @@ export function buildDaily(posts: readonly ReadingPost[], mentions: readonly Inb
   const fresh = read.filter((p) => inWindow(timeOf(p), since, until));
   const live = fresh.filter((p) => !p.withdrawn);
   const all = grouped ? [] : clusterPosts(live);
-  const clusters = grouped ? grouped.clusters : all.filter((c) => c.posts.length >= 2);
-  const mixed = grouped ? grouped.mixed : all.filter((c) => c.posts.length < 2).flatMap((c) => c.posts);
+  const seen = applyStoryRules(opts.storyRules ?? "v1", grouped ? grouped.clusters : all.filter((c) => c.posts.length >= 2), grouped ? grouped.mixed : all.filter((c) => c.posts.length < 2).flatMap((c) => c.posts));
+  const clusters = seen.clusters;
+  const mixed = seen.mixed;
 
   const held = new Map<string, ReadingPost>();
   for (const p of read) held.set(p.remoteId, p);

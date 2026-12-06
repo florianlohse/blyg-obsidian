@@ -4,7 +4,7 @@ import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
 import { drawable } from "./checkWhy";
 
 export type Verdict = "ok" | "fail" | "n/a";
-export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "I7-catchall" | "I8-images" | "I9-photos" | "W-runs" | "W-key";
+export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "I7-catchall" | "I8-images" | "I9-photos" | "I10-rules" | "W-runs" | "W-key";
 export interface CheckLine {
   id: CheckId;
   verdict: Verdict;
@@ -104,6 +104,10 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   // I9: the Daily's thumbnails (an observation): the setting in force, how many pictures were drawn to load as the page was drawn, and how many wait for a tap. So a report says what the page asked of other servers
   // ("loading" includes the owner's own Studio's pictures, which load in either mode).
   out.push(page.photos ? line("I9-photos", "n/a", `mode=${page.photos.mode} loading=${page.photos.loading} waiting=${page.photos.waiting}`) : line("I9-photos", "n/a", "not recorded"));
+
+  // I10 (#364): under the v2 Story rules every story drawn has earned it by explicit links; under v1 nothing is claimed.
+  const sr = page.storyRules;
+  out.push(!sr ? line("I10-rules", "n/a", "not recorded") : sr.rules === "v1" ? line("I10-rules", "n/a", "rules=v1") : line("I10-rules", sr.unearned ? "fail" : "ok", `rules=v2 stories=${page.stories.length} unearned=${sr.unearned}`));
 
   // W: the runs since the edition was made (an observation).
   const since = record ? host.runs.filter((r) => r.at >= record.createdAt) : [];

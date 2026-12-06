@@ -60,6 +60,13 @@ describe("digestChecks", () => {
     expect(c.get("I1-lines")).toMatchObject({ verdict: "fail", detail: "checked=1 missing=1 ids=x1" });
   });
 
+  it("2f. I10-rules (#364): n/a under v1 and when not recorded; under v2 it fails if a drawn story is not earned", () => {
+    const l = list(["m1a"]);
+    expect(run(page([], l), null, l).get("I10-rules")?.detail).toBe("not recorded");
+    expect(run({ ...page([], l), storyRules: { rules: "v1", unearned: 0 } }, null, l).get("I10-rules")).toEqual({ id: "I10-rules", verdict: "n/a", detail: "rules=v1" });
+    expect(run({ ...page([], l), storyRules: { rules: "v2", unearned: 0 } }, null, l).get("I10-rules")).toEqual({ id: "I10-rules", verdict: "ok", detail: "rules=v2 stories=0 unearned=0" });
+    expect(run({ ...page([], l), storyRules: { rules: "v2", unearned: 2 } }, null, l).get("I10-rules")?.verdict).toBe("fail");
+  });
   it("2e. I9-photos: an observation with the setting and two counts; 'not recorded' when the host draws no thumbnails", () => {
     const l = list(["m1a"]);
     expect(run({ ...page([], l), photos: { mode: "always", loading: 5, waiting: 0 } }, null, l).get("I9-photos")).toEqual({ id: "I9-photos", verdict: "n/a", detail: "mode=always loading=5 waiting=0" });
@@ -190,7 +197,7 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "W-runs", "W-key"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "I10-rules", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
   });
 
