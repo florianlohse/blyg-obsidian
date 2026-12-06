@@ -45,6 +45,8 @@ export interface PanelHost {
   makeThread(): Promise<void>;
   /** "Insert quote/link": pick an item, then quote it (threads) or link to it. */
   insertItem(): Promise<void>;
+  /** #292: switch this note between keeping and joining single line breaks. */
+  toggleBreaks(): Promise<void>;
   /** Open the reader (the same as the ribbon icon and the command "Open reader"). */
   openReader(): Promise<void>;
   /** Marginalia (read-only): who quoted this note's item. Absent or null: nothing to show. */
@@ -222,6 +224,7 @@ export class BlygPanelView extends ItemView {
     this.button(row, "Make thread", w.canMakeThread, () => this.host.makeThread());
     if (w.canMakeReply) this.button(row, "Mark as reply to…", true, () => this.host.makeReply());
     if (state.hoppers && state.status !== "studio-missing") this.button(row, "Hoppers…", true, () => this.host.chooseHoppers());
+    if (state.breaks && state.status !== "studio-missing") this.button(row, state.breaks === "join" ? "Keep line breaks" : "Join line breaks", true, () => this.host.toggleBreaks());
   }
 
   /** Reception: who quoted this note's item, and what. Folded; a lookup that failed says so, it never reads as "nobody". */
@@ -264,6 +267,7 @@ export class BlygPanelView extends ItemView {
       fact("Hoppers", note === null ? "blyg_hoppers cannot be read" : note.length === 0 ? "none" : note.join(", "));
       if (differ && studio) fact("In the Studio", studio.length === 0 ? "in no hopper" : studio.join(", "));
     }
+    if (state.breaks) fact("Line breaks", state.breaks === "join" ? "joined into paragraphs" : "kept as written");
     if (state.studio?.mentions) {
       const { count, complete } = state.studio.mentions;
       fact("Mentions", count === 0 ? "none yet" : `${count}${complete ? "" : "+"}`);

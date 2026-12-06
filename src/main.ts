@@ -9,7 +9,7 @@ import { createNote as createNoteFlow } from "./app/openNewNote";
 import { insertWebQuote as insertWebQuoteFlow } from "./app/webQuoteInsert";
 import { listRepostedItems as listRepostedItemsFlow } from "./app/repostedList";
 import { insertItemLink as insertItemLinkFlow, insertQuote as insertQuoteFlow, type GithubInsertDeps } from "./app/githubInsert";
-import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow } from "./app/noteCommands";
+import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow, toggleLineBreaks } from "./app/noteCommands";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
@@ -653,7 +653,7 @@ export default class BlygPlugin extends Plugin {
         const editor = this.activeEditor();
         return editor ? this.insertItem(editor) : Promise.resolve(void new Notice(TM.openANote, 6000));
       },
-      openReader: () => this.openReader(), reception: (path) => (this.features.enabled("marginalia") ? this.marginalia.reception(path) : Promise.resolve(null)),
+      openReader: () => this.openReader(), toggleBreaks: () => toggleLineBreaks({ file: () => this.app.workspace.getActiveFile(), update: (f, fn) => this.app.fileManager.processFrontMatter(f, fn), notify: (t) => void new Notice(t, 8000) }), reception: (path) => (this.features.enabled("marginalia") ? this.marginalia.reception(path) : Promise.resolve(null)),
     };
   }
 

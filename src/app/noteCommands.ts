@@ -3,6 +3,7 @@
 // dependency is injected, so each path is tested without Obsidian (tests/app/noteCommands.test.ts).
 import type { StudioHopper } from "../studio/types";
 import { readHopperNames } from "../studio/hoppers";
+import { BREAKS_KEY } from "../studio/text";
 import type { Outcome } from "../publish/types";
 import { M } from "../publish/messages";
 import { embedReplacement, extractedItemBody, extractionVerdict, renamedForThread, threadConversion } from "./threadCommands";
@@ -132,4 +133,17 @@ export async function chooseHoppersForNote<F extends { extension: string }>(deps
     deps.notify("The note's hoppers could not be written. Try again.", 8000);
   }
   deps.refreshPanels();
+}
+
+/** #292: switch the note between keeping single line breaks (no property) and joining them into paragraphs (`blyg_breaks: join`). The note's text is not touched; the next publish sends the other text, and the panel then says there are changes not sent yet. */
+export async function toggleLineBreaks<F>(deps: { file: () => F | null; update: (file: F, fn: (fm: Record<string, unknown>) => void) => Promise<void>; notify: (text: string) => void }): Promise<void> {
+  const file = deps.file();
+  if (!file) return deps.notify(TM.openANote);
+  let joined = false;
+  await deps.update(file, (fm) => {
+    joined = fm[BREAKS_KEY] !== "join";
+    if (joined) fm[BREAKS_KEY] = "join";
+    else delete fm[BREAKS_KEY];
+  });
+  deps.notify(joined ? "Line breaks in this note will be joined into paragraphs. Publish the update to send it." : "Line breaks in this note will be kept. Publish the update to send it.");
 }

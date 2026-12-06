@@ -82,6 +82,10 @@ export interface DraftContext {
   tangle?: boolean;
 }
 
+/** #292: the note's own choice about single line breaks; absent (or anything but "join") keeps them, as ever. */
+export const BREAKS_KEY = "blyg_breaks";
+export const joinLinesOf = (value: unknown): boolean => value === "join";
+
 type Lookup = { kind: "id"; id: string } | { kind: "problem"; message: string } | { kind: "leave" };
 
 const noteRefOf = (path: string): NoteRef => ({ path, name: path.split("/").pop() ?? path, extension: path.split(".").pop() ?? "" });
@@ -276,17 +280,18 @@ export function prepareStudioText(contentMd: string, kind: StudioItemKind, ctx: 
   const translated = translateStudioNames(contentMd, ctx);
   if (translated.problems.length > 0) problems.push({ kind: "names", messages: translated.problems });
   const translatedText = translated.problems.length > 0 ? contentMd : translated.text;
-  // Line breaks are kept as the author sees them; the cap below counts the text as it is sent. The lines of a span are not touched: they are the new item's words.
+  // Line breaks are kept as the author sees them, unless the note says `blyg_breaks: join` (#292: a hard-wrapped note joins its lines into paragraphs, as the Studio's renderer does); the cap below counts the text as it is sent. The lines of a span are not touched: they are the new item's words.
+  const keep = (t: string): string => (joinLinesOf(ctx.vault.frontmatterValue(noteRefOf(ctx.fromPath), BREAKS_KEY)) ? t : keepLineBreaks(t));
   const spans = ctx.tangle === true ? scanTangle(translatedText).parts.filter((p) => p.kind === "span") : [];
   let text = "";
-  if (spans.length === 0) text = keepLineBreaks(translatedText);
+  if (spans.length === 0) text = keep(translatedText);
   else {
     let at = 0;
     for (const span of spans) {
-      text += keepLineBreaks(translatedText.slice(at, span.start)) + translatedText.slice(span.start, span.end);
+      text += keep(translatedText.slice(at, span.start)) + translatedText.slice(span.start, span.end);
       at = span.end;
     }
-    text += keepLineBreaks(translatedText.slice(at));
+    text += keep(translatedText.slice(at));
   }
   const scan = ctx.tangle === true ? scanTangle(text) : null;
   if (scan) {

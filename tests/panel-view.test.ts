@@ -99,6 +99,7 @@ async function mount(state: PanelState, deploy: PanelDeploy | null = null, over:
     makeThread: () => (calls.push("makeThread"), Promise.resolve()),
     insertItem: () => (calls.push("insertItem"), Promise.resolve()),
     openReader: () => (calls.push("openReader"), Promise.resolve()),
+    toggleBreaks: () => (calls.push("toggleBreaks"), Promise.resolve()),
     ...over,
   };
   const view = new BlygPanelView({} as never, host);
@@ -495,6 +496,7 @@ describe("BlygPanelView", () => {
       makeThread: () => Promise.resolve(),
       insertItem: () => Promise.resolve(),
       openReader: () => Promise.resolve(),
+      toggleBreaks: () => Promise.resolve(),
     });
     const a = view.refresh();
     const b = view.refresh();
