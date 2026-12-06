@@ -11,6 +11,9 @@ export interface DigestMenu {
   /** Write automatically: null when the setting is not offered (no AI layer). */
   autoWrite(): boolean | null;
   setAutoWrite(on: boolean): void;
+  /** #364: how Stories are decided, "v1" (current) or "v2" (new rules); synced with the other settings. Absent: no row. */
+  storyRules?: () => "v1" | "v2";
+  setStoryRules?: (rules: "v1" | "v2") => void;
   /** Absent: no "Show what the digest sent" row. */
   showSent?: () => void;
   /** Absent: no "Copy a report" row. Given what the page holds; the host adds what only it knows and shows the text to copy. */
@@ -25,6 +28,7 @@ export interface DigestMenu {
 export const money = (n: number): string => `$${n.toFixed(2)}`;
 
 const AUTO = "Write automatically";
+const STORIES = "Story grouping";
 const BILLING = "Digest billing this month";
 
 /** The rows, in `panel`. `fold`: close the menu (a row that opens something); `repaint`: draw the rows again. */
@@ -41,6 +45,18 @@ export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () 
       m.setAutoWrite(on);
       fillMenuRow(row, { label: AUTO, value: on ? "On" : "Off" });
       row.setAttr("aria-checked", String(on));
+    });
+  }
+  if (m.storyRules && m.setStoryRules) {
+    const set = m.setStoryRules;
+    let v = m.storyRules();
+    const row = drawMenuRow(panel, { label: STORIES, value: v === "v2" ? "v2 (new rules)" : "v1 (current)", cls: "blyg-menu-story-rules", title: "How the Daily decides what is a Story: v1 is today's grouping, v2 needs real links between posts. Only the view changes; nothing is rewritten, and v1 returns exactly the edition as it was.", run: () => undefined });
+    row.setAttr("role", "switch");
+    row.setAttr("aria-checked", String(v === "v2"));
+    row.addEventListener("click", () => {
+      v = v === "v2" ? "v1" : "v2";
+      set(v);
+      o.repaint();
     });
   }
   if (m.showSent) {

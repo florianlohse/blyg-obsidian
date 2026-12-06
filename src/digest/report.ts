@@ -109,6 +109,8 @@ export interface PageFacts {
   catchAllHeadings?: number;
   /** Posts of the page that are only pictures (#352): single rows and story members; each is drawn and counted like any post, labelled "Image post". Absent in an older fixture. */
   imageOnly?: { singles: number; inStories: number };
+  /** #364: the Story rules the page was drawn by, and how many of its stories do not earn Story status under the v2 rule (always 0 under v2 itself: a check). Absent in an older fixture. */
+  storyRules?: { rules: "v1" | "v2"; unearned: number };
   /** The Daily's thumbnails on this page (hub image plan, 2026-12-05): the setting, how many were drawn to load and how many wait for a tap. Absent: the host draws none, or an older fixture. */
   photos?: { mode: string; loading: number; waiting: number };
   /** The ids of the single posts whose line (the model's) is drawn. */
