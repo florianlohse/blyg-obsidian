@@ -26,7 +26,7 @@ import { OlderPosts } from "./readerOlderRow";
 import { newWindowMemory, restartWindow, StreamWindow } from "./readerWindow";
 import type { StudioListedItem } from "../studio/types";
 import { bottomClearance } from "./readerBottom";
-import { hostOf, limiter, mentionBadge, mentionsLabel, newMentionCount, postOfMention, visibleMentions } from "./readerMentions";
+import { hostOf, limiter, markMentionsSeen, mentionBadge, mentionsLabel, mentionsSeenAt, newMentionCount, postOfMention, visibleMentions } from "./readerMentions";
 import { drawDigestChip } from "./readerDigestChip";
 import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
 import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, unfollowedReplyTitle, type FollowHost } from "./readerFollow";
@@ -123,8 +123,6 @@ export interface ReaderHost extends FollowHost, ShelfHost {
 
 const keyOf = (p: ReadingPost): string => `${p.subscriptionId}/${p.remoteId}`;
 
-const MENTIONS_SEEN_KEY = "blyg-mentions-seen-at";
-
 export class BlygReaderView extends ItemView {
   private data: ReaderData | null = null;
   private tab: "stream" | "mentions" = "stream";
@@ -139,13 +137,6 @@ export class BlygReaderView extends ItemView {
   /** The Studio's change counters as last seen, and when the list was last read, for the watcher below. */
   private lastMarks: ChangeMarks | null = null;
   private lastMentionsAt = 0;
-  /** #315: when the Mentions tab was last looked at, on this device only (not synced). */
-  private mentionsSeenAt = (): number | null => {
-    const v: unknown = this.app.loadLocalStorage(MENTIONS_SEEN_KEY);
-    const n = typeof v === "string" ? Number(v) : NaN;
-    return Number.isFinite(n) ? n : null;
-  };
-  private markMentionsSeen = (): void => this.app.saveLocalStorage(MENTIONS_SEEN_KEY, String(Date.now()));
   private readonly menu = { open: false }; // whether the header's menu is unfolded (kept over redraws)
   /** Whether the sort and filter choices are open (they start closed, so the header stays slim). */
   private filtersOpen = false;
@@ -356,7 +347,6 @@ export class BlygReaderView extends ItemView {
         const mentions = got.data.mentionsFetched === false && held ? held.mentions : got.data.mentions;
         if (got.data.mentionsFetched !== false) this.lastMentionsAt = Date.now();
         this.data = { ...got.data, posts, mentions, incremental: false, fromCache: false };
-        if (this.mentionsSeenAt() === null || this.tab === "mentions") this.markMentionsSeen(); // the first load sets the mark; mentions that arrive while the tab is open are seen
         // What the first mentions show (the post and the item it is about) is fetched in the background now, a few at a time, so the Mentions tab opens filled.
         for (const m of mentions.slice(0, 8)) void this.loadMention(m);
         this.host.writeCache({ posts, mentions });
@@ -786,10 +776,9 @@ export class BlygReaderView extends ItemView {
 
   private drawFeedHeader(h: HTMLElement): void {
     const row = h.createDiv({ cls: "blyg-reader-bar" });
-    for (const [id, label] of [["stream", "Reading"], ["mentions", this.data ? mentionsLabel(visibleMentions(this.data.mentions).length, this.tab === "mentions" ? 0 : newMentionCount(this.data.mentions, this.mentionsSeenAt())) : "Mentions"]] as const) {
+    for (const [id, label] of [["stream", "Reading"], ["mentions", this.data ? mentionsLabel(visibleMentions(this.data.mentions).length, this.tab === "mentions" ? 0 : newMentionCount(this.data.mentions, mentionsSeenAt(this.app))) : "Mentions"]] as const) {
       this.button(row, label, () => {
-        this.tab = id;
-        if (id === "mentions") this.markMentionsSeen();
+        if (id === "mentions" || this.tab === "mentions") markMentionsSeen(this.app); this.tab = id; // opening and leaving the tab are both a look
         this.drawHeader();
         this.drawBody();
         // The mentions are read with the whole window, not with every quick look: when they are old, read them as the tab opens.
