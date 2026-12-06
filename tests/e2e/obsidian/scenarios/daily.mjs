@@ -306,7 +306,7 @@ await runScenario({ data }, async (s) => {
     return { names, counts, heads, drawn };
   });
   check(toc.names.length >= 2 && toc.names[0] === "Top stories" && JSON.stringify(toc.names) === JSON.stringify(toc.heads), `the contents list the headings drawn, in the order drawn, Top stories first (${JSON.stringify(toc.names)} against ${JSON.stringify(toc.heads)})`);
-  check(toc.drawn.every((d, i) => toc.counts[i] === `${d.n} ${d.n === 1 ? "item" : "items"}`), `each contents counter equals what is drawn under its heading (${JSON.stringify(toc.counts)} against ${JSON.stringify(toc.drawn)})`);
+  check(toc.drawn.every((d, i) => toc.counts[i] === `${d.n} ${d.n === 1 ? "item" : "items"}` || new RegExp(`^\\d+/${d.n}$`).test(toc.counts[i] ?? "")), `each contents counter (unread/total, or N items) equals what is drawn under its heading (${JSON.stringify(toc.counts)} against ${JSON.stringify(toc.drawn)})`);
   // DG14: a story is typography, not a box. Measured in both themes: no background, border, radius or shadow on a story, a hairline between stories, the headline larger than the summary, the meta line small, muted and italic, a "›" mark and no chevron element, contrast of headline, summary and meta.
   const typeLook = (theme) => page.evaluate(async (theme) => {
     if (theme) { document.body.classList.toggle("theme-dark", theme === "dark"); document.body.classList.toggle("theme-light", theme !== "dark"); await new Promise((r) => setTimeout(r, 400)); } // (Obsidian's own theme classes: all the variables follow them)

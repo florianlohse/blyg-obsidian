@@ -624,13 +624,19 @@ export class BlygDailyView extends ItemView {
     const tocSlot = root.createDiv(); // the contents go here once the page below is drawn (a line per heading drawn, in the order drawn)
     if (sections) this.drawSectioned(root, m, sections);
     else this.drawPlain(root, m);
-    if (sections || this.toc.length > 1) drawToc(tocSlot, this.toc, (name) => this.goTo(name)); // the plain page with one heading needs no contents
+    if (sections || this.toc.length > 1) {
+      // The plain page with one heading needs no contents. Counts and the Continue line follow the read marks (#396): drawn again whenever a mark changes.
+      const cont = { next: () => this.order.find(isUnread) ?? null, open: (p: ReadingPost) => this.openEntry(p) };
+      const paintToc = (): void => (tocSlot.empty(), drawToc(tocSlot, this.toc, (name) => this.goTo(name), cont));
+      paintToc();
+      this.readPainters.push(paintToc);
+    }
   }
 
   private drawPlain(root: HTMLElement, m: DailyModel): void {
     const shown = storiesOf(m);
     if (shown.length > 0 || m.mixed.length > 0) {
-      const s = this.section(root, TOP_STORIES, postsIn(shown));
+      const s = this.section(root, TOP_STORIES, postsIn(shown), undefined, shown.flatMap((c) => c.posts));
       s.addClass("blyg-sections-lead"); // the plain page's front block is the lead, too
       if (shown.length === 0) s.createDiv({ cls: "blyg-daily-empty", text: "No stories with several posts yet." });
       shown.forEach((c, i) => this.drawCluster(s, c, this.written[i] ?? null));
@@ -832,7 +838,7 @@ export class BlygDailyView extends ItemView {
   private drawMixed(root: HTMLElement, m: DailyModel): void {
     const posts = [...m.mixed].sort(byNewestPost);
     if (posts.length > 0) {
-      const s = this.section(root, MIXED_BAG, posts.length);
+      const s = this.section(root, MIXED_BAG, posts.length, undefined, posts);
       for (const p of posts) this.drawSingle(s, p);
     }
   }
@@ -879,14 +885,14 @@ export class BlygDailyView extends ItemView {
     }
     publishPlacement(m.edition, where);
     // The lead block, then the sections; the page order is the rule in digest/order.ts. The contents (draw()) are made from the headings as they are drawn.
-    const front = this.section(root, TOP_STORIES, postsIn(shown.slice(0, lead)));
+    const front = this.section(root, TOP_STORIES, postsIn(shown.slice(0, lead)), undefined, shown.slice(0, lead).flatMap((c) => c.posts));
     front.addClass("blyg-sections-lead");
     for (let i = 0; i < lead; i++) {
       const c = shown[i];
       if (c) this.drawCluster(front, c, this.written[i] ?? null);
     }
     for (const sec of drawn) {
-      const box = this.section(root, sectionLabel(sec.name), sec.stories.reduce((k, i) => k + (shown[i]?.posts.length ?? 0), 0) + sec.singles.length, sec.about);
+      const box = this.section(root, sectionLabel(sec.name), sec.stories.reduce((k, i) => k + (shown[i]?.posts.length ?? 0), 0) + sec.singles.length, sec.about, [...sec.stories.flatMap((i) => shown[i]?.posts ?? []), ...sec.singles]);
       box.addClass("blyg-sections-section");
       for (const i of sec.stories) {
         const c = shown[i];
@@ -944,12 +950,12 @@ export class BlygDailyView extends ItemView {
   }
 
   /** A heading box. `count`: the items drawn under it; every heading drawn is a line of the contents, in the order it is drawn (see tocSlot). */
-  private section(root: HTMLElement, title: string, count: number, about?: string): HTMLElement {
+  private section(root: HTMLElement, title: string, count: number, about?: string, posts?: readonly ReadingPost[]): HTMLElement {
     const s = root.createDiv({ cls: "blyg-daily-section" });
     s.createEl("h3", { text: title });
     if (about) s.createDiv({ cls: "blyg-section-about", text: about }); // the AI's one-line byline, muted; none when it gave none
     this.sectionEls.set(title, s);
-    this.toc.push({ name: title, count });
+    this.toc.push({ name: title, count, ...(posts ? { posts } : {}) });
     return s;
   }
 
