@@ -1,7 +1,7 @@
 // S15 chunk 2b: mentions shown like posts.
 import { describe, expect, it } from "vitest";
 import type { InboundMention, ReadingPost } from "../src/studio/reading";
-import { hostOf, limiter, mentionBadge, mentionLead, postFromPeek, postOfMention, sameOrigin, visibleMentions, mentionsLabel, newMentionCount } from "../src/ui/readerMentions";
+import { hostOf, limiter, mentionBadge, mentionLead, postFromPeek, postOfMention, sameOrigin, visibleMentions, mentionsLabel, newMentionCount, markMentionsSeen, mentionsSeenAt } from "../src/ui/readerMentions";
 
 const m = (over: Partial<InboundMention> = {}): InboundMention => ({ id: "m1", targetItemId: "t1", relation: "stub", status: "verified", hidden: false, sourceOrigin: "https://B.example/", sourceId: "x1", sourcePage: "https://b.example/x1/", sourceAuthorName: "Bea", firstSeen: "2026-11-10T10:00:00Z", ...over });
 const post = (over: Partial<ReadingPost> = {}): ReadingPost => ({ subscriptionId: "s1", subscriptionTitle: "B", origin: "https://b.example", remoteId: "x1", kind: "fragment", withdrawn: false, version: 1, readVersion: null, observedAt: "", created: null, isReply: false, contentHtml: "<p>hi</p>", contentMd: "hi", authorName: null, authorUrl: null, sourceUrl: null, ...over });
@@ -80,5 +80,29 @@ describe("the Mentions tab's count of new mentions (#315)", () => {
     expect(mentionsLabel(7, 3)).toBe("Mentions · 3 new");
     expect(mentionsLabel(7, 0)).toBe("Mentions (7)");
     expect(mentionsLabel(0, 0)).toBe("Mentions (0)");
+  });
+});
+
+describe("where the last-looked time is kept (#315)", () => {
+  const app = {} as never; // never touched when the host has its own store (the settings, which sync)
+  const store = (start: number | null) => {
+    const s = { v: start, marks: 0, at: () => s.v, mark: () => { s.marks++; s.v = 1234; } };
+    return s;
+  };
+  it("reads the host's store, not this device's", () => {
+    const s = store(500);
+    expect(mentionsSeenAt(app, { mentionsSeen: s })).toBe(500);
+    expect(s.marks).toBe(0);
+  });
+  it("the first look sets the mark and counts nothing as news", () => {
+    const s = store(null);
+    expect(mentionsSeenAt(app, { mentionsSeen: s })).toBeNull();
+    expect(s.marks).toBe(1);
+    expect(mentionsSeenAt(app, { mentionsSeen: s })).toBe(1234);
+  });
+  it("opening the tab marks through the host's store", () => {
+    const s = store(500);
+    markMentionsSeen(app, { mentionsSeen: s });
+    expect(s.marks).toBe(1);
   });
 });

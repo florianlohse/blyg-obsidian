@@ -26,7 +26,7 @@ import { OlderPosts } from "./readerOlderRow";
 import { newWindowMemory, restartWindow, StreamWindow } from "./readerWindow";
 import type { StudioListedItem } from "../studio/types";
 import { bottomClearance } from "./readerBottom";
-import { hostOf, limiter, markMentionsSeen, mentionBadge, mentionsLabel, mentionsSeenAt, newMentionCount, postOfMention, visibleMentions } from "./readerMentions";
+import { hostOf, limiter, markMentionsSeen, mentionBadge, mentionsLabel, mentionsSeenAt, newMentionCount, postOfMention, type SeenStore, visibleMentions } from "./readerMentions";
 import { drawDigestChip } from "./readerDigestChip";
 import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
 import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, unfollowedReplyTitle, type FollowHost } from "./readerFollow";
@@ -66,7 +66,7 @@ export interface ChangeMarks {
 
 export interface ReaderHost extends FollowHost, ShelfHost {
   /** The plugin's own version, shown at the foot of the feed so you can tell which build a device runs. */
-  version: string; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
+  version: string; mentionsSeen?: SeenStore; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
   /** Load the stream and the mentions, or say in words why not. */
   load(
     onProgress?: (postsSoFar: ReadingPost[]) => void,
@@ -776,9 +776,9 @@ export class BlygReaderView extends ItemView {
 
   private drawFeedHeader(h: HTMLElement): void {
     const row = h.createDiv({ cls: "blyg-reader-bar" });
-    for (const [id, label] of [["stream", "Reading"], ["mentions", this.data ? mentionsLabel(visibleMentions(this.data.mentions).length, this.tab === "mentions" ? 0 : newMentionCount(this.data.mentions, mentionsSeenAt(this.app))) : "Mentions"]] as const) {
+    for (const [id, label] of [["stream", "Reading"], ["mentions", this.data ? mentionsLabel(visibleMentions(this.data.mentions).length, this.tab === "mentions" ? 0 : newMentionCount(this.data.mentions, mentionsSeenAt(this.app, this.host))) : "Mentions"]] as const) {
       this.button(row, label, () => {
-        if (id === "mentions" || this.tab === "mentions") markMentionsSeen(this.app); this.tab = id; // opening and leaving the tab are both a look
+        if (id === "mentions" || this.tab === "mentions") markMentionsSeen(this.app, this.host); this.tab = id; // opening and leaving the tab are both a look
         this.drawHeader();
         this.drawBody();
         // The mentions are read with the whole window, not with every quick look: when they are old, read them as the tab opens.

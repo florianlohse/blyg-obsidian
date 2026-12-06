@@ -123,6 +123,8 @@ export interface BlygSettings {
     /** The mode the reader was left in (ui/readerMode.ts): the Feed or the Digest. Absent: the Feed. Only used while the Daily feature is on. */
     mode?: "feed" | "digest";
     /** The feed's order and choices, kept across restarts (ui/readerFeed.ts). `source` is a subscription id of the Studio, null for all blygs. */
+    /** #315: when the Mentions tab was last looked at (ms). In data.json, so it follows the other settings between devices, like the mentions' own hidden state in the Studio. Absent: not looked yet. */
+    mentionsSeenAt?: number;
     filter: { sort: "newest" | "oldest" | "shortest" | "longest"; source: string | null; unreadOnly: boolean; length: "any" | "short" | "medium" | "long"; repliesToMe: boolean };
   };
   /**
