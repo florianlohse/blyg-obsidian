@@ -102,3 +102,12 @@ export function limiter(limit: number): <T>(job: () => Promise<T>) => Promise<T>
     }
   };
 }
+
+/** #315: the label of the Mentions tab: how many mentions are new since the reader last looked ("Mentions · 3 new"), else the total as before ("Mentions (7)"). */
+export const mentionsLabel = (total: number, fresh: number): string => (fresh > 0 ? `Mentions · ${fresh} new` : `Mentions (${total})`);
+
+/** Visible mentions first seen after `seenAt` (a time in ms). With no memory yet (null) nothing counts as new: the first look sets the mark, so old mentions are not announced as news. */
+export function newMentionCount(all: InboundMention[], seenAt: number | null): number {
+  if (seenAt === null) return 0;
+  return visibleMentions(all).filter((m) => Date.parse(m.firstSeen) > seenAt).length;
+}
