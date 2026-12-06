@@ -13,7 +13,7 @@ import { renderForeign, type ImageMode } from "./defang"; import { excerptOf } f
 export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
 import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
-import { ReturnPoint, whenIdle } from "./readerExtras";
+import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras";
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart"; import { connectFor } from "./readerConnect";
@@ -895,7 +895,7 @@ export class BlygReaderView extends ItemView {
       // The read mark is the feed card's own: a ring while unread, a green check once read. Save (a bookmark) follows it, then Reply and the steps at the other end.
       this.readCheck(row, p, unread, { disabled: p.withdrawn || !held });
     }
-    this.shelfUi.button(row, p, (...a) => this.button(...a));
+    this.shelfUi.button(row, p, (...a) => this.button(...a)); drawSendToNote(row, p, (...a) => this.button(...a));
     row.createDiv({ cls: "blyg-reader-spacer" });
     this.replyBtn = this.button(row, "Reply", () => {
       const sel = this.replySelection();

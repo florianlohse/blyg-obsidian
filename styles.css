@@ -886,6 +886,9 @@ button.blyg-modebtn.is-active { background: var(--background-modifier-hover); co
 .blyg-reader-stepcount .blyg-reader-steptitle { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .blyg-reader-stepnum { flex: none; white-space: pre; }
 .blyg-reader-bar-thumb .blyg-reader-check, .blyg-reader-bar-thumb .blyg-reader-replybtn, .blyg-reader-bar-thumb .blyg-reader-steps { flex: none; }
+/* #316: the quiet button; Reply stays the one accent button. */
+.blyg-reader-bar-thumb .blyg-reader-sendnote { flex: none; }
+.blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { background: transparent; box-shadow: none; color: var(--text-muted); }
 .blyg-reader-bar-thumb .blyg-reader-replybtn ~ .blyg-reader-spacer { flex: 0 0 var(--size-4-2); }
 .blyg-reader-surface .blyg-reader-body { min-width: 0; overflow-wrap: anywhere; }
 .blyg-reader-surface .blyg-reader-body blockquote, .blyg-reader-surface .blyg-reader-body pre, .blyg-reader-surface .blyg-reader-body img, .blyg-reader-surface .blyg-reader-body table { max-width: 100%; box-sizing: border-box; }
