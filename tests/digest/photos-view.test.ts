@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
 
@@ -94,9 +95,31 @@ describe("thumbnails in the Daily", () => {
     const card = root.all().find((e) => e.cls.has("blyg-story") && !e.cls.has("blyg-story-group")) as El;
     expect(card.cls.has("blyg-has-photo")).toBe(true);
     expect(card.children[0]?.cls.has("blyg-story-headline")).toBe(true);
-    expect(card.children[1]?.cls.has("blyg-photo-lead")).toBe(true);
+    expect(card.children[1]?.cls.has("blyg-story-lede")).toBe(true);
+    expect(card.children[1]?.children.some((e) => e.cls.has("blyg-photo-lead"))).toBe(true);
     expect(card.all().find((e) => e.cls.has("blyg-photo-count"))?.text).toBe("+2");
     expect(imgs(card)).toHaveLength(1); // one thumbnail, not one per picture
+  });
+  it("the thumbnail sits in the summary's row, never beside the headline (the headline is not a flex sibling of it)", async () => {
+    const lead = post(WORDS + A);
+    const { root } = await mount([lead, storyReply(lead)], always);
+    const card = root.all().find((e) => e.cls.has("blyg-story") && !e.cls.has("blyg-story-group")) as El;
+    const head = card.children.find((e) => e.cls.has("blyg-story-headline")) as El;
+    const lede = card.children.find((e) => e.cls.has("blyg-story-lede")) as El;
+    expect(card.children.some((e) => e.cls.has("blyg-photo"))).toBe(false); // no photo is a direct child of the card: nothing shares the headline's line
+    expect(lede.children.some((e) => e.cls.has("blyg-photo-lead"))).toBe(true);
+    expect(card.children.indexOf(head)).toBeLessThan(card.children.indexOf(lede));
+    expect(head.all().some((e) => e.cls.has("blyg-photo"))).toBe(false);
+    // the stylesheet: the lede is a flex row with the tops level, the headline takes the full width
+    const css = readFileSync("styles.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.blyg-story-lede \{[^}]*display: flex; align-items: flex-start/);
+    expect(css).toMatch(/\.blyg-has-photo > button\.blyg-story-headline \{ display: block; width: 100%; \}/);
+    expect(css).not.toMatch(/\.blyg-has-photo > \.blyg-photo-lead/); // the old float rule is gone
+  });
+  it("a story without a picture has no lede row", async () => {
+    const lead = post(WORDS);
+    const { root } = await mount([lead, storyReply(lead)], always);
+    expect(root.all().some((e) => e.cls.has("blyg-story-lede"))).toBe(false);
   });
   it("the page's facts count what was drawn to load and what waits (report line I9)", async () => {
     const l1 = post(WORDS + A);

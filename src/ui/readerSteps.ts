@@ -15,9 +15,9 @@ export interface Step {
   mode: StepMode;
   /** The heading of the Daily the open post is under ("Garden", "Top stories"), when the page drew sections; the counter names it. */
   section?: string;
-  /** Skip read is on: the indexes (into `keys`) that Previous and Next go to, null when no unread post lies that way. Absent: the plain neighbours. */
+  /** Unread only is on: the indexes (into `keys`) that Previous and Next go to, null when no unread post lies that way. Absent: the plain neighbours. */
   to?: { prev: number | null; next: number | null };
-  /** Skip read is on: how many posts of the walk are unread, and the open post's place among them (null while it is itself read). */
+  /** Unread only is on: how many posts of the walk are unread, and the open post's place among them (null while it is itself read). */
   unread?: { total: number; at: number | null };
 }
 
@@ -36,10 +36,10 @@ export interface SkipStore {
 /** The Daily's posts in the order the page shows them, handed to the reader when a post is opened from the digest. */
 export class DigestWalk {
   private posts: ReadingPost[] = [];
-  /** Where "Skip read" is kept (the plugin's settings, so it survives a restart); without one it lives only in this object. */
+  /** Where "Unread only" (stored as `skipRead`) is kept (the plugin's settings, so it survives a restart); without one it lives only in this object. */
   store: SkipStore | null = null;
   private local = false;
-  /** "Skip read" (the Daily's post view): Previous and Next pass over posts already read. Off to begin with. */
+  /** "Unread only" (the Daily's post view): Previous and Next pass over posts already read. Off to begin with. */
   get skipRead(): boolean {
     return this.store ? this.store.get() : this.local;
   }
@@ -130,9 +130,9 @@ export function stepCount(parent: HTMLElement, where: Step): void {
   num.appendText(` of ${of}`);
 }
 
-/** The "Skip read" switch beside the counter (the Daily's walk only): on, Previous and Next pass over read posts. It changes only how the walk steps; the open post stays. */
+/** The "Unread only" switch beside the counter (the Daily's walk only): on, Previous and Next pass over read posts. It changes only how the walk steps; the open post stays. */
 export function skipToggle(parent: HTMLElement, where: Step, on: boolean, h: Pick<StepHooks, "button">, flip: () => void): void {
   if (where.mode !== "digest") return;
-  const b = h.button(parent, "Skip read", flip, { cls: `blyg-reader-skipread${on ? " is-on" : ""}`, title: on ? "Previous and Next skip posts you have read. Tap to walk all posts again." : "Tap to make Previous and Next skip posts you have read." });
+  const b = h.button(parent, "Unread only", flip, { cls: `blyg-reader-skipread${on ? " is-on" : ""}`, title: on ? "Previous and Next go only to unread posts. Tap to walk all posts again." : "Tap to make Previous and Next go only to unread posts." });
   b.setAttr("aria-pressed", on ? "true" : "false");
 }

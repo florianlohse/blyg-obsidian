@@ -111,7 +111,7 @@ describe("posts already read, dimmed in place", () => {
     // The one exception to "never opacity" (Florian, 2026-12-06): a read story's thumbnail fades, by the shared --blyg-read-fade (pinned to the text's dimming in read-look.test.ts).
     const photo = all.filter((r) => r.includes("blyg-photo-lead"));
     expect(photo).toHaveLength(1);
-    expect(photo[0]).toMatch(/^\s*\.blyg-story\.blyg-is-read > \.blyg-photo-lead \{ opacity: var\(--blyg-read-fade, [\d.]+\); \}\s*$/);
+    expect(photo[0]).toMatch(/^\s*\.blyg-story\.blyg-is-read \.blyg-story-lede > \.blyg-photo-lead \{ opacity: var\(--blyg-read-fade, [\d.]+\); \}\s*$/);
     const rules = all.filter((r) => !r.includes("blyg-photo-lead"));
     expect(rules.length).toBeGreaterThan(0);
     for (const r of rules) {

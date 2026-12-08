@@ -986,26 +986,26 @@ button.blyg-daily-link.blyg-correction-note { font-size: inherit; }
 .blyg-daily-cluster.blyg-story { padding: var(--blyg-sp-3) 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow-wrap: anywhere; }
 .blyg-daily-cluster.blyg-story + .blyg-daily-cluster.blyg-story { border-top: var(--blyg-hair); }
 .blyg-daily-cluster.blyg-story:not(.blyg-story + .blyg-story) { padding-top: var(--blyg-sp-2); }
-.blyg-story > button.blyg-story-headline, .blyg-story > button.blyg-story-summary { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.blyg-story > button.blyg-story-headline, .blyg-story button.blyg-story-summary { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .blyg-story > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.5); line-height: 1.15; letter-spacing: -0.01em; }
 /* #363: one hierarchy, the same in every section: a story's headline 1.5, a group's 1.25, a single post's line at the UI size. Only the page's lead (the first story of the front block) is larger. */
 .blyg-story-group > button.blyg-story-headline.blyg-group-headline { font-size: calc(var(--font-text-size, 16px) * 1.25); line-height: 1.22; letter-spacing: -0.005em; }
 .blyg-sections-lead > .blyg-daily-cluster.blyg-story:not(.blyg-story-group):not(.blyg-story + .blyg-story) > button.blyg-story-headline { font-size: calc(var(--font-text-size, 16px) * 1.9); line-height: 1.1; }
-.blyg-story > button.blyg-story-summary { font-family: inherit; font-size: var(--font-text-size, 16px); line-height: 1.5; margin-top: var(--blyg-sp-2); color: var(--text-normal); }
+.blyg-story button.blyg-story-summary { font-family: inherit; font-size: var(--font-text-size, 16px); line-height: 1.5; margin-top: var(--blyg-sp-2); color: var(--text-normal); }
 .blyg-story > .blyg-daily-meta { margin-top: var(--blyg-sp-2); font-style: italic; font-size: var(--font-ui-smaller); letter-spacing: 0.02em; }
 /* Read posts stay where they are, in a muted colour (never opacity or a strike-through, so the text keeps its contrast and stays tappable); a story whose posts are all read has its headline and summary muted too. The hover colour below still wins. */
-.blyg-story.blyg-is-read > button.blyg-story-headline, .blyg-story.blyg-is-read > button.blyg-story-summary,
+.blyg-story.blyg-is-read > button.blyg-story-headline, .blyg-story.blyg-is-read button.blyg-story-summary,
 .blyg-daily-member.blyg-is-read button.blyg-daily-who, .blyg-story-mixed.blyg-is-read button.blyg-story-line { color: var(--text-muted); }
 /* HX2 (#188): read is clearly read. The text is dimmed further (a 66 % mix of the text colour into the page: 5.4:1 in Obsidian's light theme and 6.0:1 in its dark one, so still above WCAG AA's 4.5:1) and one small mark per item stands at the right (see .blyg-readmark below), not one before the headline. Unread text keeps the full colour. */
 body { --blyg-read-text: var(--text-muted); }
 @supports (color: color-mix(in srgb, red 50%, blue)) { body { --blyg-read-text: color-mix(in srgb, var(--text-normal) 66%, var(--background-primary)); } }
 /* A read story's thumbnail fades by the same degree as its text: the text is drawn at 66% of its colour over the page, the picture at 66% opacity. */
 body { --blyg-read-fade: 0.66; }
-.blyg-story.blyg-is-read > button.blyg-story-headline, .blyg-story.blyg-is-read > button.blyg-story-summary,
+.blyg-story.blyg-is-read > button.blyg-story-headline, .blyg-story.blyg-is-read button.blyg-story-summary,
 .blyg-daily-member.blyg-is-read button.blyg-daily-who, .blyg-story-mixed.blyg-is-read button.blyg-story-line { color: var(--blyg-read-text); }
 /* DG19: a story never takes the accent colour, open or pressed. A press is shown in type only: underlined, in lighter text; no tap highlight. */
 .blyg-story button { -webkit-tap-highlight-color: transparent; }
-.blyg-story > button.blyg-story-headline:active, .blyg-story > button.blyg-story-summary:active { color: var(--text-muted); text-decoration: underline; }
+.blyg-story > button.blyg-story-headline:active, .blyg-story button.blyg-story-summary:active { color: var(--text-muted); text-decoration: underline; }
 button.blyg-daily-link:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 2px; border-radius: 0; }
 /* the posts of an unfolded story: light rows indented under the headline with a left hairline (a thin vertical rule, not a box) */
 .blyg-story .blyg-daily-members { margin: var(--blyg-sp-2) 0 0 var(--blyg-sp-1); padding-left: var(--blyg-sp-3); border-left: var(--blyg-hair); }
@@ -1229,12 +1229,12 @@ body div.blyg-menu-billing { cursor: default; }
 .blyg-photo.is-waiting, .blyg-photo.is-failed { display: flex; align-items: center; justify-content: center; border-style: dashed; color: var(--text-muted); background: repeating-linear-gradient(135deg, var(--background-secondary) 0 6px, var(--background-modifier-border) 6px 12px); }
 button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none; box-shadow: none; border: 0; color: inherit; display: flex; align-items: center; justify-content: center; }
 .blyg-photo-count { position: absolute; right: 0; bottom: 0; z-index: 1; background: var(--text-normal); color: var(--background-primary); font-size: var(--font-ui-smaller); line-height: 1; padding: 3px 5px; }
-/* A story with a thumbnail (a newspaper's lede): the headline keeps the whole width (and the read mark its corner); the thumbnail floats right under it, level with the summary, which takes the room beside it. The meta line and the unfolded list start below both. */
-.blyg-daily-cluster.blyg-has-photo { display: flow-root; }
-.blyg-has-photo > .blyg-photo-lead { float: right; margin: var(--size-4-2) 0 var(--size-4-1) var(--size-4-3); }
-.blyg-has-photo > button.blyg-daily-link.blyg-story-summary { width: auto; }
-.blyg-has-photo > .blyg-daily-meta, .blyg-has-photo > .blyg-daily-members { clear: both; }
-.blyg-story.blyg-is-read > .blyg-photo-lead { opacity: var(--blyg-read-fade, 0.66); }
+/* A story with a thumbnail (a newspaper's lede): the headline keeps the whole width (and the read mark its corner); under it a row ("lede") holds the summary and, at its right, the thumbnail, their tops level. The meta line and the unfolded list start below the row. */
+.blyg-has-photo > button.blyg-story-headline { display: block; width: 100%; }
+.blyg-story-lede { display: flex; align-items: flex-start; gap: var(--size-4-3); margin-top: var(--blyg-sp-2); }
+.blyg-story .blyg-story-lede > button.blyg-story-summary { flex: 1 1 0; min-width: 0; width: auto; margin-top: 0; }
+.blyg-story-lede > .blyg-photo-lead { order: 2; margin: 0 0 0 auto; }
+.blyg-story.blyg-is-read .blyg-story-lede > .blyg-photo-lead { opacity: var(--blyg-read-fade, 0.66); }
 /* The mark of a single post or a group's post that has a picture (no thumbnail there): a small muted image icon, and the number when there are several. */
 .blyg-image-mark { display: inline-flex; align-items: center; gap: 2px; margin-left: var(--size-4-2); color: var(--text-muted); font-style: normal; font-size: var(--font-ui-smaller); line-height: 1; vertical-align: middle; }
 .blyg-image-mark-icon { display: inline-flex; }

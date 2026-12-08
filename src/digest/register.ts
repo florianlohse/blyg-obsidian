@@ -266,11 +266,12 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     font: () => deps.font(),
     ...(deps.photos ? { photos: deps.photos } : {}),
     showFeed: async (leaf) => void (await leaf.setViewState({ type: BLYG_READER_VIEW, active: true })),
-    openPost: async (post, leaf, order) => {
+    openPost: async (post, leaf, order, opts) => {
       await leaf.setViewState({ type: BLYG_READER_VIEW, active: true });
       if (!(leaf.view instanceof BlygReaderView)) return;
       leaf.view.returnTo.set(() => void leaf.setViewState({ type: BLYG_DAILY_VIEW, active: true }));
       leaf.view.walk.set(order ?? null); // Next and Previous walk the Daily's order, top to bottom (one rule for a story's post and a single post alike)
+      if (opts?.unreadOnly) leaf.view.walk.skipRead = true; // "Read N unread posts": turns on the persistent Unread only (kept by the walk's store)
       leaf.view.openPost(post, "digest");
     },
     openWeb: (url) => window.open(url, "_blank"),
