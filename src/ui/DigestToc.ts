@@ -23,8 +23,9 @@ export function progressOf(entries: readonly TocEntry[]): { unread: number; tota
 }
 
 export interface TocContinue {
-  /** Open the next unread post in the page's editorial order; null when there is none. */
+  /** The first unread post in the page's editorial order; null when there is none. */
   next: () => ReadingPost | null;
+  /** Opens `p` and turns on "Unread only" (the persistent unread-only navigation of the post view). */
   open: (p: ReadingPost) => void;
 }
 
@@ -33,10 +34,12 @@ export function drawToc(into: HTMLElement, entries: readonly TocEntry[], go: (na
   const many = entries.length > TOC_OPEN_MAX;
   const box = into.createDiv({ cls: "blyg-toc" });
   let list: HTMLElement;
+  let foot: HTMLElement = box; // the progress line and its action go where the contents go: folded away with them
   if (many) {
     const d = box.createEl("details", { cls: "blyg-toc-details" });
     d.createEl("summary", { text: `Contents (${entries.length})`, cls: "blyg-toc-summary blyg-toc-title" });
     list = d.createDiv({ cls: "blyg-toc-list" });
+    foot = d;
   } else {
     box.createDiv({ cls: "blyg-toc-title", text: "Contents" });
     list = box.createDiv({ cls: "blyg-toc-list" });
@@ -56,11 +59,11 @@ export function drawToc(into: HTMLElement, entries: readonly TocEntry[], go: (na
   }
   if (counted) {
     const { unread, total } = progressOf(entries);
-    const line = box.createDiv({ cls: "blyg-toc-progress" });
-    line.createSpan({ cls: "blyg-toc-progress-text", text: unread === 0 ? `All ${total} ${total === 1 ? "post" : "posts"} read` : `${unread} unread of ${total} ${total === 1 ? "post" : "posts"}` });
+    const line = foot.createDiv({ cls: "blyg-toc-progress" });
+    line.createSpan({ cls: "blyg-toc-progress-text", text: `${total - unread} of ${total} ${total === 1 ? "post" : "posts"} read` });
     const next = unread > 0 ? cont?.next() ?? null : null;
     if (cont && next) {
-      const go = line.createEl("button", { cls: "blyg-toc-continue", text: "Continue reading", attr: { title: "Open the next unread post, in the order of the page" } });
+      const go = line.createEl("button", { cls: "blyg-toc-continue", text: `Read ${unread} unread ${unread === 1 ? "post" : "posts"}`, attr: { title: "Open the first unread post, in the order of the page, and walk only unread posts (Unread only)" } });
       go.addEventListener("click", () => cont.open(next));
     }
   }

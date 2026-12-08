@@ -55,7 +55,7 @@ describe("#193 skip read", () => {
     skipToggle({} as never, { keys: ["a"], at: 0, mode: "feed" }, false, h, () => undefined);
     expect(made).toEqual([]);
     skipToggle({} as never, { keys: ["a"], at: 0, mode: "digest" }, true, h, () => undefined);
-    expect(made).toEqual([{ text: "Skip read", cls: "blyg-reader-skipread is-on" }]);
+    expect(made).toEqual([{ text: "Unread only", cls: "blyg-reader-skipread is-on" }]);
   });
   it("is kept in a store (the settings) so a restart finds it; without one it stays in the object", () => {
     let saved = false;

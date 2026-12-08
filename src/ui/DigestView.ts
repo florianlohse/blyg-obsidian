@@ -71,7 +71,7 @@ export interface DigestHost {
   /** The Daily's thumbnails (ui/digestPhoto.ts): the setting "Pictures in the Daily" and the owner's Studio origin. Absent: no thumbnails, as before. */
   photos?: PhotoSource;
   /** Open a post in the reader, in this leaf, like a feed card; the reader's Back returns to the digest. `order`: every post of the page, top to bottom (what Next and Previous walk). */
-  openPost(post: ReadingPost, leaf: WorkspaceLeaf, order?: readonly ReadingPost[]): Promise<void>;
+  openPost(post: ReadingPost, leaf: WorkspaceLeaf, order?: readonly ReadingPost[], opts?: { unreadOnly?: boolean }): Promise<void>;
   /** Show the reader's feed in this leaf. */
   showFeed(leaf: WorkspaceLeaf): Promise<void>;
   openWeb(url: string): void;
@@ -261,9 +261,9 @@ export class BlygDailyView extends ItemView {
   }
 
   /** Open a post in the reader: the position is kept first, so Back returns to the same place. Next and Previous there walk the whole page's order, whichever post this is. */
-  private openEntry(p: ReadingPost): void {
+  private openEntry(p: ReadingPost, unreadOnly = false): void {
     this.saveScroll();
-    void this.host.openPost(p, this.leaf, this.order);
+    void (unreadOnly ? this.host.openPost(p, this.leaf, this.order, { unreadOnly: true }) : this.host.openPost(p, this.leaf, this.order));
   }
   /** `p` is on the page now: it joins the order Next and Previous walk (once, at its first place). */
   private seen(p: ReadingPost | null | undefined): void {
@@ -627,7 +627,7 @@ export class BlygDailyView extends ItemView {
     else this.drawPlain(root, m);
     if (sections || this.toc.length > 1) {
       // The plain page with one heading needs no contents. Counts and the Continue line follow the read marks (#396): drawn again whenever a mark changes.
-      const cont = { next: () => this.order.find(isUnread) ?? null, open: (p: ReadingPost) => this.openEntry(p) };
+      const cont = { next: () => this.order.find(isUnread) ?? null, open: (p: ReadingPost) => this.openEntry(p, true) };
       const paintToc = (): void => (tocSlot.empty(), drawToc(tocSlot, this.toc, (name) => this.goTo(name), cont));
       paintToc();
       this.readPainters.push(paintToc);
@@ -708,11 +708,12 @@ export class BlygDailyView extends ItemView {
 
   /** A single post: its content line in bold (the AI line's topic, else its first sentence), "by <Author>" in italics under it, and a small "Mark read". A tap on the row opens it in the reader; Back returns here. */
   /** A thumbnail of the first picture of `posts` (a story: its posts in order, the badge counts all their pictures). false when the Daily has none to draw or the setting source is absent. */
-  private photo(into: HTMLElement, posts: readonly ReadingPost[], size: PhotoSize): boolean {
+  private photo(into: () => HTMLElement, posts: readonly ReadingPost[], size: PhotoSize): boolean {
     const src = this.host.photos;
     if (!src) return false;
     const origin = src.origin();
-    return drawPhoto(into, posts.flatMap((q) => photosOf(q, origin)), size, src.mode(), this.photoCounts) !== null;
+    const photos = posts.flatMap((q) => photosOf(q, origin));
+    return photos.length > 0 && drawPhoto(into(), photos, size, src.mode(), this.photoCounts) !== null; // `into` makes the row only when there is a picture to put in it
   }
 
   /** How many pictures a post carries (the indicator of a single post or a group's post; no picture is drawn). */
@@ -969,10 +970,12 @@ export class BlygDailyView extends ItemView {
     const card = into.createDiv({ cls: "blyg-daily-cluster blyg-story" });
     const blygs = new Set(c.posts.map((p) => p.subscriptionTitle || p.origin || "")).size;
     const title = card.createEl("button", { cls: `blyg-daily-link blyg-daily-headline blyg-story-headline blyg-story-font-${this.host.font()}`, text: ai ? ai.headline : c.headline });
-    // The story's thumbnail sits under the headline, at the right of the summary, which shares the room with it (a newspaper's lede): it never shares the headline's line, where the read mark is.
-    if (this.photo(card, c.posts, "lead")) card.addClass("blyg-has-photo");
+    // The story's thumbnail sits in the summary's row (the "lede": a flex row of the summary and the thumbnail, tops level), under a headline that keeps the whole width. It is never a sibling of the headline, so it cannot sit beside it or its read mark.
+    let lede = card;
+    const hasPhoto = this.photo(() => (lede = card.createDiv({ cls: "blyg-story-lede" })), c.posts, "lead");
+    if (hasPhoto) card.addClass("blyg-has-photo");
     // Generated text: put on the page as text only (never HTML). The "Written by" label is once, under the front page.
-    const summary = ai?.summary ? card.createEl("button", { cls: "blyg-daily-link blyg-story-summary", text: ai.summary }) : null;
+    const summary = ai?.summary ? lede.createEl("button", { cls: "blyg-daily-link blyg-story-summary", text: ai.summary }) : null;
     const names = c.posts.map(authorOf);
     const meta = card.createDiv({
       cls: "blyg-daily-meta",
