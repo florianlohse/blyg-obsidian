@@ -16,6 +16,7 @@ import { earned, explicitGroups, projectPast } from "../digest/storyRules";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
+import { inputReadDue } from "../digest/inputRead";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
 import { IMAGE_POST, byLine, contentLine, topicOf } from "../digest/singleLine";
 import { isImageOnly } from "../digest/quotes";
@@ -47,6 +48,11 @@ import type { ReaderFont } from "./readerFonts";
 import { drawImageMark, drawPhoto, type PhotoCounts, type PhotoSize, type PhotoSource } from "./digestPhoto";
 import { photosOf } from "../digest/photos";
 
+/** When the last automatic read for missing inputs started (the session; the view is rebuilt on every return from the Feed). */
+let lastInputRead: number | null = null;
+/** For tests: forget the throttle. */
+export const forgetInputRead = (): void => void (lastInputRead = null);
+
 export const BLYG_DAILY_VIEW = "blyg-daily";
 
 export interface DigestHost {
@@ -55,7 +61,7 @@ export interface DigestHost {
   /** Refresh, the feed's action (src/app/readerRefresh.ts): ask the Studio to fetch, read the list once, keep it. No AI request here (the digest's Refresh may write texts afterwards, see `ai.autoOn`). Absent: Refresh reads the saved list again. */
   refresh?(o: { held: { posts: ReadingPost[]; mentions: InboundMention[] } | null; alive: () => boolean; status: (text: string) => void }): Promise<{ ok: true; coverage?: Coverage; list: { posts: ReadingPost[]; mentions: InboundMention[] }; note?: string } | { ok: false; message: string; cancelled?: true }>;
   /** The current edition for these posts (src/digest/editionHost.ts): its window, and the stories and Mixed bag it has settled. Absent `id`/`grouped`: group the window afresh. */
-  edition(posts: readonly ReadingPost[]): Promise<{ win?: number; id?: number; since: number; until: number; grouped?: Grouped; checking?: true; auto?: { note?: string }; usage?: { tokens: number; cost: number | null }; editor?: string }>;
+  edition(posts: readonly ReadingPost[]): Promise<{ missing?: number; win?: number; id?: number; since: number; until: number; grouped?: Grouped; checking?: true; auto?: { note?: string }; usage?: { tokens: number; cost: number | null }; editor?: string }>;
   /** The edition's posts for this list: the list's plus the posts only this device's file still holds (src/digest/editionPosts.ts), so the saved list's 200 cannot take posts out of the edition. Absent: the list alone. */
   retain?(posts: readonly ReadingPost[]): Promise<{ posts: ReadingPost[]; retainedOnly: number }>;
   /** What the last walk down to the window's start found (null: none made). */
@@ -169,6 +175,8 @@ export class BlygDailyView extends ItemView {
   private syncText: string[] = [];
   /** True while the edition is not made yet because another device may still be delivering it: no automatic write then. */
   private checking = false;
+  /** Posts the edition's record names that this device does not hold, as of the last model. */
+  private missingInputs = 0;
   private unwatchSync: (() => void) | null = null;
   /** For the report's I6 check: when a change of another device was last seen, when the page was last painted, when the list was saved, and the last time given (so two events never share a time). */
   private changeSeen: number | null = null;
@@ -293,10 +301,24 @@ export class BlygDailyView extends ItemView {
     if (run !== this.runs) return;
     await this.finishOpen(model, autoNote);
     this.drain();
+    await this.readForInputs(model);
+  }
+
+  /**
+   * The edition this device opened names posts it does not hold (another device saw them after this device's list was saved): one automatic read, the Refresh's own, so they arrive without a tap.
+   * Never an AI request (`refreshNow(true)` skips the write), at most one per INPUT_READ_GAP_MS, and the page stays as it is when the read cannot supply them.
+   */
+  private async readForInputs(model: DailyModel | null): Promise<void> {
+    const online = typeof navigator === "undefined" || navigator.onLine !== false;
+    const now = Date.now();
+    if (!model || this.viewing !== null || this.checking || !this.host.refresh || !this.contentEl.isConnected) return;
+    if (!inputReadDue({ missing: this.missingInputs, online, settled: this.working || this.busy || this.refreshed, last: lastInputRead, now })) return;
+    lastInputRead = now;
+    await this.refreshNow(true);
   }
 
   /** The Refresh icon, the same action as the feed's and the digest's ONE update action: the Studio is asked to fetch, the list is read once, the new posts join the edition on the page, and the texts still missing are written only by the rules of the automatic write. The result is told in the meta line under the date. Drawn once, in place. */
-  async refreshNow(): Promise<void> {
+  async refreshNow(auto = false): Promise<void> {
     if (this.working) return;
     const run = ++this.runs;
     this.setWorking(true);
@@ -319,7 +341,7 @@ export class BlygDailyView extends ItemView {
       const base = this.fetched(got.note, n);
       this.setLine(base);
       if (run === this.runs) this.render(model);
-      if (run === this.runs && model) await this.writeMissing(model, base, n, run);
+      if (run === this.runs && model && !auto) await this.writeMissing(model, base, n, run);
     } catch {
       if (run === this.runs) this.setLine(COULD_NOT_CHECK);
     } finally {
@@ -481,6 +503,7 @@ export class BlygDailyView extends ItemView {
     const model = buildDaily(posts, list.mentions, win.since, win.until, win.grouped && !aiOn ? plainGrouped(win.grouped) : win.grouped, win.id, { ...(win.win === WINDOW_BY_CREATED ? { created: true } : {}), ...(aiOn ? { keepText: true } : {}), ...(this.host.menu?.storyRules?.() === "v2" ? { storyRules: "v2" as const } : {}), ...(seen ? { versions: seen } : {}) });
     this.readOf.set(model, readFrom);
     this.checking = win.checking === true;
+    this.missingInputs = win.missing ?? 0;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
     if (this.coverage && !this.coverage.complete && !this.checking) this.syncText = [...this.syncText, OLDER_NOT_LOADED];
     const ids = new Set([...storiesOf(model).flatMap((c) => c.posts.map((p) => p.remoteId)), ...model.mixed.map((p) => p.remoteId)]);

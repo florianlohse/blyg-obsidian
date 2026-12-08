@@ -87,7 +87,7 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
     const recorded = new Set([...record.stories.flatMap((s) => s.posts), ...record.singleIds]);
     const missing = [...recorded].filter((p) => !held.has(p));
     const reach = list.oldestObservedAt === null ? "oldest_minus_since_h=none" : `oldest_minus_since_h=${Math.round(((list.oldestObservedAt - page.since) / 3600_000) * 10) / 10}`;
-    out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap && (list.oldestObservedAt === null || list.oldestObservedAt > page.since) ? "yes" : "no"} ${reach}${noRefresh}`));
+    out.push(line("I5-inputs", missing.length ? "fail" : "ok", `missing=${missing.length} first=${missing.slice(0, 3).join(",") || "-"} list=${list.count}/${list.cap} at_cap=${list.count >= list.cap && (list.oldestObservedAt === null || list.oldestObservedAt > page.since) ? "yes" : "no"} ${reach}${noRefresh}${missing.length ? ` coverage_is_walk_depth_not_these=${page.coverage ?? "none"}` : ""}`));
   }
 
   // I6: a change of another device seen after the read the last paint drew from was never drawn (a paint that finished after the change but read before it is stale).
