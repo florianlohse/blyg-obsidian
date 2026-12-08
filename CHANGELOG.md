@@ -18,6 +18,8 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 - **Reading progress.** Contents lists each section as unread/total and mutes a finished section. A line under it says how far you are ("23 of 32 posts read"), and "Read 9 unread posts" opens the first unread post in page order.
 - **Unread only.** In an open post, Previous and Next can skip posts you have read (the switch was called "Skip read" in development builds). It stays as you leave it.
 - **A calmer page.** Image-only posts read "Image post"; an earlier edition says so; a page no AI wrote says "not edited by AI"; the "Catch up" line is gone; Contents rows have a dotted leader instead of rules.
+- **Devices agree.** A second device that opens an edition and lacks a post it was made from (for example the one behind a Letter) now reads your list once on its own, with no AI request, instead of waiting for you to tap Refresh. When two devices wrote different headlines for one story, both now show the shared one.
+- **Contents folding.** Folding the Contents hides the section list and the progress line; "Read N unread posts" stays, and is gone when nothing is unread.
 - **Copy a report.** The Daily's menu can copy a text report of what the page holds (counts and ids, no post text), to paste when something looks wrong.
 - **Optional AI summary** (off by default, your own API key): headlines and short summaries of stories. Nothing is sent until you turn it on and give a key; "Show what the digest sent" lists every request.
 
@@ -33,7 +35,6 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 Off by default in the release; the switches are under Settings, Experimental features, except where stated.
 
 - **Send to note.** Select a passage in the reader, or send the whole open post, into a note in the folders you choose.
-- **Story rules (Daily menu).** v1 is the grouping you know; v2 shows only Stories earned by explicit links (replies and quotes) and every other post as a single post. It only changes how the saved edition is shown; it writes nothing and asks no AI.
 - **Join line breaks (a note's side panel).** Per note, publish hard-wrapped paragraphs as flowing text; one tap to switch back and republish.
 
 ## [1.1.2] — 2026-11-29

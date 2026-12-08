@@ -16,7 +16,7 @@ will change before anything leaves your vault.
 - **Optional AI summary.** Off until you turn it on and give your own API key; the Daily says "not edited by AI" when no AI wrote it, and "Show what the digest sent" lists every request.
 - **Pictures in the Daily.** By default pictures load from each author's server as the page appears, which tells that server you opened the Daily. Choose "Load on tap" under Settings → Blyg to avoid that; pictures from your own Studio always load.
 - **From reading to writing.** A post the Studio has not fetched is fetched once on its own; your own items insert as ordinary links; the experimental "Send to note" sends a passage or a whole post into a note.
-- **Experimental:** the Daily's Story rules (v1/v2) and per-note "Join line breaks". Details in the [changelog](CHANGELOG.md).
+- **Experimental:** per-note "Join line breaks". Details in the [changelog](CHANGELOG.md).
 
 ## What was new in 1.1.0: read and save
 
