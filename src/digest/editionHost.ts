@@ -32,6 +32,8 @@ export interface EditionInfo {
   editor?: string;
   /** The window rule the edition was made with (src/digest/windowRule.ts); absent: the older rule. */
   win?: number;
+  /** How many posts the edition's record names (in a story or the Mixed bag) that this device does not hold: another device saw them first. 0 or absent: none. Withdrawn posts count as held. */
+  missing?: number;
   /** True: this device is still checking whether another device made this edition; nothing was made or saved: `grouped` is only what the posts group into now. */
   checking?: true;
 }
@@ -72,7 +74,8 @@ export class Editions {
       // only the posts of the window can be single posts.
       const pool = byCreated ? withTextMembers(next, live, posts) : live;
       const drawn = byCreated ? new Set(live.map((p) => p.remoteId)) : undefined;
-      const info = { ...win, ...(next.win ? { win: next.win } : {}) };
+      const lost = missingInputs(next, held);
+      const info = { ...win, ...(next.win ? { win: next.win } : {}), ...(lost > 0 ? { missing: lost } : {}) };
       if (r.created && this.ports.sync?.hold?.(r.edition.id)) return { ...info, grouped: groupOf(next, pool, held, drawn), checking: true }; // shown, not saved
       if (r.created || next !== r.edition) await this.save({ v: 1, editions: [...r.store.editions.filter((e) => e.id !== next.id), next] });
       return { ...info, grouped: groupOf(next, pool, held, drawn), ...(next.auto ? { auto: next.auto } : {}), ...(next.usage ? { usage: next.usage } : {}), ...(next.editor ? { editor: next.editor } : {}) };
@@ -106,6 +109,11 @@ export class Editions {
   current(): Promise<EditionRec | null> {
     return this.queue(async () => (await this.load()).editions.at(-1) ?? null);
   }
+}
+
+/** How many posts the record names that `held` does not hold (the same inputs the report's I5-inputs check counts). */
+export function missingInputs(rec: EditionRec, held: ReadonlySet<string>): number {
+  return new Set([...rec.stories.flatMap((s) => s.posts), ...rec.mixed].filter((id) => !held.has(id))).size;
 }
 
 /** `live`, and the held posts that are members of a story with saved text and are not in `live` (outside the window): the story stays drawn with all its members. */

@@ -57,14 +57,14 @@ vi.mock("obsidian", () => {
   return { ItemView, setIcon: (el: { attrs?: Record<string, string> }, n: string) => void (el.attrs ??= {}, el.attrs["data-icon"] = n) };
 });
 
-import { BlygDailyView, type DigestHost } from "../../src/ui/DigestView";
+import { BlygDailyView, forgetInputRead, type DigestHost } from "../../src/ui/DigestView";
 import { clearScrolls } from "../../src/digest/scrollMemory";
 import { cachedStories, type EditionInfo } from "../../src/digest/editionHost";
 import { autoDue } from "../../src/digest/autoWrite";
 import { editorIdFor, withEditor } from "../../src/digest/editorRun";
 import { cachedSections } from "../../src/digest/llm";
 import { recordSections } from "../../src/digest/sectionRecord";
-import type { ReadingPost } from "../../src/studio/reading";
+import type { InboundMention, ReadingPost } from "../../src/studio/reading";
 import { FILL_SYSTEM_PROMPT } from "../../src/digest/sectionFill";
 import { SECTIONS_ASSIGN_PROMPT } from "../../src/digest/sections";
 import type { RawRequest, RawResponse } from "../../src/platform/http";
@@ -77,7 +77,7 @@ import { device, mkPost, provider as harnessProvider, ship, T0, world, type Devi
 // Record-first page and write eligibility (#335). The edition's record decides what the page shows: a recorded story with saved text and at least one held member stays a story,
 // a saved single line stays, and a write never rewrites a story because members are missing from this device's list. The page is the real BlygDailyView with fake elements,
 // the devices are the in-memory ones of sync-harness.ts, the provider counts every request.
-beforeEach(() => clearScrolls());
+beforeEach(() => (clearScrolls(), forgetInputRead()));
 
 type El = { text: string; tag: string; cls: Set<string>; children: El[]; click(): void; all(): El[] };
 const SETTINGS = { useAi: true, autoWrite: true, endpoint: "https://api.example.com/", dailyTokenCeiling: 0 };
@@ -138,7 +138,7 @@ interface Mounted {
   studioCalls(): number;
 }
 /** Today's page of `d`: opened on `list`; Refresh returns `refreshList`. The AI layer is wired as src/digest/register.ts does (cached texts, the record's sections, the real automatic claim, the real write). */
-async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingPost[]; auto?: boolean; edition?: (read: () => Promise<EditionInfo>) => Promise<EditionInfo>; write?: (run: () => ReturnType<Device["write"]>) => ReturnType<Device["write"]>; pool?: PostPool; coverage?: Coverage | null } = {}): Promise<Mounted> {
+async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingPost[]; refreshMentions?: InboundMention[]; auto?: boolean; edition?: (read: () => Promise<EditionInfo>) => Promise<EditionInfo>; write?: (run: () => ReturnType<Device["write"]>) => ReturnType<Device["write"]>; pool?: PostPool; coverage?: Coverage | null } = {}): Promise<Mounted> {
   if (o.auto) d.local.store.consent = { host: "api.example.com", model: "test-model", at: T0 };
   const voice = async () => withEditor(d.llm, editorIdFor(await d.editions.current()));
   let got: PageFacts | null = null;
@@ -150,7 +150,7 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
     loadList: () => Promise.resolve({ posts: list, mentions: [], savedAt: T0 }),
     ...(o.pool ? { retain: (posts: readonly ReadingPost[]) => (o.pool as PostPool).retain(posts) } : {}),
     ...(o.coverage !== undefined ? { coverage: () => Promise.resolve(o.coverage ?? null) } : {}),
-    refresh: () => (studioCalls++, Promise.resolve({ ok: true as const, list: { posts: o.refreshList ?? list, mentions: [] } })),
+    refresh: () => (studioCalls++, Promise.resolve({ ok: true as const, list: { posts: o.refreshList ?? list, mentions: o.refreshMentions ?? [] } })),
     edition: (posts) => (o.edition ? o.edition(() => d.editions.open(posts)) : d.editions.open(posts)),
     font: () => "serif",
     showFeed: () => Promise.resolve(),
@@ -697,5 +697,66 @@ describe("Feed and back (AI headlines and read state survive the round trip)", (
       expect(headlines(back.root)).toEqual(want);
     }
     expect(t.prov.requests.length).toBe(sent);
+  });
+});
+
+// An edition adopted from another device names a post this device's saved list was written too early to hold. Opening the Daily reads only the saved list, so the post stayed missing (I5-inputs
+// failed, a letter that depends on it was absent) until a manual Refresh. One automatic list read, the Refresh's own, supplies it: no AI request, at most one read, no loop.
+describe("an edition names a post this device's list does not hold (second device)", () => {
+  const mention = (sourceId: string): InboundMention => ({ id: "m1", targetItemId: "own1", relation: "stub", status: "verified", hidden: false, sourceOrigin: null, sourceId, sourcePage: null, sourceAuthorName: "Bo", firstSeen: new Date(T0 - 3_600_000).toISOString() });
+  /** Device A made and later updated the edition with `late` (a reply first seen after B's list was saved); B got A's files. */
+  async function twoDevices() {
+    const prov = provider();
+    const a = device("A", "A", prov, T0);
+    const b = device("B", "B", prov, T0);
+    const lead = single(T0 - 5_000_000);
+    const others = Array.from({ length: 4 }, (_, i) => single(T0 - 4_000_000 + i * 1000));
+    const late = answers(lead, "A late reply to the lead post.", T0 - 60_000);
+    const base = [lead, ...others];
+    await a.editions.open(base);
+    await a.editions.open([...base, late]);
+    ship(a, b);
+    return { prov, b, base, late, full: [...base, late] };
+  }
+
+  it("1. the second device opens on a list without the post: one automatic read brings it, the letter shows, I5-inputs is ok, no AI request", async () => {
+    const t = await twoDevices();
+    const sent = t.prov.requests.length;
+    const m = await mount(t.b, t.base, { refreshList: t.full, refreshMentions: [mention(t.late.remoteId)], auto: true });
+    expect(m.studioCalls()).toBe(1);
+    expect(m.facts().postCount).toBe(t.full.length);
+    expect(m.facts().letters).toBe(1);
+    expect(m.facts().list?.ids).toContain(t.late.remoteId);
+    expect((await checksOf(m, t.b)).get("I5-inputs")).toMatchObject({ verdict: "ok" });
+    expect(t.prov.requests.length).toBe(sent);
+  });
+
+  it("2. the read cannot supply it: one read only, also after reopening, and the page stays as it was (no loop)", async () => {
+    const t = await twoDevices();
+    const m = await mount(t.b, t.base);
+    expect(m.studioCalls()).toBe(1);
+    const c = (await checksOf(m, t.b)).get("I5-inputs");
+    expect(c?.verdict).toBe("fail");
+    expect(c?.detail).toContain("missing=1");
+    expect(c?.detail).toContain("coverage_is_walk_depth_not_these=none");
+    const again = await mount(t.b, t.base); // a return from the Feed
+    expect(again.studioCalls()).toBe(0);
+  });
+
+  it("3. offline: no read is tried", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    try {
+      const t = await twoDevices();
+      const m = await mount(t.b, t.base, { refreshList: t.full });
+      expect(m.studioCalls()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("4. the device holds every post the edition names: no read", async () => {
+    const t = await twoDevices();
+    const m = await mount(t.b, t.full);
+    expect(m.studioCalls()).toBe(0);
   });
 });

@@ -937,6 +937,7 @@ button.blyg-daily-link.blyg-toc-row { display: flex; gap: var(--size-2-2); width
 .blyg-toc-legend { color: var(--text-muted); font-size: var(--font-ui-smaller); margin: calc(-1 * var(--size-2-1)) 0 var(--size-2-2); }
 button.blyg-daily-link.blyg-toc-row.is-done { color: var(--text-muted); font-weight: var(--font-normal); }
 .blyg-toc-progress { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-2); flex-wrap: wrap; padding-top: var(--size-2-2); color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.blyg-toc-action { display: flex; padding-top: var(--size-2-2); }
 button.blyg-toc-continue { min-height: 44px; padding-inline: var(--size-4-3); background: transparent; border: 1px solid var(--blyg-paper-rule); box-shadow: none; color: var(--text-normal); font-size: var(--font-ui-smaller); }
 .blyg-toc-title { font-size: var(--font-ui-medium); font-weight: var(--font-bold); letter-spacing: 0.02em; color: var(--text-normal); margin: 0 0 var(--size-2-2); }
 .blyg-toc-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; margin-bottom: 0; }
