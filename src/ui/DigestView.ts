@@ -147,7 +147,7 @@ export class BlygDailyView extends ItemView {
   /** Repainters of the saved mark of the rows drawn (the shelf is read after the page is drawn, and a quick menu can change it). */
   private savedPainters: Array<() => void> = [];
   private markStatus: HTMLElement | null = null;
-  /** How many shelf writes are in flight: the status line says "Saving bookmark…" while it is above zero. */
+  /** How many shelf writes are in flight: the status line says "Saving…" while it is above zero. */
   private saving = 0;
   /** The meta line under the date, and what it says: the edition's count (`idle`), a message after it (`note`), or, while a Refresh runs and after it, the Refresh's own state (`line`; `busy`: a spinner). */
   private idle = "";
