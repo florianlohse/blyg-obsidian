@@ -24,11 +24,11 @@ export function sharedStore(sync: SyncedDigest, editions: Editions, own: { load:
       for (const k of [...Object.keys(st.entries), ...Object.keys(st.sections)]) known.add(k); // older local texts are not published (the migration moves the ones a story points to)
       for (const [k, v] of Object.entries(shared.entries)) {
         known.add(k);
-        st.entries[k] ??= v;
+        st.entries[k] = v; // the shared text wins over this device's own file: two devices that both paid for one key hold two texts there, and every device must show the one the files agree on
       }
       for (const [k, v] of Object.entries(shared.sections)) {
         known.add(k);
-        st.sections[k] ??= v;
+        st.sections[k] = v;
       }
       return st;
     },
