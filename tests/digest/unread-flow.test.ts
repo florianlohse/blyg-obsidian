@@ -57,14 +57,18 @@ describe("Contents: progress line and the unread action", () => {
     expect(opened.map((o) => o.p.remoteId)).toEqual(["b"]);
     expect(walk.skipRead).toBe(true);
   });
-  it("folding the Contents (more than the open maximum) takes the progress line and the action with it", () => {
+  it("folding the Contents takes the section list, legend and progress line with it; the read button stays outside the fold", () => {
     const many: TocEntry[] = Array.from({ length: TOC_OPEN_MAX + 1 }, (_, i) => ({ name: `S${i}`, count: 1, posts: [post(`p${i}`, i % 2 === 0)] }));
     const r = draw(many, many.flatMap((e) => e.posts ?? []));
     const details = r.all().find((e) => e.tag === "details") as El;
-    expect(details.all().some((e) => e.cls.has("blyg-toc-progress-text"))).toBe(true);
-    expect(details.all().some((e) => e.cls.has("blyg-toc-continue"))).toBe(true);
-    const outside = r.all().filter((e) => !details.all().includes(e) && e.cls.has("blyg-toc-progress"));
-    expect(outside).toHaveLength(0); // nothing of the progress line stays outside the fold
+    const inside = (cls: string): boolean => details.all().some((e) => e.cls.has(cls));
+    for (const cls of ["blyg-toc-list", "blyg-toc-legend", "blyg-toc-progress-text"]) expect(inside(cls)).toBe(true);
+    expect(inside("blyg-toc-continue")).toBe(false);
+    expect(byCls(r, "blyg-toc-continue")).toBeDefined(); // visible whether folded or not
+  });
+  it("the read button is gone when nothing is unread, folded or not", () => {
+    const many: TocEntry[] = Array.from({ length: TOC_OPEN_MAX + 1 }, (_, i) => ({ name: `S${i}`, count: 1, posts: [post(`p${i}`, true)] }));
+    expect(byCls(draw(many, many.flatMap((e) => e.posts ?? [])), "blyg-toc-continue")).toBeUndefined();
   });
   it("a short Contents (no fold) keeps the line in the box, as before", () => {
     const r = draw(entries, [a, b, c, d]);
