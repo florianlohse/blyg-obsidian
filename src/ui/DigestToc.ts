@@ -45,7 +45,7 @@ export function drawToc(into: HTMLElement, entries: readonly TocEntry[], go: (na
     list = box.createDiv({ cls: "blyg-toc-list" });
   }
   const counted = entries.some((e) => e.posts !== undefined);
-  if (counted) box.createDiv({ cls: "blyg-toc-legend", text: "Unread / posts" });
+  if (counted) foot.createDiv({ cls: "blyg-toc-legend", text: "Unread / posts" }); // folded away with the rows it explains (it follows the list in the markup; CSS draws it above)
   for (const e of entries) {
     const total = e.posts?.length ?? e.count;
     const unread = e.posts ? e.posts.filter(isUnread).length : null;
@@ -59,11 +59,11 @@ export function drawToc(into: HTMLElement, entries: readonly TocEntry[], go: (na
   }
   if (counted) {
     const { unread, total } = progressOf(entries);
-    const line = foot.createDiv({ cls: "blyg-toc-progress" });
-    line.createSpan({ cls: "blyg-toc-progress-text", text: `${total - unread} of ${total} ${total === 1 ? "post" : "posts"} read` });
+    // The section list and the overall progress line fold away together; "Read N unread posts" stays, folded or not, and is gone when nothing is unread.
+    foot.createDiv({ cls: "blyg-toc-progress" }).createSpan({ cls: "blyg-toc-progress-text", text: `${total - unread} of ${total} ${total === 1 ? "post" : "posts"} read` });
     const next = unread > 0 ? cont?.next() ?? null : null;
     if (cont && next) {
-      const go = line.createEl("button", { cls: "blyg-toc-continue", text: `Read ${unread} unread ${unread === 1 ? "post" : "posts"}`, attr: { title: "Open the first unread post, in the order of the page, and walk only unread posts (Unread only)" } });
+      const go = box.createDiv({ cls: "blyg-toc-action" }).createEl("button", { cls: "blyg-toc-continue", text: `Read ${unread} unread ${unread === 1 ? "post" : "posts"}`, attr: { title: "Open the first unread post, in the order of the page, and walk only unread posts (Unread only)" } });
       go.addEventListener("click", () => cont.open(next));
     }
   }
