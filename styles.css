@@ -731,7 +731,8 @@
 .blyg-pane .blyg-pane-count.is-over { color: var(--text-error); font-weight: var(--font-semibold); }
 
 /* Reader clean-up (increment 15): two-row filter panel, a two-line post header, one centred bar of three actions, and a slim Previous / Next bar at the foot of an open post. */
-.blyg-reader-status.is-quiet { display: none; }
+/* An open post keeps the status line's row when it is quiet (stable post header, below): hidden, not removed. */
+.blyg-reader-status.is-quiet { visibility: hidden; }
 .blyg-reader-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--size-4-1); margin-top: var(--size-4-1); }
 .blyg-reader-controls .blyg-reader-select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .blyg-reader-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-1); margin-top: var(--size-4-1); }
@@ -1198,18 +1199,14 @@ body button.blyg-daily-back:active { text-decoration: underline; }
 .blyg-time-input { display: block; box-sizing: border-box; width: 100%; max-width: 100%; margin: var(--size-4-3) 0; font-size: var(--font-ui-medium); }
 body div.blyg-menu-billing { cursor: default; }
 
-/* HX3: "Saving bookmark…" while a shelf write is in flight: a small muted line, the three dots blink one after the other; still dots with reduced motion. In the open post it takes the room right of the bookmark (the spacer's), cut with an ellipsis, and below 360 px says "Saving…". */
+/* HX3: "Saving…" while a shelf write is in flight: a small muted line, the three dots blink one after the other; still dots with reduced motion. It shows in the status line, which an open post keeps a line for (no layout shift, the buttons are not touched). */
 .blyg-saving { display: inline-flex; align-items: baseline; min-width: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* "Saving…" in the open post's thumb row keeps its own width (the spacers, which only fill the free room, give way first; Reply and the steps never move or shrink); on a phone it is just "Saving…" and the row's gaps are tighter while it shows. */
-.blyg-reader-bar-thumb > .blyg-saving { flex: none; }
-@media (max-width: 400px) { .blyg-reader-bar-thumb .blyg-saving-obj { display: none; } }
-@media (max-width: 360px) { .blyg-reader-header .blyg-reader-bar-thumb.is-saving { gap: var(--size-4-1); } }
+.blyg-reader-status > .blyg-saving { flex: none; overflow: visible; }
 .blyg-saving-dot { animation: blyg-saving-dot 1.2s infinite both; }
 .blyg-saving-dot:nth-child(2) { animation-delay: 0.2s; }
 .blyg-saving-dot:nth-child(3) { animation-delay: 0.4s; }
 @keyframes blyg-saving-dot { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .blyg-saving-dot { animation: none; opacity: 1; } }
-@media (max-width: 360px) { .blyg-saving-obj { display: none; } }
 
 /* The Reader before a Studio is connected (Hub #241): the four steps, then two buttons. */
 .blyg-reader-connect { display: flex; flex-direction: column; gap: var(--size-4-3); padding: var(--size-4-4) var(--size-4-2); }
@@ -1243,3 +1240,11 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 /* Skip read: a small switch beside the post counter; quiet while off, filled while on (#193). */
 .blyg-reader .blyg-reader-bar-main .blyg-reader-skipread { flex: none; border-radius: 999px; background: transparent; box-shadow: none; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); }
 .blyg-reader .blyg-reader-bar-main .blyg-reader-skipread.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
+
+/* Stable post header: the open post's header keeps every row that is filled in later from the first paint (src/ui/readerHeaderSlots.ts), in em and line-height units, so the small print, the Studio's
+   answer and the status line arriving late do not move the text or the Previous / Next row. The name and the small print are one line each (they give way at their end), so their height is one line. */
+.blyg-reader-postmeta > .blyg-reader-postblyg, .blyg-reader-postmeta > .blyg-reader-postrest { height: 1.35em; }
+.blyg-reader-header .blyg-reader-bar-thumb { min-height: var(--blyg-btn-h); }
+.blyg-reader-header > .blyg-reader-status { display: block; min-height: 1.4em; }
+.blyg-reader-fetchslot { font-size: var(--font-ui-small); line-height: 1.4; }
+.blyg-reader-fetchslot.is-reserved { box-sizing: border-box; margin-top: var(--size-4-1); min-height: calc(3 * 1.4em + 2 * var(--size-4-2)); }

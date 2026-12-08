@@ -1,4 +1,4 @@
-// HX3: "Saving bookmark…" while a shelf write is in flight (src/ui/savingLine.ts, src/ui/readerShelf.ts): drawn next to the bookmark of the open post and said in the status line, then replaced by the result.
+// HX3: "Saving…" while a shelf write is in flight (src/ui/savingLine.ts, src/ui/readerShelf.ts): said in the status line (the open post keeps a line for it), then replaced by the result.
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,8 @@ describe("HX3: the saving line", () => {
     const line = drawSaving(parent as unknown as HTMLElement) as unknown as Rec;
     expect(line.cls).toBe("blyg-saving");
     expect(line.attr).toMatchObject({ role: "status", "aria-label": SAVING_LABEL });
-    expect(SAVING_LABEL).toBe("Saving bookmark…");
+    expect(SAVING_LABEL).toBe("Saving…");
+    expect(line.kids.map((k) => k.text ?? "").join("")).toBe("Saving"); // one word and the dots: no second word to crowd or cut
     const dots = line.kids.find((k) => k.cls === "blyg-saving-dots");
     expect(dots?.kids.map((k) => [k.cls, k.text])).toEqual([["blyg-saving-dot", "."], ["blyg-saving-dot", "."], ["blyg-saving-dot", "."]]);
     expect(line.kids.every((k) => k.attr?.["aria-hidden"] === "true")).toBe(true);
@@ -46,7 +47,7 @@ describe("HX3: the saving line", () => {
     expect(log).toEqual(["refresh", "saving", "status:Saved for later.", "refresh"]);
   });
 
-  it("the open post's button row gets the line right of the bookmark only while the post's write is in flight", async () => {
+  it("the open post's button row draws no line of its own while the write is in flight (the status line says it; the row does not move)", async () => {
     let answer!: (r: ShelfResult) => void;
     const facade = shelfWith(new Promise<ShelfResult>((r) => (answer = r)));
     const screen = { status: () => undefined, refresh: () => undefined, body: () => undefined, posts: () => [] as ReadingPost[] };
@@ -59,20 +60,16 @@ describe("HX3: the saving line", () => {
     expect(draw().kids).toHaveLength(0);
     expect(draw().classes).toEqual([]);
     const done = ui.toggle(post("a"));
-    const saving = draw();
-    expect(saving.kids.map((k) => k.cls)).toEqual(["blyg-saving"]);
-    expect(saving.classes).toEqual(["is-saving"]); // the row tightens its gaps while the line shows (styles.css)
-    expect(draw().classes).toEqual(["is-saving"]);
+    expect(draw().kids).toHaveLength(0);
+    expect(draw().classes).toEqual([]);
     answer({ ok: true, saved: true });
     await done;
     expect(draw().kids).toHaveLength(0);
-    expect(draw().classes).toEqual([]);
   });
 
-  it("the dots stand still with reduced motion, and the word 'bookmark' gives way on a narrow phone", () => {
+  it("the dots stand still with reduced motion", () => {
     const css = readFileSync("styles.css", "utf8");
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.blyg-saving-dot \{ animation: none; opacity: 1; \} \}/);
     expect(css).toMatch(/\.blyg-saving-dot \{ animation: blyg-saving-dot/);
-    expect(css).toMatch(/@media \(max-width: 360px\) \{ \.blyg-saving-obj \{ display: none; \} \}/);
   });
 });

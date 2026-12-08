@@ -6,6 +6,7 @@
 import type { ReadingPost } from "../studio/reading";
 import { postTime, type Cluster } from "./cluster";
 import { quotedIdsOf } from "./quotes";
+import type { PastEdition } from "./history";
 
 export type StoryRules = "v1" | "v2";
 
@@ -89,4 +90,27 @@ export function applyStoryRules(rules: StoryRules, clusters: readonly Cluster[],
   }
   kept.sort((a, b) => rank(a.story, b.story));
   return { clusters: kept.map((k) => k.cluster), mixed: single };
+}
+
+/**
+ * A past edition's record seen under the rules: with v1 the record as written. With v2 a saved Story stays only when the posts the reader still holds earn it (a post it no longer holds
+ * cannot be judged and does not count against it); every other Story's posts become single posts (rows, as for any post that is not in a Story), listed under the section that held the Story.
+ * Nothing is written: the record itself is untouched, so v1 gives the edition exactly as written. Pure.
+ */
+export function projectPast(rules: StoryRules, rec: PastEdition, byId: ReadonlyMap<string, ReadingPost>): PastEdition {
+  if (rules === "v1") return rec;
+  const keep = rec.stories.map((s) => {
+    const held = s.posts.map((id) => byId.get(id)).filter((p): p is ReadingPost => p !== undefined);
+    const groups = explicitGroups(held);
+    return groups.length === 1 && earned(groups[0] ?? []) !== null;
+  });
+  if (keep.every(Boolean)) return rec;
+  const at = new Map<number, number>();
+  const stories = rec.stories.filter((_, i) => keep[i] && at.set(i, at.size));
+  const demoted = (i: number): string[] => (keep[i] ? [] : (rec.stories[i]?.posts ?? []));
+  const singles = [...new Set([...rec.singles, ...rec.stories.flatMap((_, i) => demoted(i))])];
+  const sections = rec.sections
+    ? rec.sections.map((sec) => ({ ...sec, stories: sec.stories.filter((i) => keep[i]).map((i) => at.get(i) as number), posts: [...new Set([...sec.posts, ...sec.stories.flatMap(demoted)])] }))
+    : null;
+  return { ...rec, stories, singles, sections };
 }
