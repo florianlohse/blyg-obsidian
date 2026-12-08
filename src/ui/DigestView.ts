@@ -12,7 +12,7 @@ import { GROUPING_NOTE, previewOf, summarizeRest } from "../digest/layout";
 import { authorOf, authorsLine, keywordsOf } from "../digest/storyMeta";
 import { editionLabel, mastheadDate } from "../digest/window";
 import { kickerOf } from "../digest/kicker";
-import { earned, explicitGroups } from "../digest/storyRules";
+import { earned, explicitGroups, projectPast } from "../digest/storyRules";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
@@ -378,7 +378,7 @@ export class BlygDailyView extends ItemView {
   /** The command palette's "Write the digest" and "Re-sort digest sections" (the header has one update action, the refresh icon). The AI layer's consent and ceiling rules apply as before. */
   async writeFromCommand(resort: boolean): Promise<void> {
     const model = this.modelNow;
-    if (!model || !this.host.ai?.enabled() || this.viewing !== null) return;
+    if (!model || !this.host.ai?.enabled() || this.viewing !== null || this.host.menu?.storyRules?.() === "v2") return; // #364: v2 is a view; it never causes a write
     this.setLine(WRITING, true);
     await this.run(model, resort, false, "", () => this.setLine(null));
   }
@@ -507,7 +507,7 @@ export class BlygDailyView extends ItemView {
     this.render(model);
     // The automatic write: the plain digest is on the page already; the text replaces it when it is ready.
     const ai = this.host.ai;
-    if (model && ai?.enabled() && !this.busy && !this.checking && this.viewing === null && (await (ai.autoDue?.(model.front) ?? Promise.resolve(false)).catch(() => false))) void this.run(model, false, true);
+    if (model && ai?.enabled() && !this.busy && !this.checking && this.viewing === null && this.host.menu?.storyRules?.() !== "v2" && (await (ai.autoDue?.(model.front) ?? Promise.resolve(false)).catch(() => false))) void this.run(model, false, true);
   }
 
   /** The Refresh icon: busy while a read or a Refresh runs; in place, so the page does not redraw. */
@@ -582,14 +582,15 @@ export class BlygDailyView extends ItemView {
     root.empty();
     for (const f of ["default", "serif", "sans", "mono"] as const) root.toggleClass(`is-font-${f}`, f === this.host.font());
     const today = model?.edition ?? null;
-    const pastRec = this.viewing !== null ? this.past.find((e) => e.id === this.viewing) : undefined;
+    const savedRec = this.viewing !== null ? this.past.find((e) => e.id === this.viewing) : undefined;
+    const pastRec = savedRec ? projectPast(this.host.menu?.storyRules?.() ?? "v1", savedRec, this.byId) : undefined; // #364: the same record under the chosen Story rules; nothing is written
     const ids = [...(today !== null ? [today] : []), ...this.past.map((e) => e.id).filter((id) => id !== today)];
     const shownId = pastRec ? pastRec.id : (today ?? ids[0] ?? 0);
     // The editions under the date (a tap on the date): today's first, then the older ones; only when there is something else to choose.
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
     const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined, this.written.some((w) => w !== null)), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts() });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), restyle: () => (this.viewing !== null && this.render(model), void this.redrawSynced()), page: () => this.pageFacts() });
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));
