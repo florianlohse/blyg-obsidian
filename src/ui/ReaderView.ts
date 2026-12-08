@@ -32,6 +32,7 @@ import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
 import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, unfollowedReplyTitle, type FollowHost } from "./readerFollow";
 import { ShelfControl, type ShelfHost } from "./readerShelf";
 import { drawSaving } from "./savingLine";
+import { drawHeaderSlots, fetchPending } from "./readerHeaderSlots";
 import { markedMoment } from "./readerMoment";
 
 export const BLYG_READER_VIEW = "blyg-reader";
@@ -181,7 +182,7 @@ export class BlygReaderView extends ItemView {
   /** Read-state changes of one post go to the Studio one after the other, in the order they were made. */
   private readonly readChain = new Map<string, Promise<void>>();
   /** Save for later (readerShelf.ts): the Save button, the saved mark and the Saved view. */
-  private readonly shelfUi = new ShelfControl(() => this.host.shelf, { status: (l) => this.setStatus(l), saving: () => { if (this.statusEl?.isConnected) { this.statusEl.empty(); drawSaving(this.statusEl); } }, refresh: (p) => this.refreshPost(p), body: () => void (this.shown === null && this.drawBody()), posts: () => this.data?.posts ?? [] });
+  private readonly shelfUi = new ShelfControl(() => this.host.shelf, { status: (l) => this.setStatus(l), saving: () => { if (this.statusEl?.isConnected) { this.statusEl.empty(); this.statusEl.removeClass("is-quiet"); drawSaving(this.statusEl); } }, refresh: (p) => this.refreshPost(p), body: () => void (this.shown === null && this.drawBody()), posts: () => this.data?.posts ?? [] });
 
   constructor(leaf: WorkspaceLeaf, private readonly host: ReaderHost) {
     super(leaf);
@@ -851,18 +852,15 @@ export class BlygReaderView extends ItemView {
     const unread = isUnread(p);
     const where = this.stepIndex(p);
     // Row 1: the way out. It always leads to the reader, except after following a quote: then it leads back to the post you came from.
-    const top = h.createDiv({ cls: "blyg-reader-bar blyg-reader-bar-main" });
+    const slots = drawHeaderSlots(h, { reserveFetch: fetchPending({ subscriptionId: p.subscriptionId, withdrawn: p.withdrawn, inFeed: this.inFeed(p) }), status: this.status });
     const toPost = this.trail.length > 0 || this.returnTo.active;
-    this.button(top, toPost ? "Back" : "Reader", () => this.closePost(), { cls: "blyg-reader-back", title: toPost ? "Back to the post you came from" : "Back to the reader" });
-    if (where) { skipToggle(top, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); stepCount(top, where); } // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
+    this.button(slots.top, toPost ? "Back" : "Reader", () => this.closePost(), { cls: "blyg-reader-back", title: toPost ? "Back to the post you came from" : "Back to the reader" });
+    if (where) { skipToggle(slots.top, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); stepCount(slots.top, where); } // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
     // The second line: the blyg (its name is the only link), and under it the small print, one line that gives way at its end: the saved mark, how long it takes to read (bold, first), when, and the replies chip when something answers it.
-    const meta = h.createDiv({ cls: "blyg-reader-meta blyg-reader-postmeta" });
     const blygUrl = p.origin ?? (web ? new URL(web).origin : null);
-    const name = meta.createSpan({ cls: "blyg-reader-postblyg" });
     // The name opens the post's own page (what the Browser button did); a post with no page of its own opens its blyg.
-    if (p.subscriptionTitle || blygUrl) this.link(name, p.subscriptionTitle || new URL(blygUrl ?? "").host, web ?? blygUrl);
-    meta.createSpan({ cls: "blyg-reader-postsep", text: "·" });
-    const rest = meta.createSpan({ cls: "blyg-reader-postrest" });
+    if (p.subscriptionTitle || blygUrl) this.link(slots.name, p.subscriptionTitle || new URL(blygUrl ?? "").host, web ?? blygUrl);
+    const rest = slots.rest;
     this.shelfUi.mark(rest, p);
     const bits: Array<() => void> = [];
     if (!p.withdrawn) bits.push(() => rest.createEl("strong", { cls: "blyg-reader-readtime", text: readingTimeLabel(p) }));
@@ -885,7 +883,7 @@ export class BlygReaderView extends ItemView {
     drawDigestChip(rest, p);
 
     // Row 2: the thumb row. Equal room either side of Reply, so Next in the corner is not next to it.
-    const row = h.createDiv({ cls: "blyg-reader-bar blyg-reader-bar-thumb" });
+    const row = slots.thumb;
     if (p.own === true) {
       // Your own post: no read mark; the note it came from is one tap away.
       this.button(row, "Open note", async () => {
@@ -906,14 +904,16 @@ export class BlygReaderView extends ItemView {
       drawSteps(row, where, { button: (...a) => this.button(...a), addIcon: (el, i) => this.addIcon(el, i), step: (d, m) => this.stepTo(p, d, m) });
     }
     // Under the bar, while a passage is selected: what Reply will quote (the button itself never changes its words).
-    this.replyHint = h.createDiv({ cls: "blyg-reader-replyhint" });
+    this.replyHint = slots.hint;
     this.showReplyLabel();
     if (p.subscriptionId !== "" && !fetched && !p.withdrawn && !isFetching(key)) {
-      const note = h.createDiv({ cls: "blyg-reader-fetchnote" });
+      const note = slots.fetch;
+      note.addClass("blyg-reader-fetchnote");
       note.createSpan({ text: "Your Studio has not fetched this post yet, so it cannot be replied to or marked read. " });
       this.button(note, "Ask Studio to fetch", () => this.askToFetch(p), { title: "Ask your Studio to fetch this blyg now" });
     }
-    drawFollowNote(h, p, this.host, () => this.afterFollow(p));
+    drawFollowNote(slots.follow, p, this.host, () => this.afterFollow(p));
+    this.statusEl = slots.status;
   }
 
   /** The read mark, the same on a card and in an open post: a ring while unread, a green check once read; a tap changes it. */
