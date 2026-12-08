@@ -75,3 +75,10 @@ describe("the feature switches in settings", () => {
     expect(settings.readerPane.shareInbox).toBe("Inbox");
   });
 });
+
+describe("Story rules v2 is not in the release (1.2.0)", () => {
+  it("is a development-only feature: absent from the release build even when a setting says on", () => {
+    expect(createFeatures(() => ({ "story-rules-v2": true }), "blyg").enabled("story-rules-v2")).toBe(false);
+    expect(createFeatures(() => ({}), "blyg-dev").enabled("story-rules-v2")).toBe(true);
+  });
+});
