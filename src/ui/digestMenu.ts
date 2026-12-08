@@ -32,7 +32,7 @@ const STORIES = "Story grouping";
 const BILLING = "Digest billing this month";
 
 /** The rows, in `panel`. `fold`: close the menu (a row that opens something); `repaint`: draw the rows again. */
-export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; page?: () => PageFacts }): void {
+export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; /** The Story rules changed: the page is made again from the saved edition. */ restyle?: () => void; page?: () => PageFacts }): void {
   drawMenuRow(panel, { label: "Digest time", value: m.time(), opens: true, cls: "blyg-menu-time", title: "When a new edition of the Daily starts", run: () => m.pickTime(o.repaint) });
   const auto = m.autoWrite();
   if (auto !== null) {
@@ -56,7 +56,7 @@ export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () 
     row.addEventListener("click", () => {
       v = v === "v2" ? "v1" : "v2";
       set(v);
-      o.repaint();
+      (o.restyle ?? o.repaint)();
     });
   }
   if (m.showSent) {
