@@ -8,6 +8,34 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-08
+
+**A personal newspaper inside your Obsidian vault.** The Daily now reads like a paper: sections and stories, picture thumbnails, a Contents that shows what you have not read yet, and a quicker road from reading to your own notes.
+
+### The Daily
+
+- **Picture thumbnails.** A story or post that carries a picture gets a small grayscale thumbnail with a fine dot screen, beside its summary, with "+N" when there are more. Setting: "Pictures in the Daily". By default pictures load automatically from the author's server, which tells that server you opened the Daily; choose "Load on tap" to load one only when you tap it. Pictures from your own Studio always load.
+- **Reading progress.** Contents lists each section as unread/total and mutes a finished section. A line under it says how far you are ("23 of 32 posts read"), and "Read 9 unread posts" opens the first unread post in page order.
+- **Unread only.** In an open post, Previous and Next can skip posts you have read (the switch was called "Skip read" in development builds). It stays as you leave it.
+- **A calmer page.** Image-only posts read "Image post"; an earlier edition says so; a page no AI wrote says "not edited by AI"; the "Catch up" line is gone; Contents rows have a dotted leader instead of rules.
+- **Copy a report.** The Daily's menu can copy a text report of what the page holds (counts and ids, no post text), to paste when something looks wrong.
+- **Optional AI summary** (off by default, your own API key): headlines and short summaries of stories. Nothing is sent until you turn it on and give a key; "Show what the digest sent" lists every request.
+
+### Reading and writing
+
+- Opening a post no longer shifts its header as details arrive, and "Saving…" is shown in the status line without being cut off.
+- A post your Studio has not fetched yet is fetched once on its own; the warning appears only if that fails.
+- First run: the reader explains how to connect a Studio, with "Check connection" and "Open plugin settings".
+- Insert quote lists the posts you opened most recently first. Your own items insert as ordinary Obsidian links and embeds, and the Reception footer stays out of embedded notes.
+
+### Experimental
+
+Off by default in the release; the switches are under Settings, Experimental features, except where stated.
+
+- **Send to note.** Select a passage in the reader, or send the whole open post, into a note in the folders you choose.
+- **Story rules (Daily menu).** v1 is the grouping you know; v2 shows only Stories earned by explicit links (replies and quotes) and every other post as a single post. It only changes how the saved edition is shown; it writes nothing and asks no AI.
+- **Join line breaks (a note's side panel).** Per note, publish hard-wrapped paragraphs as flowing text; one tap to switch back and republish.
+
 ## [1.1.2] — 2026-11-29
 
 A quality release: nothing new to use, a few small look changes, and a trust improvement.

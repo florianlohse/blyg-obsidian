@@ -10,7 +10,15 @@ will change before anything leaves your vault.
 
 <p><img src="images/readme/hero.png" width="640" alt="Obsidian on the desktop: a vault with a Blyg folder of notes, an open thread note, and the Blyg panel on the right with the buttons Open reader and Sync with Studio, the status Published (v1) and up to date, and the buttons New fragment, New thread and Reply to item"></p>
 
-## What's new in 1.1.0: read and save
+## What's new in 1.2.0: a personal newspaper in your vault
+
+- **A Daily you read at your own pace.** Sections and stories, small grayscale thumbnails for posts with a picture, and a Contents that shows unread/total per section, "23 of 32 posts read" and a "Read 9 unread posts" button. In an open post, "Unread only" makes Previous and Next skip what you have read.
+- **Optional AI summary.** Off until you turn it on and give your own API key; the Daily says "not edited by AI" when no AI wrote it, and "Show what the digest sent" lists every request.
+- **Pictures in the Daily.** By default pictures load from each author's server as the page appears, which tells that server you opened the Daily. Choose "Load on tap" under Settings → Blyg to avoid that; pictures from your own Studio always load.
+- **From reading to writing.** A post the Studio has not fetched is fetched once on its own; your own items insert as ordinary links; the experimental "Send to note" sends a passage or a whole post into a note.
+- **Experimental:** the Daily's Story rules (v1/v2) and per-note "Join line breaks". Details in the [changelog](CHANGELOG.md).
+
+## What was new in 1.1.0: read and save
 
 - **Works with Studio 0.73.** Studio 0.51.0 or newer, tested against 0.51.0 and 0.73.1. Private items in the Studio are not published, edited or withdrawn from the plugin.
 - **The Daily.** A newspaper page of what the blygs you follow posted: stories first, single posts after, corrections apart. Read posts are dimmed with a check circle. Open it from the ribbon or the reader's Feed | Digest switch. Daily sync between devices is new: it needs your vault sync to carry the plugin's settings file. An optional AI summary uses your own API key, is off until you turn it on, and shows a rough cost before it sends anything.
