@@ -4,6 +4,7 @@ import type { Plugin } from "obsidian";
 import { registerDigest, type DigestDeps } from "../digest/register";
 import { registerShareEntry, type ShareEntryDeps } from "../app/shareEntry";
 import { registerPassages } from "../app/passageEntry";
+import { registerTk } from "../app/tkEntry";
 import { registerPassageDraft } from "../app/passageDraftEntry";
 import { registerDevCommands } from "../dev/drawBench";
 import type { ReaderContrast } from "../ui/readerLook";
@@ -13,6 +14,8 @@ export interface FeatureEntryDeps {
   digest: DigestDeps;
   share: ShareEntryDeps;
   contrast: () => ReaderContrast;
+  /** Save the settings (the model picker remembers the model chosen last). */
+  save: () => Promise<void>;
 }
 
 export function registerFeatureEntries(plugin: Plugin, features: Features, deps: FeatureEntryDeps): void {
@@ -23,6 +26,18 @@ export function registerFeatureEntries(plugin: Plugin, features: Features, deps:
   if (features.enabled("passages")) {
     registerPassages(plugin, { settings: deps.share.settings, build: deps.share.build });
     registerPassageDraft(plugin, { settings: deps.share.settings });
+  }
+  if (features.enabled("tk")) {
+    const settings = deps.share.settings;
+    registerTk(plugin, {
+      tk: () => settings().tk,
+      rememberModel: (id) => {
+        const tk = settings().tk;
+        if (id === null || tk.last === id) return;
+        tk.last = id;
+        void deps.save();
+      },
+    });
   }
   registerDevCommands(plugin, deps.contrast, (id) => features.enabled(id));
 }

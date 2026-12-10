@@ -28,5 +28,6 @@ A note outside every route folder is never published: "a path that matches no ro
 | `src/ui/TextModal.ts` | write | the **Copy** button of a text window | copies the text shown in that window (an address, the digest's request text); if the clipboard is blocked the text is selected to copy by hand |
 | `src/ui/WebQuoteModal.ts` | read | the **Paste** button of the web-quote window | puts the address from the clipboard into the link field of that window |
 | `src/app/shareEntry.ts` | read | the command **Open post address from clipboard** (experimental, off until switched on) | reads one address to open that post in the reader; empty or unreadable clipboards are said, not retried |
+| `src/app/tkEntry.ts` | read | the command **Paste as AI-generated…** (experimental, off until switched on) | reads the text to paste and marks it as AI-generated in the open note; an empty or unreadable clipboard is said, nothing is inserted |
 
 The clipboard is never read in the background, on startup, on a timer or on focus, and its text is not stored or logged.

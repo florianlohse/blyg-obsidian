@@ -25,7 +25,7 @@ describe("the feature accessor", () => {
       expect(featureEnabled(id, undefined, false), id).toBe(false);
       expect(createFeatures(() => ({}), "blyg").enabled(id), id).toBe(false);
     }
-    expect(FEATURES.filter((f) => f.stage === "experimental").map((f) => f.id).sort()).toEqual(["passages", "share-open", "tangle"]);
+    expect(FEATURES.filter((f) => f.stage === "experimental").map((f) => f.id).sort()).toEqual(["passages", "share-open", "tangle", "tk"]);
     for (const id of ["author-look", "reader-timing"]) expect(featureEnabled(id, { [id]: true }, false), id).toBe(false);
   });
   it("a stable feature has no switch: an old switch value in data.json changes nothing", () => {

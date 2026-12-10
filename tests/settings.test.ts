@@ -356,3 +356,18 @@ describe("marginalia switches (HK3)", () => {
     expect(migrateSettings({ schemaVersion: SCHEMA_VERSION, marginalia: { markers: 0, bottom: false } }).settings.marginalia).toEqual({ markers: true, bottom: false });
   });
 });
+
+describe("AI-generated blocks settings (feature tk)", () => {
+  it("defaults to three Claude, one Gemini and one ChatGPT entry", () => {
+    expect(defaultSettings().tk).toEqual({ models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gemini-3.8-flash", "chatgpt"], custom: [] });
+    expect(migrateSettings({ schemaVersion: SCHEMA_VERSION }).settings.tk).toEqual(defaultSettings().tk);
+  });
+  it("the new keys survive migration; bad ids are dropped", () => {
+    const tk = migrateSettings({ schemaVersion: SCHEMA_VERSION, tk: { models: ["notebooklm", "my-model", "bad id", "a=b"], custom: ["my-model", "bad id", "x]y"], last: "notebooklm" } }).settings.tk;
+    expect(tk).toEqual({ models: ["notebooklm", "my-model"], custom: ["my-model"], last: "notebooklm" });
+  });
+  it("adds nothing that looks like a secret", () => {
+    const keys = Object.keys(defaultSettings().tk).concat(Object.keys(migrateSettings({ schemaVersion: SCHEMA_VERSION, tk: { last: "chatgpt", models: ["chatgpt"] } }).settings.tk));
+    for (const k of keys) expect(k).not.toMatch(/token|secret|password|key|bearer|credential/i);
+  });
+});

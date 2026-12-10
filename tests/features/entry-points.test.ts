@@ -48,7 +48,7 @@ const fakePlugin = (id: string) => {
   };
   return { calls, p: p as never };
 };
-const deps = { digest: { font: () => "default" as const, time: () => "07:00", readList: async () => null, mode: { get: () => "feed" as const, set: () => {} }, ai: { settings: () => ({}) as never, keychain: {} as never, transport: {} as never } }, share: { settings: () => ({}) as never, build: () => ({}) as never, openReader: async () => {} }, contrast: () => "normal" as const };
+const deps = { digest: { font: () => "default" as const, time: () => "07:00", readList: async () => null, mode: { get: () => "feed" as const, set: () => {} }, ai: { settings: () => ({}) as never, keychain: {} as never, transport: {} as never } }, share: { settings: () => ({}) as never, build: () => ({}) as never, openReader: async () => {} }, contrast: () => "normal" as const, save: async () => {} };
 
 describe("registerFeatureEntries", () => {
   const DAILY = ["cmd:open-daily", "ribbon:Open Blyg Daily", "cmd:show-digest-sent"];
@@ -77,5 +77,20 @@ describe("registerFeatureEntries", () => {
     registerFeatureEntries(p, createFeatures(() => ({ "share-open": true }), "blyg"), deps);
     expect(calls).toContain("cmd:open-address-from-clipboard");
     expect(calls).not.toContain("cmd:send-passage-to-note");
+  });
+  it("AI-generated blocks: absent in the release build, present in the dev build, on with the user's switch", () => {
+    const TK = ["cmd:tk-mark-selection", "cmd:tk-paste-marked", "cmd:tk-change-model", "cmd:tk-remove-mark"];
+    const rel = fakePlugin("blyg");
+    registerFeatureEntries(rel.p, createFeatures(() => ({}), "blyg"), deps);
+    for (const c of TK) expect(rel.calls).not.toContain(c);
+    const dev = fakePlugin("blyg-dev");
+    registerFeatureEntries(dev.p, createFeatures(() => ({}), "blyg-dev"), deps);
+    expect(dev.calls).toEqual(expect.arrayContaining(TK));
+    const on = fakePlugin("blyg");
+    registerFeatureEntries(on.p, createFeatures(() => ({ tk: true }), "blyg"), deps);
+    expect(on.calls).toEqual(expect.arrayContaining(TK));
+    const off = fakePlugin("blyg-dev");
+    registerFeatureEntries(off.p, createFeatures(() => ({ tk: false }), "blyg-dev"), deps);
+    for (const c of TK) expect(off.calls).not.toContain(c);
   });
 });
