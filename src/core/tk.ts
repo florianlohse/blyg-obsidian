@@ -215,3 +215,14 @@ export function pasteInsertion(doc: string, from: number, to: number, wrapped: s
   }
   return { from: lineStart, to: lineEnd, insert: `${lead}${wrapped}${trail}` };
 }
+
+/** Every scope replaced by its output (the text Studio publishes, `stripToOutput` upstream): a scope with no output leaves nothing. */
+export function stripScopes(text: string): string {
+  let out = "";
+  let last = 0;
+  for (const s of parseScopes(text).scopes) {
+    out += text.slice(last, s.start) + (s.output ?? "");
+    last = s.end;
+  }
+  return out + text.slice(last);
+}

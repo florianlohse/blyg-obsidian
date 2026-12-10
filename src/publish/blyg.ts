@@ -10,6 +10,7 @@ import { leftoverEmbeds, scanThread } from "../core/thread";
 import type { NoteRef } from "../platform/ports";
 import { translateNameEmbeds } from "./embeds";
 import { prepareItems, type PreparedItems } from "./items";
+import { hasTkScopes } from "../core/tkPublish";
 import { M } from "./messages";
 import { classifyLinks, logError, lookupCommittedBlyg, outsideLinksVerdict, stripComments } from "./shared";
 import { cancelled, commitRecord, failed, noop, refused, type Outcome, type PublishDeps, type WritePreview } from "./types";
@@ -42,6 +43,7 @@ export async function publishBlyg(deps: PublishDeps, note: NoteRef): Promise<Out
   const raw = await vault.read(note);
   const stripped = stripComments(stripFrontmatter(raw));
   if (!stripped.ok) return stripped.outcome;
+  if (hasTkScopes(stripped.text)) return refused(M.tkNotOnGithub); // AI-generated blocks are a Studio feature: the site would show the tokens as text
   // Names in the vault, ids on the wire: `![[Note name]]` of a published Blyg note becomes `![[<id>]]` here (publish/embeds.ts).
   const embeds = translateNameEmbeds(normalizeContentMd(stripped.text), { vault, routes: settings.routes, fromPath: note.path });
   if (embeds.problems.length > 0) return refused(M.itemProblems(embeds.problems));
