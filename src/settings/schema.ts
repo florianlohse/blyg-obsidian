@@ -1,6 +1,7 @@
 // Settings schema (docs/ARCHITECTURE.md §2). Everything setup-specific is a setting; the defaults are generic
 // placeholders, never the owner's values (CLAUDE.md §3).
 import { DEFAULT_WEB_QUOTE } from "../core/webQuote";
+import { defaultTkSettings, type TkSettings } from "../core/tkModels";
 
 // 2 (0.3.0): route mode "studio" and the `studio` block. Raised on purpose: a device still on an older plugin reads the settings as
 // "from a newer version" and stays read-only, instead of mistaking a studio route for a GitHub one and saving that over it.
@@ -144,6 +145,8 @@ export interface BlygSettings {
    * offered (fail closed). Optional in data.json, like `webQuote`: no schema change, an older plugin ignores it.
    */
   passages: { folders: string };
+  /** "AI-generated blocks" (feature `tk`): the models the picker offers. Optional in data.json, like `webQuote`: no schema change, an older plugin ignores it. Model ids are public names, never keys. */
+  tk: TkSettings;
   /** Feature switches the user has set, by feature id (src/features/registry.ts). A missing id takes the build's default; turning one off keeps the feature's stored data. */
   features: Record<string, boolean>;
   /** Development build only (ignored by the release plugin). `allowLiveStudio`: lift the test-Studio lock (studio/devLock.ts) on the owner's say. */
@@ -191,6 +194,7 @@ export function defaultSettings(flavour: "release" | "dev" = "release"): BlygSet
     readerPane: { images: "click", dailyImages: "always", font: "default", contrast: "normal", shareInbox: "", autoRead: true, filter: { sort: "newest", source: null, unreadOnly: false, length: "any", repliesToMe: false } },
     digest: { useAi: false, endpoint: "https://api.anthropic.com", model: "claude-sonnet-5-5", keySecretName: "", dailyTokenCeiling: 2000000, autoWrite: false, time: "07:00" },
     marginalia: { markers: true, bottom: true },
+    tk: defaultTkSettings(),
     features: {},
     dev: { allowLiveStudio: false },
   };

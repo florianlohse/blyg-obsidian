@@ -8,6 +8,10 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ## [Unreleased]
 
+### AI-generated blocks (experimental, off until switched on)
+
+- Mark text you generated elsewhere as AI-generated: “Mark selection as AI-generated…”, “Paste as AI-generated…”, “Change model of AI-generated block…” and “Remove AI-generated mark” (also in the editor menu), with a model picker fed by a list you choose in the settings. The note holds Blygger Studio's own grammar, `[TK]impyrt <model>=…[/TK]`. Nothing is sent to any AI model.
+
 ## [1.2.0] — 2026-12-08
 
 **A personal newspaper inside your Obsidian vault.** The Daily now reads like a paper: sections and stories, picture thumbnails, a Contents that shows what you have not read yet, and a quicker road from reading to your own notes.

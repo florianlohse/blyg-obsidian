@@ -4,6 +4,7 @@ import { isReaderFont } from "../ui/readerFonts";
 import { isReaderContrast } from "../ui/readerLook";
 import { defaultSettings, SCHEMA_VERSION, type BlygSettings, type Route } from "./schema";
 import { cleanFeatureFlags } from "../features/registry";
+import { cleanTkSettings } from "../core/tkModels";
 
 type Plain = Record<string, unknown>;
 
@@ -120,6 +121,7 @@ export function migrateSettings(raw: unknown, flavour: "release" | "dev" = "rele
     // On unless the person switched it off with a literal false.
     marginalia: { markers: mg.markers !== false, bottom: mg.bottom !== false },
     passages: { folders: typeof ps.folders === "string" ? ps.folders.replace(/\r\n?/g, "\n").trim() : d.passages.folders },
+    tk: cleanTkSettings(raw.tk),
     features: cleanFeatureFlags(raw.features),
     // Only a literal true lifts the lock: anything else, or a missing key, keeps the dev build on test Studios.
     dev: { allowLiveStudio: dv.allowLiveStudio === true },

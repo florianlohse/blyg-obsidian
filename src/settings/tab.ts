@@ -15,6 +15,7 @@ import type BlygPlugin from "../main";
 import { CONTRACT_MAX_FRAGMENT_CAP } from "../contract";
 import { getPath, setPath } from "./path";
 import { FEATURES } from "../features/registry";
+import { drawTkModels } from "../ui/tkSettings";
 import type { Route } from "./schema";
 import { isStudioOnly } from "./studioOnly";
 import { CONNECT_STEPS } from "../app/panelState";
@@ -281,6 +282,21 @@ export class BlygSettingTab extends PluginSettingTab {
       items: [
         { name: "Marks in the text", desc: "A small mark at the end of a paragraph that others quoted. Tap it to see who, and when.", control: { type: "toggle", key: "marginalia.markers", defaultValue: true } },
         { name: "Reception at the end of the note", desc: "A section after the last paragraph listing who quoted or answered this note. It is also listed at the end of your own post in the reader. It is only drawn, never written into the note.", control: { type: "toggle", key: "marginalia.bottom", defaultValue: true } },
+      ],
+    });
+
+    if (this.plugin.features.enabled("tk")) items.push({
+      type: "group",
+      heading: "AI-generated blocks",
+      items: [
+        {
+          name: "Models in the picker",
+          desc: "The models “Mark selection as AI-generated…” and “Paste as AI-generated…” offer, in this order, the one you used last first. The model is written into the note as text and shown as a disclosure; nothing is sent to it.",
+          aliases: ["ai", "model", "claude", "gemini", "chatgpt", "notebooklm", "generated", "TK"],
+          render: (setting) => {
+            drawTkModels(setting.settingEl.createDiv({ cls: "blyg-tk-models" }), { get: () => this.plugin.settings.tk, set: (next) => { this.plugin.settings.tk = next; this.changed(); } });
+          },
+        },
       ],
     });
 

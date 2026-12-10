@@ -30,9 +30,9 @@ describe("data access: every vault listing and clipboard call is documented", ()
     expect(found).toEqual({ "src/main.ts": 5, "src/app/shareEntry.ts": 1, "src/platform/obsidianVault.ts": 1, "src/app/passageEntry.ts": 1 });
     for (const path of Object.keys(found)) expect(doc, path).toContain(`\`${path}\``);
   });
-  it("clipboard use is exactly the three user-triggered places the page lists", () => {
+  it("clipboard use is exactly the four user-triggered places the page lists", () => {
     const found = tally(/navigator\.clipboard\.(readText|writeText)/g);
-    expect(found).toEqual({ "src/ui/TextModal.ts": 1, "src/ui/WebQuoteModal.ts": 1, "src/app/shareEntry.ts": 1 });
+    expect(found).toEqual({ "src/ui/TextModal.ts": 1, "src/ui/WebQuoteModal.ts": 1, "src/app/shareEntry.ts": 1, "src/app/tkEntry.ts": 1 });
     for (const path of Object.keys(found)) expect(doc, path).toContain(`\`${path}\``);
   });
   it("no clipboard read in the background: reads sit inside a button handler or a command", () => {
@@ -40,6 +40,8 @@ describe("data access: every vault listing and clipboard call is documented", ()
     expect(quote).toMatch(/setButtonText\("Paste"\)\.onClick\(\(\) => void this\.pasteLink\(\)\)/);
     const share = files.find((f) => f.path === "src/app/shareEntry.ts")!.text;
     expect(share).toContain('id: "open-address-from-clipboard"');
+    const tk = files.find((f) => f.path === "src/app/tkEntry.ts")!.text;
+    expect(tk).toContain('id: "tk-paste-marked"');
     const text = files.find((f) => f.path === "src/ui/TextModal.ts")!.text;
     expect(text).toMatch(/setButtonText\("Copy"\)[\s\S]*?\.onClick/);
   });
