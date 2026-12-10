@@ -4,7 +4,10 @@ import { Notice, type Editor, type EditorPosition, type Plugin } from "obsidian"
 import { impyrtOpener, markSelection, parseScopes, pasteInsertion, scopeAt, wrapImpyrt } from "../core/tk";
 import type { TkScope } from "../core/tk";
 import type { TkSettings } from "../core/tkModels";
+import { sectionRange } from "../core/tkView";
+import { tkExtension } from "../editor/tkExtension";
 import { pickTkModel } from "../ui/TkModelPicker";
+import { transformSection } from "../ui/tkReading";
 
 export interface TkEntryDeps {
   tk: () => TkSettings;
@@ -124,4 +127,11 @@ export function registerTk(plugin: Plugin, deps: TkEntryDeps): void {
       }
     }),
   );
+
+  // Rendering, in every folder: Live Preview (decorations) and Reading view (a post processor). Both only draw; the note's text is never changed.
+  plugin.registerEditorExtension(tkExtension());
+  plugin.registerMarkdownPostProcessor((el, ctx) => {
+    const info = ctx.getSectionInfo(el);
+    transformSection(el, info ? { text: info.text, ...sectionRange(info.text, info.lineStart, info.lineEnd) } : null);
+  });
 }

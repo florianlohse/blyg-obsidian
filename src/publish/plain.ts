@@ -5,6 +5,7 @@ import { normalizeLineEndings } from "../core/normalize";
 import { resolvePlainTarget } from "../core/routes";
 import type { NoteRef } from "../platform/ports";
 import type { Route } from "../settings/schema";
+import { hasTkScopes } from "../core/tkPublish";
 import { M } from "./messages";
 import { classifyLinks, logError, outsideLinksVerdict, rememberPublished } from "./shared";
 import { cancelled, commitRecord, failed, noop, refused, type Outcome, type PublishDeps, type WritePreview } from "./types";
@@ -34,6 +35,7 @@ export async function publishPlain(deps: PublishDeps, note: NoteRef, route: Rout
   const stripped = { text: commit.body, removed: commit.removed };
   const text = commit.text;
   if (text.trim().length === 0) return refused(M.emptyNote);
+  if (hasTkScopes(stripped.text)) return refused(M.tkNotOnGithub); // AI-generated blocks are a Studio feature: the site would show the tokens as text
 
   const { errors, warnings } = validatePlain(text, route, yaml);
   if (errors.length > 0) return refused(M.notPublished(errors));

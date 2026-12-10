@@ -11,6 +11,11 @@ export const M = {
   noChanges: "No changes since the last publish — nothing was committed.",
   cancelled: "Cancelled — nothing was committed.",
   emptyBody: "Note body is empty — nothing to publish.",
+  tkErrors: (errors: { line: number; reason: string }[]) =>
+    `Not published — the AI-generated blocks are not well formed: ${errors.slice(0, 3).map((e) => `line ${e.line}: ${e.reason}`).join("; ")}${errors.length > 3 ? "; …" : ""}. Fix them first; nothing was sent.`,
+  tkEmpty: (lines: number[]) =>
+    `Not published — the AI-generated block${lines.length === 1 ? "" : "s"} on line${lines.length === 1 ? "" : "s"} ${lines.slice(0, 5).join(", ")} ${lines.length === 1 ? "has" : "have"} no text. The Studio would refuse this: paste the text or remove the block. Nothing was sent.`,
+  tkNotOnGithub: "Not published — AI-generated blocks ([TK]…[/TK]) can only be published to a Studio route for now. Move the note to a Studio folder, or remove the marks (command “Remove AI-generated mark”). Nothing was sent.",
   emptyNote: "Note is empty — nothing to publish.",
   tooLong: (length: number, cap: number) =>
     `Note is ${length} chars, over the ${cap}-char fragment cap — shorten before publishing (the site's checks would reject it anyway).`,

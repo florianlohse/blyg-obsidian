@@ -11,6 +11,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 ### AI-generated blocks (experimental, off until switched on)
 
 - Mark text you generated elsewhere as AI-generated: “Mark selection as AI-generated…”, “Paste as AI-generated…”, “Change model of AI-generated block…” and “Remove AI-generated mark” (also in the editor menu), with a model picker fed by a list you choose in the settings. The note holds Blygger Studio's own grammar, `[TK]impyrt <model>=…[/TK]`. Nothing is sent to any AI model.
+- Such text shows in Live Preview and Reading view of every note as a dotted block or underline with an “AI · model” label. A Studio route publishes it as written (the Studio discloses it as generated text); malformed or empty blocks are refused before anything is sent. A GitHub route refuses a note that has one.
 
 ## [1.2.0] — 2026-12-08
 

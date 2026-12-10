@@ -42,6 +42,8 @@ const fakePlugin = (id: string) => {
     addCommand: (c: { id: string }) => calls.push(`cmd:${c.id}`),
     addRibbonIcon: (_i: string, t: string) => calls.push(`ribbon:${t}`),
     registerView: (t: string) => calls.push(`view:${t}`),
+    registerEditorExtension: () => calls.push("editor-extension"),
+    registerMarkdownPostProcessor: () => calls.push("post-processor"),
     registerEvent: () => {},
     register: () => {},
     registerDomEvent: () => {},
@@ -82,15 +84,15 @@ describe("registerFeatureEntries", () => {
     const TK = ["cmd:tk-mark-selection", "cmd:tk-paste-marked", "cmd:tk-change-model", "cmd:tk-remove-mark"];
     const rel = fakePlugin("blyg");
     registerFeatureEntries(rel.p, createFeatures(() => ({}), "blyg"), deps);
-    for (const c of TK) expect(rel.calls).not.toContain(c);
+    for (const c of [...TK, "editor-extension", "post-processor"]) expect(rel.calls).not.toContain(c);
     const dev = fakePlugin("blyg-dev");
     registerFeatureEntries(dev.p, createFeatures(() => ({}), "blyg-dev"), deps);
-    expect(dev.calls).toEqual(expect.arrayContaining(TK));
+    expect(dev.calls).toEqual(expect.arrayContaining([...TK, "editor-extension", "post-processor"]));
     const on = fakePlugin("blyg");
     registerFeatureEntries(on.p, createFeatures(() => ({ tk: true }), "blyg"), deps);
     expect(on.calls).toEqual(expect.arrayContaining(TK));
     const off = fakePlugin("blyg-dev");
     registerFeatureEntries(off.p, createFeatures(() => ({ tk: false }), "blyg-dev"), deps);
-    for (const c of TK) expect(off.calls).not.toContain(c);
+    for (const c of [...TK, "editor-extension", "post-processor"]) expect(off.calls).not.toContain(c);
   });
 });

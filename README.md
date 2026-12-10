@@ -37,7 +37,7 @@ Save for later and Reception:
 
 Posts you open now count as read after about a second (Settings → Blyg → Reader, on by default).
 
-Still experimental, off until you switch them on under Settings → Experimental features: sending a passage to a note and drafting selected words, new items from a thread, opening a shared address. The full list is in the [changelog](CHANGELOG.md).
+Still experimental, off until you switch them on under Settings → Experimental features: sending a passage to a note and drafting selected words, new items from a thread, opening a shared address, marking pasted text as AI-generated. The full list is in the [changelog](CHANGELOG.md).
 
 ## What it does
 
@@ -79,6 +79,7 @@ Still experimental, off until you switch them on under Settings → Experimental
   you later publish from that note shows the quote with its source and attributes only those words, without you pasting an address or fixing anything. The reader stays where it was;
   **Open note** puts the cursor on the empty line under the quote for your reaction. A note that is an unpublished fragment can be turned into a thread first (a fragment cannot hold a quote).
   Also available as the command **Send selected passage to a note**; to put it in Obsidian's toolbar above the keyboard on a phone, add it once under **Settings → Mobile → Toolbar**.
+- **AI-generated blocks (experimental).** Paste text you generated elsewhere with **Paste as AI-generated…**, or select it and run **Mark selection as AI-generated…**; pick the model from a list you keep under **Settings → Blyg → AI-generated blocks**. The note then holds Blygger Studio's own mark, `[TK]impyrt <model>=…[/TK]`. In every note (any folder) it shows in Live Preview and Reading view as a dotted block or underline labelled “AI · model”; put the cursor in it to see the mark itself. **Change model of AI-generated block…** and **Remove AI-generated mark** edit it later. Publishing to a Studio route sends the text as written and the Studio discloses it as generated text (a self-declared note, not a proof); a GitHub route refuses a note that has such a block. The plugin never sends text to an AI model.
 - **Draft selected words as a fragment or thread (experimental, same switch as sending a passage).** In a note, select your own words and choose **Draft as Blyg fragment** or **Draft as Blyg thread** in the editor menu (long press), or run the commands **Draft selection as fragment / thread**. The selection is copied into a new draft in your Blyg folder and opened for editing; your note is not changed and nothing is published until you publish it. The toast's **Back to note** (or the command **Back to the note this draft came from**) returns to the original words. If the selection holds a quote of another post, only a thread can keep it: it is offered as a thread and the quote is kept whole; if the selection cuts through a quote you choose to include the whole quote or leave it out. Add the commands to Obsidian's mobile toolbar under **Settings → Mobile → Toolbar**. The existing **New fragment / New thread** commands still move a selection.
 - **Keep both sides in step.** Pull the Studio's copy into the note, import items that were written in the Studio,
   withdraw an item, delete a draft, put items into your Studio's hoppers.

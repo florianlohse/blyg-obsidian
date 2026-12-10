@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const notices: string[] = [];
-vi.mock("obsidian", () => ({ Notice: class { constructor(m: string) { notices.push(m); } }, FuzzySuggestModal: class {} }));
+vi.mock("obsidian", () => ({ Notice: class { constructor(m: string) { notices.push(m); } }, FuzzySuggestModal: class {}, editorLivePreviewField: {} }));
 let pick: { model: string | null } | undefined = { model: "claude-opus-5-5" };
 vi.mock("../../src/ui/TkModelPicker", () => ({ pickTkModel: async () => pick }));
 import { registerTk, TK_MESSAGES } from "../../src/app/tkEntry";
@@ -34,6 +34,8 @@ function setup(over: { clip?: string | Error } = {}) {
     app: { workspace: { on: (_n: string, fn: typeof menu) => ((menu = fn), {}) } },
     addCommand: (c: { id: string; name: string; editorCallback: (e: never) => void }) => (commands[c.id] = c.editorCallback),
     registerEvent: () => {},
+    registerEditorExtension: () => {},
+    registerMarkdownPostProcessor: () => {},
   };
   registerTk(plugin as never, {
     tk: () => defaultTkSettings(),

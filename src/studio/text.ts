@@ -9,6 +9,7 @@ import { checkFragmentBody } from "../core/blyg";
 import { BLYG_ID_PATTERN } from "../core/ids";
 import { extractWikilinks, maskCode } from "../core/links";
 import { routeFor } from "../core/routes";
+import { tkIssues, textWithoutTkGrammar } from "../core/tkPublish";
 import { leftoverEmbeds, type Directive } from "../core/thread";
 import type { NoteEditPort, NoteRef, VaultPort } from "../platform/ports";
 import { M } from "../publish/messages";
@@ -41,6 +42,10 @@ export type DraftProblem =
   /** Names that cannot become ids (not published in this Studio, withdrawn, an essay …): each message says which. */
   | { kind: "names"; messages: string[] }
   | { kind: "empty" }
+  /** AI-generated blocks (`[TK]…[/TK]`): malformed grammar, which the Studio refuses (and an unmatched `[/TK]`, which readers would see as text). */
+  | { kind: "tk-errors"; errors: { line: number; reason: string }[] }
+  /** An AI-generated block with no text: the Studio refuses to publish it. */
+  | { kind: "tk-empty"; lines: number[] }
   | { kind: "too-long"; length: number; cap: number }
   | { kind: "fragment-quote"; line: number }
   /** An embed left in the text that is not a quote: it would reach readers as literal brackets. */
@@ -277,6 +282,10 @@ export function prepareStudioText(contentMd: string, kind: StudioItemKind, ctx: 
     const tangled = tangleLines(contentMd);
     if (tangled.length > 0) problems.push({ kind: "tangle", lines: tangled });
   }
+  // AI-generated blocks go out unchanged (the Studio strips and discloses them); only what it would refuse is stopped here.
+  const tk = tkIssues(contentMd);
+  if (tk.errors.length > 0) problems.push({ kind: "tk-errors", errors: tk.errors });
+  if (tk.empty.length > 0) problems.push({ kind: "tk-empty", lines: tk.empty });
   const translated = translateStudioNames(contentMd, ctx);
   if (translated.problems.length > 0) problems.push({ kind: "names", messages: translated.problems });
   const translatedText = translated.problems.length > 0 ? contentMd : translated.text;
@@ -302,7 +311,8 @@ export function prepareStudioText(contentMd: string, kind: StudioItemKind, ctx: 
   const parts = scan?.parts ?? [];
 
   if (kind === "fragment") {
-    const body = checkFragmentBody(text, ctx.fragmentCharCap);
+    // The Studio counts the cap on the text it publishes, the grammar of AI-generated blocks already stripped.
+    const body = checkFragmentBody(textWithoutTkGrammar(text), ctx.fragmentCharCap);
     if (!body.ok) problems.push(body.reason === "empty" ? { kind: "empty" } : { kind: "too-long", length: body.length, cap: body.cap });
   } else if (text === "") {
     problems.push({ kind: "empty" });
@@ -423,6 +433,10 @@ export function refusalFor(problem: DraftProblem): string {
       return M.itemProblems(problem.messages);
     case "empty":
       return M.emptyBody;
+    case "tk-errors":
+      return M.tkErrors(problem.errors);
+    case "tk-empty":
+      return M.tkEmpty(problem.lines);
     case "too-long":
       return M.tooLong(problem.length, problem.cap);
     case "fragment-quote":
@@ -452,6 +466,10 @@ export function panelLines(problems: DraftProblem[]): string[] {
         return p.messages;
       case "empty":
         return ["The note is empty: write something first."];
+      case "tk-errors":
+        return p.errors.map((e) => `Line ${e.line}: AI-generated block: ${e.reason}.`);
+      case "tk-empty":
+        return p.lines.map((n) => `Line ${n}: an AI-generated block with no text (the Studio would refuse it).`);
       case "too-long":
         return [`Too long for a fragment: ${p.length} characters, the limit is ${p.cap}. Shorten it, or make it a thread.`];
       case "fragment-quote":
