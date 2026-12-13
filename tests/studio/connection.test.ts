@@ -54,8 +54,8 @@ describe("studio connection check", () => {
     // an info line (muted), not a warning
     expect(r1.lines.find((l) => /newer than/.test(l.text))?.level).toBe("info");
     expect(r1.lines.filter((l) => l.level === "warn").some((l) => /newer than/.test(l.text))).toBe(false);
-    // the tested contracts (Studio 0.51.0 to 0.73.1: 5.2 to 5.14, 6.0 to 6.4, 7.0 to 7.1) say nothing about versions
-    for (const v of ["5.2.0", "5.4.0", "5.14.0", "6.0.0", "6.2.0", "6.4.0", "7.0.0", "7.1.0"]) {
+    // the tested contracts (Studio 0.51.0 to 0.73.1: 5.2 to 5.14, 6.0 to 6.4, 7.0 to 7.7) say nothing about versions
+    for (const v of ["5.2.0", "5.4.0", "5.14.0", "6.0.0", "6.2.0", "6.4.0", "7.0.0", "7.1.0", "7.7.0"]) {
       const tested = new FakeStudio();
       tested.contractVersion = v;
       const r = await run(tested);
@@ -63,8 +63,8 @@ describe("studio connection check", () => {
       expect(formatReport(r), v).not.toMatch(/newer than/);
     }
     const next = new FakeStudio();
-    next.contractVersion = "7.2.0";
-    expect(formatReport(await run(next))).toMatch(/Studio API 7\.2\.0 is newer than the 7\.1/);
+    next.contractVersion = "7.8.0";
+    expect(formatReport(await run(next))).toMatch(/Studio API 7\.8\.0 is newer than the 7\.7/);
     const major = new FakeStudio();
     major.contractVersion = "8.0.0";
     const refused = await run(major);

@@ -21,3 +21,5 @@ the client calls differs between the two by additions only (the one removal, `GE
 `studio-openapi-0.73.1.json` is `openapi.json` of the tag `v0.73.1` of blygger-studio (contract 7.1.0; same source and licence; `info.version` 7.1.0). It is the contract-7
 check base: `tests/studio/contract7.test.ts` lists what contract 7 changes for the operations the client calls against the 0.69.0 file (contract 6.2.0). The
 end-to-end leg against the newest Studio release is what runs the client against the real thing.
+
+`studio-openapi-0.80.0.json` is the unmodified `blygger-openapi-0.80.0.json` release asset of Studio 0.80.0 (contract 7.7.0; same source and licence; SHA-256 `f603fb64…` from the release's `SHA256SUMS`). `tests/studio/contract-compat.test.ts` checks that every operation the client calls differs from the 0.73.1 file by additions only, and `operations.test.ts` runs the client against both 7.x files.

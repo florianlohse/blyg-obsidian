@@ -11,6 +11,8 @@ type Obj = { [k: string]: Json };
 const load = (file: string): Obj => JSON.parse(readFileSync(new URL(`../fixtures/${file}`, import.meta.url), "utf8")) as Obj;
 const v5 = load("studio-openapi-0.51.0.json");
 const v6 = load("studio-openapi-0.69.0.json");
+const v71 = load("studio-openapi-0.73.1.json");
+const v77 = load("studio-openapi-0.80.0.json");
 
 /** Every operation src/studio/client.ts calls: method and path (path parameters unnamed; the two files name them differently). */
 const CALLED: Array<[string, string]> = [
@@ -72,11 +74,11 @@ function worse(a: Json | undefined, b: Json | undefined, at: string, side: "requ
   }
 }
 
-function breakages(method: string, path: string): string[] {
-  const a = operation(v5, method, path);
-  const b = operation(v6, method, path);
-  if (a === null) return [`${method} ${path}: not in the contract 5 file (the list above is wrong)`];
-  if (b === null) return [`${method} ${path}: not in the contract 6 file`];
+function breakages(method: string, path: string, from: Obj = v5, to: Obj = v6, names: [string, string] = ["5", "6"]): string[] {
+  const a = operation(from, method, path);
+  const b = operation(to, method, path);
+  if (a === null) return [`${method} ${path}: not in the contract ${names[0]} file (the list above is wrong)`];
+  if (b === null) return [`${method} ${path}: not in the contract ${names[1]} file`];
   const out: string[] = [];
   const params = (op: Obj): Map<string, Obj> => new Map((Array.isArray(op.parameters) ? op.parameters : []).filter(isObj).map((p): [string, Obj] => [`${String(p.in as string)}:${String(p.name as string)}`, p]));
   const pa = params(a);
@@ -136,5 +138,17 @@ describe("contract 6.2.0 against contract 5.2.0, for every operation the client 
     const out: string[] = [];
     worse(a, b, "request", "request", out);
     expect(out).toEqual(['request.x: enum value "b" is gone', "request.y: field is gone", "request.z: is now required"]);
+  });
+});
+
+// Contract 7.1.0 (Studio 0.73.1) to 7.7.0 (Studio 0.80.0): minors only add, so the plugin (tested on 7.1) accepts them. This is the structural proof for every
+// operation the client calls except the ones contract 7.0 changed on purpose (named in contract7.test.ts, and already in the 7.1 file).
+describe("contract 7.7.0 against contract 7.1.0, for every operation the client calls", () => {
+  it("the files are the ones named", () => {
+    expect((v71.info as Obj).version).toBe("7.1.0");
+    expect((v77.info as Obj).version).toBe("7.7.0");
+  });
+  it.each([...CALLED.filter(([m, p]) => !REMOVED_IN_6.some(([rm, rp]) => rm === m && rp === p)), ...GATED])("%s %s changed by additions only", (method, path) => {
+    expect(breakages(method, path, v71, v77, ["7.1", "7.7"])).toEqual([]);
   });
 });

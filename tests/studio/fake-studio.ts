@@ -308,6 +308,8 @@ export class FakeStudio {
         ? {
             media: (i.media ?? []).map((x) => this.mediaView(i.id, x)),
             publishedMedia: (latest?.media ?? []).map((x) => this.mediaView(i.id, x)),
+            // Contract 7.2+ (Studio 0.74): the single item names the hoppers holding it.
+            ...(this.major() >= 7 ? { hoppers: this.hoppers.filter((h) => h.members.has(i.id)).map((h) => h.id) } : {}),
             published: latest
               ? { kind: i.kind, itemId: i.id, version: latest.version, contentMd: latest.content_md, contentHtml: latest.content_html, contentHash: latest.content_hash, publishedAt: latest.published_at, note: latest.note, transclusions: [], pinned: false, pinnedAt: null, stubOf: i.stub_of ?? null, stubCite: null, noteGenerated: false, generated: [], changeClass: null }
               : null,
@@ -423,7 +425,7 @@ export class FakeStudio {
     if (authorization !== `Bearer ${this.token}`) return this.fail(401, "unauthorized", "unauthorized");
     if (path === "/api/capabilities" && req.method === "GET") {
       if (this.contractVersion === null) return this.fail(404, "not-found", "not found");
-      return this.json(200, { contractVersion: this.contractVersion, endpoints: { publicBase: STUDIO_HOST, studio: `${STUDIO_HOST}/studio`, api: `${STUDIO_HOST}/api`, issuer: `${STUDIO_HOST}/studio/auth`, mcp: `${STUDIO_HOST}/studio/mcp`, media: `${STUDIO_HOST}/media` }, operations: this.operations(), extensions: [] });
+      return this.json(200, { contractVersion: this.contractVersion, endpoints: { publicBase: STUDIO_HOST, studio: `${STUDIO_HOST}/studio`, api: `${STUDIO_HOST}/api`, issuer: `${STUDIO_HOST}/studio/auth`, mcp: `${STUDIO_HOST}/studio/mcp`, media: `${STUDIO_HOST}/media` }, operations: this.operations(), ...(Number(this.contractVersion.split(".")[0]) >= 7 ? { scopes: ["items:read", "items:write", "owner:manage", "reading:state"] } : {}), extensions: [] });
     }
     if (path === "/api/changes" && req.method === "GET") {
       if (!this.operations().includes("getChanges")) return this.fail(404, "not-found", "not found");

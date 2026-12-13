@@ -130,8 +130,8 @@ describe("warnings about the whole Studio", () => {
       return loadStudioNotices(client, tok, clock);
     };
     expect(await notices("5.15.0")).toEqual({ warnings: [], notes: [expect.stringMatching(/Studio API 5\.15\.0 is newer than the 5\.14 this plugin was tested with\. Newer minor versions only add things and are accepted/)] });
-    expect(await notices("7.2.0")).toEqual({ warnings: [], notes: [expect.stringMatching(/Studio API 7\.2\.0 is newer than the 7\.1 this/)] });
-    for (const v of ["7.1.0", "7.0.0", "6.4.0", "6.2.0", "6.0.0", "5.14.0", "5.4.0", "5.3.0", "5.2.0"]) expect(await notices(v), v).toEqual({ warnings: [], notes: [] });
+    expect(await notices("7.8.0")).toEqual({ warnings: [], notes: [expect.stringMatching(/Studio API 7\.8\.0 is newer than the 7\.7 this/)] });
+    for (const v of ["7.7.0", "7.1.0", "7.0.0", "6.4.0", "6.2.0", "6.0.0", "5.14.0", "5.4.0", "5.3.0", "5.2.0"]) expect(await notices(v), v).toEqual({ warnings: [], notes: [] });
     const major = await notices("8.0.0");
     expect(major.notes).toEqual([]);
     expect(major.warnings).toEqual([expect.stringMatching(/Update the plugin/)]);
