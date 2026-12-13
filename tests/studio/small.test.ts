@@ -68,15 +68,15 @@ describe("the manifest's generator", () => {
 });
 
 describe("the contract gate's verdict (contractVersion, not the release number)", () => {
-  it("supports majors 5, 6 and 7; the tested minors (5.x up to 5.14, 6.x up to 6.4, 7.x up to 7.1) give no notice, a higher minor is accepted and flagged", () => {
+  it("supports majors 5, 6 and 7; the tested minors (5.x up to 5.14, 6.x up to 6.4, 7.x up to 7.7) give no notice, a higher minor is accepted and flagged", () => {
     for (const v of ["5.1.0", "5.2.0", "5.4.9", "5.11.0", "5.14.0", "5.14.3"]) expect(contractVerdict(v), v).toEqual({ kind: "ok", contract: v, major: 5, newerMinor: false, operations: null });
     for (const v of ["6.0.0", "6.1.0", "6.2.0", "6.2.7"]) expect(contractVerdict(v), v).toEqual({ kind: "ok", contract: v, major: 6, newerMinor: false, operations: null });
     expect(contractVerdict("5.15.0")).toEqual({ kind: "ok", contract: "5.15.0", major: 5, newerMinor: true, operations: null });
     for (const v of ["6.3.0", "6.4.0"]) expect(contractVerdict(v), v).toEqual({ kind: "ok", contract: v, major: 6, newerMinor: false, operations: null });
     expect(contractVerdict("6.5.0")).toEqual({ kind: "ok", contract: "6.5.0", major: 6, newerMinor: true, operations: null });
-    for (const v of ["7.0.0", "7.1.0"]) expect(contractVerdict(v), v).toEqual({ kind: "ok", contract: v, major: 7, newerMinor: false, operations: null });
-    expect(contractVerdict("7.2.0")).toEqual({ kind: "ok", contract: "7.2.0", major: 7, newerMinor: true, operations: null });
-    expect(CONTRACT_TEXT).toBe("7.1");
+    for (const v of ["7.0.0", "7.1.0", "7.2.0", "7.7.0", "7.7.3"]) expect(contractVerdict(v), v).toEqual({ kind: "ok", contract: v, major: 7, newerMinor: false, operations: null });
+    expect(contractVerdict("7.8.0")).toEqual({ kind: "ok", contract: "7.8.0", major: 7, newerMinor: true, operations: null });
+    expect(CONTRACT_TEXT).toBe("7.7");
     expect(MIN_STUDIO_VERSION).toBe("0.51.0");
   });
   it("carries the operations the Studio listed, which are what tell contract 5 from 6 (not the version)", () => {
