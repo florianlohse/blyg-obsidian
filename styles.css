@@ -1018,10 +1018,10 @@ button.blyg-daily-link:focus-visible { outline: 2px solid var(--text-accent); ou
 .blyg-story .blyg-daily-member.blyg-is-new .blyg-daily-who { color: var(--text-accent); }
 /* DG11: the Digest's bar puts its toggle in the same place as the feed's header (the top of the first row, not the middle of a two-line title), whatever the title wraps to. */
 .blyg-daily-barrow { align-items: flex-start; }
-/* #427: the date never breaks inside a word. The title keeps a floor of 11em; when the controls would squeeze it below that (a phone), the row wraps and the controls sit on a second line. */
-.blyg-daily-barrow { flex-wrap: wrap; row-gap: var(--size-2-2); }
-.blyg-daily-bartitle { flex: 1 1 11em; min-width: min(100%, 11em); }
+/* #427: the date never breaks inside a word. The title may shrink to its longest word and no further; on a phone the date is a little smaller so the longest word fits beside the controls, which stay on ONE line (DG11). */
+.blyg-daily-bartitle { flex: 1 1 0; min-width: min-content; }
 .blyg-daily-bartitle .blyg-daily-date, .blyg-daily-bartitle .blyg-daily-kicker { overflow-wrap: normal; word-break: normal; hyphens: none; }
+@media (max-width: 480px) { .blyg-daily-masthead h1.blyg-daily-date { font-size: calc(var(--font-text-size, 16px) * 1.1); } }
 /* the first row starts as far from the top as the feed header's first row (its padding is --size-4-2; the masthead's own 4px rule is part of it) */
 .blyg-daily-bar { padding-top: calc(var(--size-4-2) - 4px); }
 /* D: the menu icon, the Refresh icon and the Feed | Digest toggle are ONE line: the same height (the taller of the input height and the icon size, which differ on a phone), the same top, content centred in it. */

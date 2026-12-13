@@ -10,7 +10,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Fixes
 
-- The Daily's date no longer breaks inside a word on a phone: the controls move to a second line when the date would be squeezed.
+- The Daily's date no longer breaks inside a word on a phone: the date keeps its longest word whole and is a little smaller on narrow screens.
 - The Daily menu's Settings entry asks again for this plugin's tab when the settings window opened on its main screen.
 - A long status message in the Feed (such as a dismissed or refused mention) wraps on its own line instead of being cut off.
 - The passage destination picker wraps long folder paths, and the “Start a new thread” button wraps its label and hint inside the button.
