@@ -8,6 +8,10 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ## [Unreleased]
 
+### Works with newer Studios
+
+- Studio releases up to 0.80.0 (API contract 7.7) are accepted: the plugin was checked against 0.80.0's published API description, and every call it makes only gained optional things since 0.73.1. The Studio's update check no longer has to stop at "the plugin must support it first".
+
 ### Fixes
 
 - The Daily's date no longer breaks inside a word on a phone: the date keeps its longest word whole and is a little smaller on narrow screens.

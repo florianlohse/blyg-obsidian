@@ -102,6 +102,8 @@ describe("the fixtures", () => {
 const CONTRACTS = [
   { label: "Studio 0.51.0 file, contract 5.2.0", file: "studio-openapi-0.51.0.json", contractVersion: "5.2.0", changes: true },
   { label: "Studio 0.69.0 file, contract 6.2.0", file: "studio-openapi-0.69.0.json", contractVersion: "6.2.0", changes: false },
+  { label: "Studio 0.73.1 file, contract 7.1.0", file: "studio-openapi-0.73.1.json", contractVersion: "7.1.0", changes: false },
+  { label: "Studio 0.80.0 file, contract 7.7.0", file: "studio-openapi-0.80.0.json", contractVersion: "7.7.0", changes: false },
 ];
 
 describe.each(CONTRACTS)("every operation the client calls, against the $label", ({ file, contractVersion, changes }) => {
