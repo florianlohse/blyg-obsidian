@@ -8,6 +8,13 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ## [Unreleased]
 
+### Fixes
+
+- The Daily's date no longer breaks inside a word on a phone: the controls move to a second line when the date would be squeezed.
+- The Daily menu's Settings entry asks again for this plugin's tab when the settings window opened on its main screen.
+- A long status message in the Feed (such as a dismissed or refused mention) wraps on its own line instead of being cut off.
+- The passage destination picker wraps long folder paths, and the “Start a new thread” button wraps its label and hint inside the button.
+
 ### AI-generated blocks (experimental, off until switched on)
 
 - Mark text you generated elsewhere as AI-generated: “Mark selection as AI-generated…”, “Paste as AI-generated…”, “Change model of AI-generated block…” and “Remove AI-generated mark” (also in the editor menu), with a model picker fed by a list you choose in the settings. The note holds Blygger Studio's own grammar, `[TK]impyrt <model>=…[/TK]`. Nothing is sent to any AI model.

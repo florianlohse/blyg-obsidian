@@ -28,6 +28,7 @@ import { History } from "./history";
 import { ChangeNotes, type NoteDeps } from "./changeNotes";
 import { autoDue, keyUsable } from "./autoWrite";
 import { createDigestRefresh, type DigestReader } from "../app/readerRefresh";
+import { openPluginSettings } from "../app/pluginSettings";
 import { noteDigestRead } from "../app/sessionList";
 import { sessionSync } from "../ui/readerStart";
 import { SyncedDigest, type SyncFs } from "./sync/store";
@@ -219,12 +220,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       ...(deps.set && deps.storyRules ? { storyRules: deps.storyRules, setStoryRules: (r: "v1" | "v2") => deps.set?.({ storyRules: r }) } : {}),
       report: (page) => showReport(page),
       ...(llm ? { showSent: () => showSent(), monthCost: () => sync.monthCost(Date.now()) } : {}),
-      settings: () => {
-        // Obsidian's own settings window, on this plugin's tab (an internal handle: when it is absent nothing happens).
-        const setting = (plugin.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
-        setting?.open();
-        setting?.openTabById(plugin.manifest.id);
-      },
+      settings: () => openPluginSettings(plugin.app, plugin.manifest.id), // Obsidian's own settings window, on this plugin's tab (app/pluginSettings.ts)
     },
     syncLines: async (id) => (await sync.refresh().catch(() => undefined), syncLines(sync.info(id), id)),
     // The Daily re-reads the synced files when the app comes to the front and on the vault's "raw" event (both below). While the Daily is open, a fallback every 30 s while it is visible

@@ -550,6 +550,8 @@
 .blyg-reader-header.is-busy .blyg-reader-refresh .blyg-reader-icon svg { animation: blyg-spin 0.9s linear infinite; }
 .blyg-reader-statusrow .blyg-reader-status { grid-column: 1; grid-row: 1; min-width: 0; padding-top: 0; min-height: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .blyg-reader-statusrow .blyg-reader-status.is-busy::before { display: none; }
+/* #208: a long status message (mention dismissed, a refusal) is whole: it takes the full width under the row and wraps. */
+.blyg-reader-statusrow .blyg-reader-status.is-long { grid-column: 1 / -1; grid-row: 2; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .blyg-reader-statusrow .blyg-reader-status:empty { display: block; }
 .blyg-reader-statusrow .blyg-reader-status:empty:not(.is-busy)::before { content: "Not checked yet"; color: var(--text-faint); }
 .blyg-reader-statusrow .blyg-reader-version { grid-column: 3; grid-row: 1; justify-self: end; margin-left: 0; }
@@ -1016,6 +1018,10 @@ button.blyg-daily-link:focus-visible { outline: 2px solid var(--text-accent); ou
 .blyg-story .blyg-daily-member.blyg-is-new .blyg-daily-who { color: var(--text-accent); }
 /* DG11: the Digest's bar puts its toggle in the same place as the feed's header (the top of the first row, not the middle of a two-line title), whatever the title wraps to. */
 .blyg-daily-barrow { align-items: flex-start; }
+/* #427: the date never breaks inside a word. The title keeps a floor of 11em; when the controls would squeeze it below that (a phone), the row wraps and the controls sit on a second line. */
+.blyg-daily-barrow { flex-wrap: wrap; row-gap: var(--size-2-2); }
+.blyg-daily-bartitle { flex: 1 1 11em; min-width: min(100%, 11em); }
+.blyg-daily-bartitle .blyg-daily-date, .blyg-daily-bartitle .blyg-daily-kicker { overflow-wrap: normal; word-break: normal; hyphens: none; }
 /* the first row starts as far from the top as the feed header's first row (its padding is --size-4-2; the masthead's own 4px rule is part of it) */
 .blyg-daily-bar { padding-top: calc(var(--size-4-2) - 4px); }
 /* D: the menu icon, the Refresh icon and the Feed | Digest toggle are ONE line: the same height (the taller of the input height and the icon size, which differ on a phone), the same top, content centred in it. */
@@ -1135,14 +1141,15 @@ body button.blyg-menurow[disabled] { opacity: 0.6; cursor: default; }
 .blyg-passage-list { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
 .blyg-passage-group { padding: var(--size-4-2) 0 var(--size-2-1); color: var(--text-faint); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; font-weight: var(--font-bold); }
 .blyg-passage-row { display: flex; flex-direction: column; align-items: flex-start; gap: 0; height: auto; min-height: 52px; padding: var(--size-4-1) var(--size-4-2); text-align: left; background: transparent; border: 0; border-top: 1px solid var(--background-modifier-border); border-radius: 0; box-shadow: none; }
+.blyg-passage-row { min-width: 0; width: 100%; white-space: normal; text-align: left; } /* #204 */
 .blyg-passage-row.is-selected { background: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-primary)); }
 .blyg-passage-name { color: var(--text-normal); overflow-wrap: anywhere; }
-.blyg-passage-where { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.blyg-passage-where { color: var(--text-muted); font-size: var(--font-ui-smaller); max-width: 100%; overflow-wrap: anywhere; word-break: break-word; } /* #204: a long nested folder path wraps, never sideways */
 .blyg-passage-heading { padding-left: calc(var(--size-4-2) + var(--blyg-indent, 0) * var(--size-4-4)); }
 .blyg-passage-end .blyg-passage-name { font-style: italic; }
 .blyg-passage-actions { display: flex; flex-direction: column; gap: var(--size-4-2); }
-.blyg-passage-actions button { height: 44px; }
-.blyg-passage-hint { opacity: 0.8; font-weight: normal; font-size: var(--font-ui-smaller); }
+.blyg-passage-actions button { height: auto; min-height: 44px; padding-block: var(--size-4-2); white-space: normal; line-height: 1.3; text-align: center; } /* #205: a label with its hint wraps inside the button instead of overflowing a fixed height */
+.blyg-passage-hint { display: block; opacity: 0.8; font-weight: normal; font-size: var(--font-ui-smaller); }
 .blyg-passage-modal .blyg-passage-back { align-self: flex-start; background: transparent; box-shadow: none; padding: 0 var(--size-4-2); height: 32px; border-radius: var(--radius-s); color: var(--text-accent); }
 .blyg-passage-empty { padding: var(--size-4-4) 0; color: var(--text-muted); }
 .blyg-passage-toast-open { margin-left: var(--size-4-2); }

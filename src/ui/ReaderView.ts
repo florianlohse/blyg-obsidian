@@ -302,7 +302,7 @@ export class BlygReaderView extends ItemView {
 
   private setStatus(text: string): void {
     this.status = text;
-    this.statusEl?.setText(text);
+    this.statusEl?.setText(text); this.statusEl?.toggleClass("is-long", text.length > 44); // #208: a long message (a dismissal, a refusal) wraps on a line of its own instead of being cut
     this.statusEl?.toggleClass("is-quiet", this.shown !== null && text === this.afterReadText());
   }
 
