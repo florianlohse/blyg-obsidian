@@ -14,6 +14,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 - The Daily menu's Settings entry asks again for this plugin's tab when the settings window opened on its main screen.
 - A long status message in the Feed (such as a dismissed or refused mention) wraps on its own line instead of being cut off.
 - The passage destination picker wraps long folder paths, and the “Start a new thread” button wraps its label and hint inside the button.
+- AI-generated blocks: marking or pasting a list (or a heading, quote or table) as AI-generated now puts the opener on a line of its own, so the first bullet is a real bullet and all bullets line up. A block marked earlier keeps its look: press Enter right after the `=` of its opener.
 
 ### AI-generated blocks (experimental, off until switched on)
 

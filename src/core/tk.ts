@@ -134,10 +134,16 @@ const modelPart = (model: string | null | undefined): string => (model ? ` ${mod
 /** The opener of an imported scope: `[TK]impyrt <model>=`, or `[TK]impyrt=` with no model. */
 export const impyrtOpener = (model: string | null | undefined): string => `${OPEN}impyrt${modelPart(model)}=`;
 
-/** `[TK]impyrt <model>=text[/TK]`, or `[TK]impyrt=text[/TK]` with no model. */
-export function wrapImpyrt(text: string, model: string | null | undefined): string {
-  return `${impyrtOpener(model)}${text}${CLOSE}`;
+/** `[TK]impyrt <model>=text[/TK]`, or `[TK]impyrt=text[/TK]` with no model. `atLineStart`: the scope begins a line, so text that starts with a markdown block goes on a line of its own (see `startsBlock`). */
+export function wrapImpyrt(text: string, model: string | null | undefined, atLineStart = false): string {
+  return `${impyrtOpener(model)}${atLineStart && startsBlock(text) ? "\n" : ""}${text}${CLOSE}`;
 }
+
+/**
+ * Text whose first line is a markdown block (list item, heading, quote, fence, table): behind the opener on the same line it would be plain text (a literal "- " as
+ * the first bullet, and a list that starts one line late), so `wrapImpyrt` starts such text on a line of its own when the scope begins a line. Studio takes the output as written; the newline is part of it.
+ */
+export const startsBlock = (text: string): boolean => /^(?:[-*+][ \t]|\d{1,9}[.)][ \t]|#{1,6}[ \t]|>|```|~~~|\|)/.test(text);
 
 /**
  * Wrap a selection as an imported scope. A selection that holds scopes keeps them whole and wraps each stretch around them on its own; whitespace between
@@ -152,7 +158,9 @@ export function markImportedAround(text: string, start: number, end: number, mod
     const part = text.slice(a, b);
     const lead = part.length - part.trimStart().length;
     const body = part.trim();
-    return body ? `${part.slice(0, lead)}${wrapImpyrt(body, model)}${part.slice(lead + body.length)}` : part;
+    const lineStart = text.lastIndexOf("\n", a + lead - 1) + 1;
+    const atLineStart = text.slice(lineStart, a + lead).trim() === "";
+    return body ? `${part.slice(0, lead)}${wrapImpyrt(body, model, atLineStart)}${part.slice(lead + body.length)}` : part;
   };
   for (const scope of inside) {
     if (scope.start > at) out += wrap(at, scope.start);
@@ -195,9 +203,9 @@ export function isValidModelToken(s: string): boolean {
 
 /**
  * Where and what to insert for "Paste as AI-generated": on a line that is empty (or only spaces) the scope becomes a paragraph of its own, with a blank line
- * before and after as needed, so it is a block; anywhere else it replaces the selection and stays inline. `from`/`to` are offsets of the range to replace.
+ * before and after as needed, so it is a block (`wrappedBlock`, the variant for the start of a line, defaults to `wrapped`); anywhere else it replaces the selection and stays inline. `from`/`to` are offsets of the range to replace.
  */
-export function pasteInsertion(doc: string, from: number, to: number, wrapped: string): { from: number; to: number; insert: string } {
+export function pasteInsertion(doc: string, from: number, to: number, wrapped: string, wrappedBlock = wrapped): { from: number; to: number; insert: string } {
   const lineStart = from === 0 ? 0 : doc.lastIndexOf("\n", from - 1) + 1;
   const nl = doc.indexOf("\n", to);
   const lineEnd = nl === -1 ? doc.length : nl;
@@ -213,7 +221,7 @@ export function pasteInsertion(doc: string, from: number, to: number, wrapped: s
     const nextEnd = doc.indexOf("\n", lineEnd + 1);
     if (doc.slice(lineEnd + 1, nextEnd === -1 ? doc.length : nextEnd).trim() !== "") trail = "\n";
   }
-  return { from: lineStart, to: lineEnd, insert: `${lead}${wrapped}${trail}` };
+  return { from: lineStart, to: lineEnd, insert: `${lead}${wrappedBlock}${trail}` };
 }
 
 /** Every scope replaced by its output (the text Studio publishes, `stripToOutput` upstream): a scope with no output leaves nothing. */

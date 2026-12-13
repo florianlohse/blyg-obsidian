@@ -73,7 +73,7 @@ export function registerTk(plugin: Plugin, deps: TkEntryDeps): void {
     const doc = editor.getValue();
     const test = parseScopes(wrapped);
     if (test.errors.length > 0 || test.scopes.length !== 1 || test.scopes[0]?.end !== wrapped.length) return void new Notice(TK_MESSAGES.grammar, 8000);
-    const ins = pasteInsertion(doc, toOffset(editor, editor.getCursor("from")), toOffset(editor, editor.getCursor("to")), wrapped);
+    const ins = pasteInsertion(doc, toOffset(editor, editor.getCursor("from")), toOffset(editor, editor.getCursor("to")), wrapped, wrapImpyrt(body, picked.model, true));
     replaceRange(editor, ins.from, ins.to, ins.insert);
   };
 
