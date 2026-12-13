@@ -22,6 +22,7 @@ Test layers, the parity suite and the UI scenarios: `docs/TESTING.md`. Architect
 - **The local note changes only after the remote write succeeded.**
 - **Protocol promises are permanent.** A published id is served forever, versions only go up, withdrawal is an end cap, never a delete. Test against a preview channel or a throwaway Studio, never with throwaway items on a live blyg.
 - **Borrowed code keeps its licence notice** in the file header.
+- **Commit identities are never a bare `<name>@users.noreply.github.com`.** GitHub reads that as the account called `<name>` (a workflow once committed as `release@…` and a stranger's account became the repository's contributor). Use `github-actions[bot]` with `41898282+github-actions[bot]@users.noreply.github.com`, or an address with the numeric id in front. `tests/invariants/commit-identity.test.ts` fails on any other identity in workflows, scripts or the history.
 
 ### Rule to enforcer
 
