@@ -1018,9 +1018,11 @@ button.blyg-daily-link:focus-visible { outline: 2px solid var(--text-accent); ou
 .blyg-story .blyg-daily-member.blyg-is-new .blyg-daily-who { color: var(--text-accent); }
 /* DG11: the Digest's bar puts its toggle in the same place as the feed's header (the top of the first row, not the middle of a two-line title), whatever the title wraps to. */
 .blyg-daily-barrow { align-items: flex-start; }
-/* #427: the date never breaks inside a word. The title may shrink to its longest word and no further; on a phone the date is a little smaller so the longest word fits beside the controls, which stay on ONE line (DG11). */
-.blyg-daily-bartitle { flex: 1 1 0; min-width: min-content; }
-.blyg-daily-bartitle .blyg-daily-date, .blyg-daily-bartitle .blyg-daily-kicker { overflow-wrap: normal; word-break: normal; hyphens: none; }
+/* #427: the date never breaks inside a word. The title may shrink to its longest word and no further; on a phone the date is a little smaller so the longest word fits beside the controls, which stay on ONE line (DG11). Below 341 px the bar has no room for both, so the DG11 one-line rule keeps priority there. */
+@media (min-width: 341px) {
+  .blyg-daily-bartitle { flex: 1 1 0; min-width: min-content; }
+  .blyg-daily-bartitle .blyg-daily-date, .blyg-daily-bartitle .blyg-daily-kicker { overflow-wrap: normal; word-break: normal; hyphens: none; }
+}
 @media (max-width: 480px) { .blyg-daily-masthead h1.blyg-daily-date { font-size: calc(var(--font-text-size, 16px) * 1.1); } }
 /* the first row starts as far from the top as the feed header's first row (its padding is --size-4-2; the masthead's own 4px rule is part of it) */
 .blyg-daily-bar { padding-top: calc(var(--size-4-2) - 4px); }

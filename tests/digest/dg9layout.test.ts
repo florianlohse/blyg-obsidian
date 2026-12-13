@@ -32,7 +32,7 @@ describe("DG9: one slot for the toggle, one header for the open post", () => {
     for (const label of ["Sort & filter", "Sources", "Settings"]) expect(menu).toContain(`label: "${label}"`);
   });
   it("#427: the Daily's date never breaks inside a word: the title keeps its longest word and the controls stay on one line", () => {
-    expect(css).toMatch(/\.blyg-daily-bartitle \{ flex: 1 1 0; min-width: min-content/);
+    expect(css).toMatch(/@media \(min-width: 341px\) \{\s*\.blyg-daily-bartitle \{ flex: 1 1 0; min-width: min-content/);
     expect(css).toMatch(/\.blyg-daily-bartitle \.blyg-daily-date[^{]*\{[^}]*overflow-wrap: normal/);
     expect(css).not.toMatch(/\.blyg-daily-barrow \{ flex-wrap: wrap/);
   });
