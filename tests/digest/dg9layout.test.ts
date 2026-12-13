@@ -31,6 +31,15 @@ describe("DG9: one slot for the toggle, one header for the open post", () => {
     const menu = readFileSync("src/ui/readerMenu.ts", "utf8");
     for (const label of ["Sort & filter", "Sources", "Settings"]) expect(menu).toContain(`label: "${label}"`);
   });
+  it("#427: the Daily's date never breaks inside a word: the title keeps its longest word and the controls stay on one line", () => {
+    expect(css).toMatch(/@media \(min-width: 341px\) \{\s*\.blyg-daily-bartitle \{ flex: 1 1 0; min-width: min-content/);
+    expect(css).toMatch(/\.blyg-daily-bartitle \.blyg-daily-date[^{]*\{[^}]*overflow-wrap: normal/);
+    expect(css).not.toMatch(/\.blyg-daily-barrow \{ flex-wrap: wrap/);
+  });
+  it("#208: a long status message wraps on its own line", () => {
+    expect(css).toMatch(/\.blyg-reader-status\.is-long \{[^}]*white-space: normal/);
+    expect(readFileSync("src/ui/ReaderView.ts", "utf8")).toContain('toggleClass("is-long"');
+  });
   it("the step counter gives way (an ellipsis on the list's name, never on the numbers), Reply and the steps do not move", () => {
     expect(rule(".blyg-reader-stepcount .blyg-reader-steptitle")).toMatch(/min-width: 0/);
     expect(rule(".blyg-reader-stepcount .blyg-reader-steptitle")).toMatch(/text-overflow: ellipsis/);

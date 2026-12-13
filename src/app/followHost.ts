@@ -4,6 +4,7 @@ import { normalizePath, type App } from "obsidian";
 import { openSubscriptions } from "../ui/SubscriptionsModal";
 import type { FollowHost } from "../ui/readerFollow";
 import type { ConnectionReport } from "../github/connection";
+import { openPluginSettings } from "./pluginSettings";
 import { followBlyg, followText } from "./followFlow";
 import type { ReaderStudio } from "./readerService";
 import { followedCacheOf, parseFollowedCache, type FollowedStore } from "./followedList";
@@ -39,12 +40,7 @@ export function createFollowHost(deps: { app: App; build: () => ReaderStudio; ma
   const store = followedStore(deps);
   return {
     ...(deps.check ? { checkConnection: deps.check } : {}),
-    openSettings: () => {
-      // Obsidian's own settings window, on this plugin's tab (an internal handle: when it is absent nothing happens, the entry is then not offered).
-      const setting = (deps.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
-      setting?.open();
-      setting?.openTabById(deps.manifest.id);
-    },
+    openSettings: () => openPluginSettings(deps.app, deps.manifest.id), // Obsidian's own settings window, on this plugin's tab
     openFollowed: (prefill) => openSubscriptions(deps.app, { build: deps.build, store, ...(prefill !== undefined ? { prefill } : {}) }),
     subscriptionOf: async (origin, remoteId) => {
       const built = deps.build();
