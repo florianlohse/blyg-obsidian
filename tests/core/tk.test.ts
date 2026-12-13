@@ -8,6 +8,7 @@ import {
   markSelection,
   parseScopes,
   pasteInsertion,
+  stripScopes,
   scopeAt,
   scopesWithin,
   setImpyrtModel,
@@ -203,6 +204,30 @@ describe("markImportedAround", () => {
     expect(out).toBe("x [TK]impyrt=inner[/TK] [TK]impyrt=tail[/TK]");
   });
 
+  it("text that starts with a list item at the start of a line begins on a line of its own, so the first bullet is a real bullet", () => {
+    const text = "Intro.\n\n- one\n- two\n- three\n\nOutro.";
+    const [s, e] = sel(text, "- one", "three");
+    const out = markImportedAround(text, s, e, "gpt-6");
+    expect(out).toBe("Intro.\n\n[TK]impyrt gpt-6=\n- one\n- two\n- three[/TK]\n\nOutro.");
+    const scope = parseScopes(out).scopes[0];
+    expect(scope?.output).toBe("\n- one\n- two\n- three");
+    expect(scope?.block).toBe(true);
+    expect(stripScopes(out)).toBe(text.replace("- one", "\n- one"));
+  });
+
+  it("a list marker in the middle of a line stays where it is", () => {
+    const text = "see - one";
+    expect(markImportedAround(text, 4, text.length, null)).toBe("see [TK]impyrt=- one[/TK]");
+  });
+
+  it("wrapImpyrt breaks the line only for a markdown block at the start of a line", () => {
+    expect(wrapImpyrt("- a\n- b", "m", true)).toBe("[TK]impyrt m=\n- a\n- b[/TK]");
+    expect(wrapImpyrt("1. a", null, true)).toBe("[TK]impyrt=\n1. a[/TK]");
+    expect(wrapImpyrt("# Title", null, true)).toBe("[TK]impyrt=\n# Title[/TK]");
+    expect(wrapImpyrt("- a", "m")).toBe("[TK]impyrt m=- a[/TK]");
+    expect(wrapImpyrt("plain -dash", "m", true)).toBe("[TK]impyrt m=plain -dash[/TK]");
+  });
+
   it("an all-whitespace selection changes nothing", () => {
     expect(markImportedAround("a   b", 1, 4, null)).toBe("a   b");
   });
@@ -314,6 +339,15 @@ describe("pasteInsertion", () => {
     const p = pasteInsertion(doc, from, to, w);
     return doc.slice(0, p.from) + p.insert + doc.slice(p.to);
   };
+
+  it("on an empty line a pasted list uses the line-start variant; mid-line the plain one", () => {
+    const plain = wrapImpyrt("- a\n- b", "m");
+    const block = wrapImpyrt("- a\n- b", "m", true);
+    const onEmpty = pasteInsertion("A\n\nB", 2, 2, plain, block);
+    expect(onEmpty.insert).toBe(`\n${block}\n`);
+    expect(block).toContain("=\n- a");
+    expect(pasteInsertion("A x", 2, 2, plain, block).insert).toBe(plain);
+  });
 
   it("on an empty line between paragraphs becomes its own paragraph", () => {
     const doc = "A\n\nB";
