@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Why this exists: GitHub reads `<name>@users.noreply.github.com` as the account `<name>`.
- * A workflow that committed as `release@users.noreply.github.com` credited every release commit to an
+ * A workflow that committed as a bare `release` noreply address credited every release commit to an
  * unrelated stranger account and listed it as a contributor. A bot or script identity must carry the
  * numeric id (`<id>+<login>@users.noreply.github.com`, e.g. the github-actions[bot] one), never a bare name.
  * Assembled from parts so this file does not contain the pattern it forbids.
