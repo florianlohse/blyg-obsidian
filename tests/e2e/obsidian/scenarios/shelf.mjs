@@ -157,8 +157,7 @@ await runScenario({ data }, async (s) => {
   // ---- back to the feed, the Saved view: one read, no write, an older post the feed did not load, in the shelf's order
   await pg.click(".blyg-reader-header .blyg-reader-back");
   await pg.waitForSelector(".blyg-reader-card", { timeout: 15000 });
-  await pg.click(".blyg-reader-menubtn"); // (DG19: Sort & filter is a row of the header's menu)
-  await pg.click(".blyg-reader-filterbtn");
+  await pg.click(".blyg-reader-menubtn"); // (#450: the menu shows the sort and filter controls directly)
   await pg.waitForSelector(".blyg-reader-chip", { timeout: 10000 });
   const reads0 = state.savedLists.length;
   const puts0 = state.puts.length;

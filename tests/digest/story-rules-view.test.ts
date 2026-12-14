@@ -104,7 +104,7 @@ async function mount(d: Awaited<ReturnType<typeof written>>["d"], list: ReadingP
   let got: PageFacts | null = null;
   const voice = async () => withEditor(d.llm, editorIdFor(await d.editions.current()));
   const host: DigestHost = {
-    menu: { time: () => "07:00", pickTime: () => undefined, autoWrite: () => null, setAutoWrite: () => undefined, report: (f) => void (got = f), storyRules: () => rules, setStoryRules: (r) => void (rules = r) },
+    menu: { time: () => "07:00", pickTime: () => undefined, report: (f) => void (got = f), storyRules: () => rules },
     watchSync: () => () => undefined,
     loadList: () => Promise.resolve({ posts: list, mentions: [], savedAt: T0 }),
     history: () => Promise.resolve({ editions: past, capped: false }),
@@ -135,7 +135,10 @@ async function mount(d: Awaited<ReturnType<typeof written>>["d"], list: ReadingP
   return {
     root: internals.contentEl,
     toggle: async () => {
-      internals.contentEl.all().find((e) => e.cls.has("blyg-menu-story-rules"))?.click();
+      // (#449: the menu has no Story grouping row any more; the stored choice is flipped as a synced setting would be, and the page is made again as the row used to)
+      rules = rules === "v2" ? "v1" : "v2";
+      if (internals.viewing !== null) internals.render(internals.modelNow);
+      await (view as unknown as { redrawSynced(): Promise<void> }).redrawSynced();
       await settled();
     },
     facts: () => {

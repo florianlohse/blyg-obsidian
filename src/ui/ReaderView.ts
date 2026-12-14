@@ -5,7 +5,7 @@
 // Layout: a header that never scrolls away (tabs and controls, or for a post two rows: the way out and its small print, then the read mark, Reply and Previous / Next; and a status line only when something happened) above a
 // body that scrolls by itself. Read state changes at once, in place, and is put back if the Studio refuses.
 import { styleButton, type ButtonOpts } from "./readerButton";
-import { drawMenuButton, drawMenuPanel, sortValue, type FeedMenu } from "./readerMenu";
+import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu";
 import { ItemView, sanitizeHTMLToDom, setIcon, type WorkspaceLeaf } from "obsidian";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import { quickPost } from "./quickMenu";
@@ -140,7 +140,6 @@ export class BlygReaderView extends ItemView {
   private lastMentionsAt = 0;
   private readonly menu = { open: false }; // whether the header's menu is unfolded (kept over redraws)
   /** Whether the sort and filter choices are open (they start closed, so the header stays slim). */
-  private filtersOpen = false;
   private status = "";
   /** How many things are loading right now: the refresh button and the status line show a spinner while it is above zero. */
   private busyCount = 0;
@@ -788,7 +787,7 @@ export class BlygReaderView extends ItemView {
     }
     row.createDiv({ cls: "blyg-reader-spacer" });
     const canFilter = this.tab === "stream" && this.data !== null && this.data.posts.length > 0;
-    const menu: FeedMenu = { state: this.menu, repaint: () => this.drawHeader(), sort: canFilter ? { value: sortValue(activeFilters(this.filter), SORT_LABELS[this.filter.sort]), run: () => void (this.filtersOpen = !this.filtersOpen) } : null, sources: () => this.host.openFollowed(), ...(this.host.openSettings ? { settings: () => this.host.openSettings?.() } : {}) };
+    const menu: FeedMenu = { state: this.menu, repaint: () => this.drawHeader(), controls: canFilter ? (panel) => this.drawFilters(panel) : null, sources: () => this.host.openFollowed(), ...(this.host.openSettings ? { settings: () => this.host.openSettings?.("Reader") } : {}) };
     // The right end of the first row is the same in the feed and in the Daily (ui/DigestBar.ts): menu, Refresh, then the Feed | Digest toggle. Nothing else is drawn after the toggle: it keeps one fixed slot.
     drawMenuButton(row, menu);
     const refresh = this.button(row, "Refresh", () => void this.checkForNew(true), { cls: "blyg-reader-refresh", title: "Look for new posts" });
@@ -800,10 +799,11 @@ export class BlygReaderView extends ItemView {
     const bar = h.createDiv({ cls: "blyg-reader-statusrow" });
     this.statusEl = bar.createDiv({ cls: "blyg-reader-status", text: this.status });
     drawFollowedButton(bar, this.host.version);
-    drawMenuPanel(h, menu);
-    if (!canFilter || !this.filtersOpen || !this.data) return;
-
-    // Two rows: the three choices side by side, then the two switches as chips and "Clear" at the end.
+    drawMenuPanel(h, menu); // #450: the sort and filter controls are the first thing in the unfolded menu; the hamburger folds all of it, the choices stay
+  }
+  /** The sort and filter controls, drawn straight into the unfolded menu (#450): two rows, the three choices side by side, then the switches as chips and "Clear". */
+  private drawFilters(h: HTMLElement): void {
+    if (!this.data) return;
     const controls = h.createDiv({ cls: "blyg-reader-controls" });
     const select = (label: string, options: Array<[string, string]>, value: string, set: (v: string) => void, isSet: boolean, after: () => void = () => this.drawBody()): void => {
       // A choice that differs from the start value is drawn in the accent colour, like an active chip; the others stay grey.
@@ -829,7 +829,7 @@ export class BlygReaderView extends ItemView {
       const b = this.button(chips, text, () => {
         set(!on);
         this.saveFilter();
-            this.drawHeader();
+        this.drawHeader();
         this.drawBody();
       }, { active: on, cls: "blyg-reader-chip", title });
       b.setAttr("aria-pressed", String(on));

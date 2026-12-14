@@ -14,6 +14,10 @@ describe("newItemText without a template", () => {
     expect(ok(newItemText({ kind: "thread", template: null, body: "" }))).toBe(NEW_THREAD_TEXT);
     expect(ok(newItemText({ kind: "thread", template: null, body: "![[X]]\n\n" }))).toBe(`${NEW_THREAD_TEXT}![[X]]\n\n`);
   });
+  it("a template that is only properties: the command's text follows the closing line, no blank line of our own (#451)", () => {
+    expect(ok(newItemText({ kind: "fragment", template: "---\ntags: [idea]\n---\n", body: "Moved.\n" }))).toBe("---\ntags: [idea]\n---\nMoved.\n");
+    expect(ok(newItemText({ kind: "fragment", template: "---\ntags: [idea]\n---\nIntro\n", body: "Moved.\n" }))).toBe("---\ntags: [idea]\n---\nIntro\n\nMoved.\n");
+  });
   it("treats a blank template as none", () => {
     expect(ok(newItemText({ kind: "thread", template: " \n", body: "" }))).toBe(NEW_THREAD_TEXT);
   });
