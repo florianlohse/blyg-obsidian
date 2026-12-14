@@ -33,4 +33,18 @@ describe("openPluginSettings (#192)", () => {
   it("does nothing without Obsidian's settings handle", () => {
     expect(() => openPluginSettings({} as never, "blyg", () => undefined)).not.toThrow();
   });
+  it("scrolls the tab to a named section once it shows, and again on the retries (#449, #450)", () => {
+    const scrolled: string[] = [];
+    const head = (text: string) => ({ textContent: ` ${text} `, scrollIntoView: () => void scrolled.push(text) });
+    const tab = { id: "blyg", containerEl: { querySelectorAll: () => [head("Studio"), head("Daily"), head("Reader")] } };
+    const setting = { activeTab: null as unknown, open: () => undefined, openTabById: () => void (setting.activeTab = tab) };
+    const timers: Array<() => void> = [];
+    openPluginSettings({ setting } as never, "blyg", (fn) => void timers.push(fn), "Daily");
+    timers.forEach((t) => t());
+    expect(scrolled).toEqual(["Daily", "Daily", "Daily"]);
+  });
+  it("a section that is not found leaves the tab where it opened", () => {
+    const setting = { activeTab: null as unknown, open: () => undefined, openTabById: () => void (setting.activeTab = { id: "blyg", containerEl: { querySelectorAll: () => [] } }) };
+    expect(() => openPluginSettings({ setting } as never, "blyg", () => undefined, "Nope")).not.toThrow();
+  });
 });

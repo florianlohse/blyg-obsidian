@@ -13,6 +13,7 @@ import { authorOf, authorsLine, keywordsOf } from "../digest/storyMeta";
 import { editionLabel, mastheadDate } from "../digest/window";
 import { kickerOf } from "../digest/kicker";
 import { earned, explicitGroups, projectPast } from "../digest/storyRules";
+import { isReplyToMine } from "./readerFeed";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import type { Coverage } from "../digest/editionPosts";
@@ -68,7 +69,7 @@ export interface DigestHost {
   coverage?(): Promise<Coverage | null>;
   /** Note the versions of the posts just read (which version this device has seen, and when it first saw it: src/digest/versionMap.ts) and answer with the lookup that dates corrections. Absent: corrections follow the reader alone. */
   versions?(posts: readonly ReadingPost[]): Promise<(id: string) => SeenVersion | undefined>;
-  /** The hamburger menu (ui/digestMenu.ts): Digest time, Write automatically, Show what the digest sent, Settings and the month's billing line. Absent: an empty menu. */
+  /** The hamburger menu (ui/digestMenu.ts): Digest time, Show what the digest sent, Copy a report, Advanced reader settings and the month's billing line. Absent: an empty menu. */
   menu?: DigestMenu;
   /** The saved past editions, newest first (src/digest/history.ts). Absent: no history. */
   history?(): Promise<{ editions: PastEdition[]; capped: boolean }>;
@@ -87,6 +88,8 @@ export interface DigestHost {
   markRead?(post: ReadingPost): Promise<{ ok: boolean; message?: string }>;
   /** Reply to a post by the reader's own path (a new reply thread). Absent: the quick menu has no Reply. */
   replyTo?(post: ReadingPost): Promise<void>;
+  /** The ids of the owner's own items: a post that answers one of them carries the Feed's "reply to you" look (#423). Absent: no mark. */
+  ownIds?(): Promise<ReadonlySet<string>>;
   /** The shelf (SH1): the quick menu's "Save for later" / "Remove from saved". Absent: no such entry. */
   shelf?: ShelfFacade;
   /** Mark one post unread again by the reader's own path (same permission). Absent: the read symbol only marks. */
@@ -167,6 +170,8 @@ export class BlygDailyView extends ItemView {
   private list: { posts: ReadingPost[]; mentions: InboundMention[] } | null = null;
   private shown: Set<string> | null = null;
   private added = new Set<string>();
+  /** The owner's own item ids (#423), read once the Daily is open; a post that answers one of them is marked like the Feed's. */
+  private mineIds: ReadonlySet<string> = new Set();
   /** Reading the list or a Refresh is going: the Refresh buttons show it and ignore a second tap. `runs` replaces a Refresh that a newer open has overtaken. */
   private working = false;
   private runs = 0;
@@ -226,6 +231,8 @@ export class BlygDailyView extends ItemView {
       this.host.shelf.reset(); // a Daily opening reads the shelf once (SH1)
       void this.host.shelf.opening().then(() => this.savedPainters.forEach((f) => f()));
     }
+    // The owner's own item ids (one list request at most once a session, the reader's own): when they arrive, the page is drawn again with the replies to you marked (#423).
+    void this.host.ownIds?.().then((ids) => { if (ids.size > 0) { this.mineIds = ids; void this.redrawSynced(); } }, () => undefined);
     await this.refresh();
   }
   override async onClose(): Promise<void> {
@@ -613,7 +620,7 @@ export class BlygDailyView extends ItemView {
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
     const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined, this.written.some((w) => w !== null)), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), restyle: () => (this.viewing !== null && this.render(model), void this.redrawSynced()), page: () => this.pageFacts() });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts() });
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));
@@ -749,6 +756,7 @@ export class BlygDailyView extends ItemView {
     const row = into.createDiv({ cls: `blyg-daily-row blyg-story-mixed${this.added.has(p.remoteId) ? " blyg-is-new" : ""}` });
     const main = row.createDiv({ cls: "blyg-story-main" });
     if (this.added.has(p.remoteId)) main.createSpan({ cls: "blyg-story-updated blyg-story-newtag", text: "new" });
+    this.toYou(row, p, main);
     const text = contentLine(p, line);
     const lineBtn = main.createEl("button", { cls: "blyg-daily-link blyg-story-who blyg-story-line", text: text || byLine(p) });
     lineBtn.addEventListener("click", (e) => {
@@ -820,12 +828,20 @@ export class BlygDailyView extends ItemView {
     });
     const saved = line ? topicOf(line, p) : "";
     const preview = saved !== "" ? saved : previewOf(p) || (isImageOnly(p) ? IMAGE_POST : ""); // a post of pictures only is called what it is
+    this.toYou(row, p, main);
     const previewEl = preview ? main.createDiv({ cls: "blyg-daily-preview", text: preview }) : null;
     keepSavedMark(who, p, this.host.shelf, this.savedPainters);
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
     drawImageMark(previewEl ?? main, this.imageCount(p)); // no thumbnail in a group's list either: a small mark
     this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]);
+  }
+
+  /** A post that answers one of the owner's own items looks as it does in the Feed: a green edge and the "reply to you" tag (#423). `tag`: where the tag goes (rows that have a body line). */
+  private toYou(row: HTMLElement, p: ReadingPost, tag?: HTMLElement): void {
+    if (!isReplyToMine(p, this.mineIds)) return;
+    row.addClass("is-reply-to-you");
+    tag?.createSpan({ cls: "blyg-reader-badge is-toyou blyg-daily-toyou", text: "reply to you", attr: { title: "This post answers one of your own items" } });
   }
 
   /** The quick menu (long press or right click) of a post's row; marks go through the same queue as the read symbol. */
@@ -963,6 +979,7 @@ export class BlygDailyView extends ItemView {
         if (!shown) return;
         for (const p of rest.posts) {
           const row = list.createDiv({ cls: "blyg-daily-row blyg-daily-member" });
+          this.toYou(row, p);
           row.createEl("button", { cls: "blyg-daily-link blyg-daily-who", text: p.authorName ?? p.subscriptionTitle }).addEventListener("click", () => this.openEntry(p));
           const preview = previewOf(p);
           if (preview) row.createDiv({ cls: "blyg-daily-preview", text: preview });

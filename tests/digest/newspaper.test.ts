@@ -67,6 +67,12 @@ describe("previews and the grouping note", () => {
     const html = `<blockquote class="blyg-transclusion" data-blyg-id="x"><p>Their words.</p></blockquote><p>My words.</p>`;
     expect(previewOf(post("a", html))).toBe("My words.");
   });
+  it("previews the author's answer, not the quote it opens with, however the quote is marked (#425)", () => {
+    expect(previewOf(post("a", `<blockquote><p>Plain quoted line.</p></blockquote><p>The actual answer.</p>`))).toBe("The actual answer.");
+    const two = `<blockquote><p>First.</p></blockquote><p>Middle.</p><blockquote class="blyg-transclusion" data-blyg-id="x"><p>Second.</p></blockquote><p>Last words.</p>`;
+    expect(previewOf(post("a", two))).toBe("Middle. Last words.");
+    expect(previewOf(post("a", `<blockquote><p>Only a quote.</p></blockquote>`))).toBe("Only a quote.");
+  });
   it("names the numbers the code uses", () => {
     const text = GROUPING_NOTE.join(" ");
     expect(text).toContain(String(FRONT_PAGE_MAX));

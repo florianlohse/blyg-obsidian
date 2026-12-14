@@ -16,7 +16,7 @@ describe("DG9: one slot for the toggle, one header for the open post", () => {
     expect(rule(".blyg-daily-head > .blyg-modeslot")).toMatch(/order: 99/);
     expect(readFileSync("src/ui/readerMode.ts", "utf8")).toMatch(/blyg-modeswitch blyg-modeslot/);
   });
-  it("the first row ends the same way in the feed and the Daily: menu, Refresh, then the toggle (HX1); the menu holds Sort & filter, Sources and Settings", () => {
+  it("the first row ends the same way in the feed and the Daily: menu, Refresh, then the toggle (HX1); the menu holds the sort and filter controls, Sources and Advanced feed settings (#450)", () => {
     const src = readFileSync("src/ui/ReaderView.ts", "utf8");
     const feed = src.slice(src.indexOf("private drawFeedHeader"));
     expect(feed.indexOf("drawMenuButton(row")).toBeLessThan(feed.indexOf('cls: "blyg-reader-refresh"'));
@@ -29,7 +29,7 @@ describe("DG9: one slot for the toggle, one header for the open post", () => {
     expect(css).toMatch(/\.blyg-reader-header button\.blyg-reader-menubtn \{[^}]*width: 44px/);
     expect(css).toMatch(/\.blyg-daily-barrow \{ --blyg-ctl-h: 44px/);
     const menu = readFileSync("src/ui/readerMenu.ts", "utf8");
-    for (const label of ["Sort & filter", "Sources", "Settings"]) expect(menu).toContain(`label: "${label}"`);
+    for (const label of ["Sources", "Advanced feed settings"]) expect(menu).toContain(`label: "${label}"`);
   });
   it("#427: the Daily's date never breaks inside a word: the title keeps its longest word and the controls stay on one line", () => {
     expect(css).toMatch(/@media \(min-width: 341px\) \{\s*\.blyg-daily-bartitle \{ flex: 1 1 0; min-width: min-content/);

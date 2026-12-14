@@ -68,8 +68,10 @@ export function newItemText(opts: { kind: ItemKind; template: string | null; bod
   }
 
   if (body === "") return { ok: true, text: head };
-  // The command's text starts on a line of its own, after a blank line.
-  const gap = head.endsWith("\n\n") || head.endsWith("\r\n\r\n") ? "" : head.endsWith("\n") ? "\n" : "\n\n";
+  // The command's text starts on a line of its own, after a blank line; but not right under a template that is only properties (#451): there the text follows the closing line
+  // directly, so the note does not begin with an empty first line of its own.
+  const propsOnly = extractFrontmatterBlock(head) !== null && /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n$/.test(head);
+  const gap = head.endsWith("\n\n") || head.endsWith("\r\n\r\n") || (propsOnly && head.endsWith("\n")) ? "" : head.endsWith("\n") ? "\n" : "\n\n";
   return { ok: true, text: `${head}${gap}${body}` };
 }
 

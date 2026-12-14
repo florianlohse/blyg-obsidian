@@ -222,7 +222,7 @@ describe("the menu row", () => {
       showFeed: () => Promise.resolve(),
       openPost: () => Promise.resolve(),
       openWeb: () => undefined,
-      menu: { time: () => "07:00", pickTime: () => undefined, autoWrite: () => null, setAutoWrite: () => undefined, report: (f) => void (got = f) },
+      menu: { time: () => "07:00", pickTime: () => undefined, report: (f) => void (got = f) },
     };
     const view = new BlygDailyView({} as never, h);
     await view.onOpen();
