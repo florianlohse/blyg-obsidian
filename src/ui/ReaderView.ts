@@ -4,6 +4,7 @@
 //
 // Layout: a header that never scrolls away (tabs and controls, or for a post two rows: the way out and its small print, then the read mark, Reply and Previous / Next; and a status line only when something happened) above a
 // body that scrolls by itself. Read state changes at once, in place, and is put back if the Studio refuses.
+import { drawChosenNames } from "./chosenNames";
 import { styleButton, type ButtonOpts } from "./readerButton";
 import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu"; import { drawDismissed, type DismissedHost } from "./readerDismissed"; import { drawInResponseTo } from "./readerInResponse";
 import { ItemView, sanitizeHTMLToDom, setIcon, type WorkspaceLeaf } from "obsidian";
@@ -34,7 +35,6 @@ import { ShelfControl, type ShelfHost } from "./readerShelf";
 import { drawSaving } from "./savingLine";
 import { drawHeaderSlots, fetchPending } from "./readerHeaderSlots";
 import { markedMoment } from "./readerMoment";
-
 export const BLYG_READER_VIEW = "blyg-reader";
 
 export interface ReaderData {
@@ -824,7 +824,7 @@ export class BlygReaderView extends ItemView {
       this.saveFilter();
     }, this.filter.source !== null);
     select("Length", (Object.keys(LENGTH_LABELS) as FeedLength[]).map((k): [string, string] => [k, LENGTH_LABELS[k]]), this.filter.length, (v) => { this.filter.length = v as FeedLength; this.saveFilter(); }, this.filter.length !== DEFAULT_FILTER.length);
-    const chips = h.createDiv({ cls: "blyg-reader-chips" });
+    drawChosenNames(controls); const chips = h.createDiv({ cls: "blyg-reader-chips" }); // #212
     const chip = (text: string, on: boolean, title: string, set: (v: boolean) => void): void => {
       const b = this.button(chips, text, () => {
         set(!on);

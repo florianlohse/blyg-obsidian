@@ -1296,3 +1296,9 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-daily-raw .blyg-daily-kicker { color: var(--text-accent); }
 /* #403: the line under "New fragment" / "New thread" that names what a selection will do. Its room is reserved (two lines), so the buttons never move when it fills. */
 .blyg-pane .blyg-pane-selection { min-height: 2.8em; margin-top: var(--size-2-2); color: var(--text-muted); font-size: var(--font-ui-small); line-height: 1.4; overflow-wrap: anywhere; }
+
+/* #211: an unlabelled fence (no language) is usually prose, so its long lines wrap and nothing is cut off on a phone; a fence with a language keeps its
+   indentation and scrolls sideways. The rule keys on the code element's class. */
+.blyg-reader-surface .blyg-reader-body pre code:not([class*="language-"]) { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* #212: the full name of a set filter whose name a closed dropdown would cut (src/ui/chosenNames.ts). */
+.blyg-reader-chosen { margin-top: var(--size-4-1); font-size: var(--font-ui-small); color: var(--text-accent); overflow-wrap: anywhere; }
