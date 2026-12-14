@@ -313,7 +313,7 @@ export class BlygReaderView extends ItemView {
     const walk = o.walk ?? chooseWalk(this.sync, Date.now(), this.data !== null && this.data.partial !== true, o.force === true);
     const held = this.data !== null && this.data.partial !== true ? this.data : null;
     const known = walk === "incremental" && held ? knownOf(held.posts) : null;
-    const withMentions = o.mentions === true || walk === "full" || held === null;
+    const withMentions = o.mentions === true || walk === "full" || held === null || o.force === true; // a tapped Refresh asks what the Daily's does (#422, #447)
     if (!quiet) {
       this.setStatus("Loading…");
       this.busy(+1);
@@ -327,7 +327,7 @@ export class BlygReaderView extends ItemView {
         }
         this.setStatus(`Loading… ${soFar.length} ${soFar.length === 1 ? "post" : "posts"} so far`);
         this.drawHeader();
-      }, { known, mentions: withMentions, force: o.force === true, own: true });
+      }, { known, mentions: withMentions, force: o.force === true, own: true, ownAlways: o.force === true });
       if (got.ok) {
         let posts = got.data.posts;
         if (got.data.incremental && held) {
