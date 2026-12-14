@@ -6,28 +6,30 @@ import type { App } from "obsidian";
 interface SettingHandle {
   open(): void;
   openTabById(id: string): void;
-  activeTab?: { id?: string } | null;
+  activeTab?: { id?: string; containerEl?: HTMLElement } | null;
 }
 
 const RETRY_MS = [120, 450];
 
-/** Scroll the open settings tab to the group whose heading reads `heading` (#450, #449). Nothing happens when no such heading is found. */
-function showHeading(heading: string): void {
-  const doc = activeDocument;
-  for (const el of Array.from(doc.querySelectorAll<HTMLElement>('.vertical-tab-content [class*="heading"], .vertical-tab-content h2, .vertical-tab-content h3, .vertical-tab-content h4'))) {
-    if ((el.textContent ?? "").trim() === heading) return el.scrollIntoView({ block: "start" });
-  }
+/** Scroll the plugin's tab to the section whose heading says `section` (best effort: a heading that is not found leaves the tab where it opened). */
+function scrollToSection(setting: SettingHandle, section: string): void {
+  const root = setting.activeTab?.containerEl;
+  if (!root) return;
+  const heads = Array.from(root.querySelectorAll<HTMLElement>(".setting-item-heading, .setting-group-heading, h1, h2, h3, h4"));
+  heads.find((h) => (h.textContent ?? "").trim() === section)?.scrollIntoView({ block: "start" });
 }
 
-export function openPluginSettings(app: App, id: string, later: (fn: () => void, ms: number) => void = (fn, ms) => void window.setTimeout(fn, ms), heading?: string): void {
+/** `section`: the heading of the tab's section to bring into view (#449, #450: the Daily's and the Feed's menus open their own part of the settings). */
+export function openPluginSettings(app: App, id: string, later: (fn: () => void, ms: number) => void = (fn, ms) => void window.setTimeout(fn, ms), section?: string): void {
   const setting = (app as unknown as { setting?: SettingHandle }).setting;
   if (!setting) return;
   setting.open();
   setting.openTabById(id);
+  if (section) scrollToSection(setting, section);
   for (const ms of RETRY_MS) {
     later(() => {
       if (setting.activeTab?.id !== id) setting.openTabById(id);
+      if (section) scrollToSection(setting, section);
     }, ms);
   }
-  if (heading !== undefined) later(() => showHeading(heading), RETRY_MS[RETRY_MS.length - 1]! + 150);
 }

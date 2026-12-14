@@ -135,9 +135,9 @@ async function mount(d: Awaited<ReturnType<typeof written>>["d"], list: ReadingP
   return {
     root: internals.contentEl,
     toggle: async () => {
-      // The menu no longer offers the switch (#449, dormant): the dev-only host flips the rules and the page is drawn again.
+      // (#449: the menu has no Story grouping row any more; the stored choice is flipped as a synced setting would be, and the page is made again as the row used to)
       rules = rules === "v2" ? "v1" : "v2";
-      internals.render(internals.modelNow);
+      if (internals.viewing !== null) internals.render(internals.modelNow);
       await (view as unknown as { redrawSynced(): Promise<void> }).redrawSynced();
       await settled();
     },

@@ -16,7 +16,7 @@ describe("DG9: one slot for the toggle, one header for the open post", () => {
     expect(rule(".blyg-daily-head > .blyg-modeslot")).toMatch(/order: 99/);
     expect(readFileSync("src/ui/readerMode.ts", "utf8")).toMatch(/blyg-modeswitch blyg-modeslot/);
   });
-  it("the first row ends the same way in the feed and the Daily: menu, Refresh, then the toggle (HX1); the menu holds Sources and Advanced feed settings; the sort and filter controls show directly while it is open", () => {
+  it("the first row ends the same way in the feed and the Daily: menu, Refresh, then the toggle (HX1); the menu holds the sort and filter controls, Sources and Advanced feed settings (#450)", () => {
     const src = readFileSync("src/ui/ReaderView.ts", "utf8");
     const feed = src.slice(src.indexOf("private drawFeedHeader"));
     expect(feed.indexOf("drawMenuButton(row")).toBeLessThan(feed.indexOf('cls: "blyg-reader-refresh"'));

@@ -8,8 +8,8 @@ import { followText, type FollowOutcome } from "../app/followFlow";
 export interface FollowHost {
   /** Open "Blygs I follow" (with an address already typed in, when one is given). */
   openFollowed(prefill?: string): void;
-  /** Open this plugin's tab of Obsidian's settings, scrolled to the group with this heading when one is given (the feed menu's "Advanced feed settings"). Absent: no such entry. */
-  openSettings?(heading?: string): void;
+  /** Open this plugin's tab of Obsidian's settings (the feed menu's "Settings" entry). Absent: no such entry. */
+  openSettings?(section?: string): void;
   /** Test the saved Studio settings (the first-run card's "Check connection"). Absent: no such button. */
   checkConnection?(): Promise<ConnectionReport>;
   /** Follow the blyg at this address (a plain blyg at once; anything else is said to need the full screen). */

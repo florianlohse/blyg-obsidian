@@ -139,6 +139,7 @@ export class BlygReaderView extends ItemView {
   private lastMarks: ChangeMarks | null = null;
   private lastMentionsAt = 0;
   private readonly menu = { open: false }; // whether the header's menu is unfolded (kept over redraws)
+  /** Whether the sort and filter choices are open (they start closed, so the header stays slim). */
   private status = "";
   /** How many things are loading right now: the refresh button and the status line show a spinner while it is above zero. */
   private busyCount = 0;
@@ -786,7 +787,7 @@ export class BlygReaderView extends ItemView {
     }
     row.createDiv({ cls: "blyg-reader-spacer" });
     const canFilter = this.tab === "stream" && this.data !== null && this.data.posts.length > 0;
-    const menu: FeedMenu = { state: this.menu, repaint: () => this.drawHeader(), sources: () => this.host.openFollowed(), ...(this.host.openSettings ? { settings: () => this.host.openSettings?.("Reader") } : {}) };
+    const menu: FeedMenu = { state: this.menu, repaint: () => this.drawHeader(), controls: canFilter ? (panel) => this.drawFilters(panel) : null, sources: () => this.host.openFollowed(), ...(this.host.openSettings ? { settings: () => this.host.openSettings?.("Reader") } : {}) };
     // The right end of the first row is the same in the feed and in the Daily (ui/DigestBar.ts): menu, Refresh, then the Feed | Digest toggle. Nothing else is drawn after the toggle: it keeps one fixed slot.
     drawMenuButton(row, menu);
     const refresh = this.button(row, "Refresh", () => void this.checkForNew(true), { cls: "blyg-reader-refresh", title: "Look for new posts" });
@@ -798,10 +799,11 @@ export class BlygReaderView extends ItemView {
     const bar = h.createDiv({ cls: "blyg-reader-statusrow" });
     this.statusEl = bar.createDiv({ cls: "blyg-reader-status", text: this.status });
     drawFollowedButton(bar, this.host.version);
-    drawMenuPanel(h, menu);
-    if (!canFilter || !this.menu.open || !this.data) return; // #450: the controls are part of the open menu; folding it hides them and keeps the choices
-
-    // Two rows: the three choices side by side, then the two switches as chips and "Clear" at the end.
+    drawMenuPanel(h, menu); // #450: the sort and filter controls are the first thing in the unfolded menu; the hamburger folds all of it, the choices stay
+  }
+  /** The sort and filter controls, drawn straight into the unfolded menu (#450): two rows, the three choices side by side, then the switches as chips and "Clear". */
+  private drawFilters(h: HTMLElement): void {
+    if (!this.data) return;
     const controls = h.createDiv({ cls: "blyg-reader-controls" });
     const select = (label: string, options: Array<[string, string]>, value: string, set: (v: string) => void, isSet: boolean, after: () => void = () => this.drawBody()): void => {
       // A choice that differs from the start value is drawn in the accent colour, like an active chip; the others stay grey.
@@ -827,7 +829,7 @@ export class BlygReaderView extends ItemView {
       const b = this.button(chips, text, () => {
         set(!on);
         this.saveFilter();
-            this.drawHeader();
+        this.drawHeader();
         this.drawBody();
       }, { active: on, cls: "blyg-reader-chip", title });
       b.setAttr("aria-pressed", String(on));
@@ -1066,8 +1068,7 @@ export class BlygReaderView extends ItemView {
   /** A mention is a post of another blyg that is about one of your items: drawn as the same card as in the feed, with what it is about and Dismiss. */
   private drawMentions(col: HTMLElement, mentions: InboundMention[]): void {
     this.mentionCards.clear();
-    const dismissedTail = drawDismissed(col, this.host, () => this.drawBody(), () => void this.reload(true, { walk: "incremental", mentions: true })); // #444
-    const shown = visibleMentions(mentions);
+    const dismissedTail = drawDismissed(col, this.host, () => this.drawBody(), () => void this.reload(true, { walk: "incremental", mentions: true })); /* #444 */ const shown = visibleMentions(mentions);
     if (shown.length === 0) col.createDiv({ cls: "blyg-reader-note", text: "No one has mentioned your items yet." });
     for (const m of shown) {
       const card = col.createDiv({ cls: "blyg-reader-row blyg-reader-card blyg-reader-mention" });
@@ -1082,8 +1083,7 @@ export class BlygReaderView extends ItemView {
         if ((activeWindow.getSelection()?.toString() ?? "") !== "") return;
         void this.openMention(m);
       });
-    }
-    dismissedTail();
+    } dismissedTail();
   }
 
   /** The card of one mention: the mentioning post as the feed draws it; until it is there (or when it cannot be shown) a card with the author and what they did. */

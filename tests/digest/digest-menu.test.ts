@@ -1,4 +1,4 @@
-// The Daily's hamburger menu (ui/digestMenu.ts): Digest time, Show what the digest sent, Advanced reader settings, and the billing line (#449: no Write automatically and no Story rules here); the right rows for each setup; the billing
+// The Daily's hamburger menu (ui/digestMenu.ts): Digest time, Show what the digest sent, Copy a report, Advanced reader settings, and the billing line; the right rows for each setup; the billing
 // figure only when it could be read.
 import { describe, expect, it } from "vitest";
 import { drawDigestMenu, money, type DigestMenu } from "../../src/ui/digestMenu";
@@ -75,7 +75,7 @@ describe("the Daily menu", () => {
     expect(valueOf(rows[0]!)).toBe("07:00");
     expect(valueOf(rows[3]!)).toBe("$0.31");
     expect(rows[3]!.tag).toBe("div"); // the billing line only tells: no button
-    for (const gone of ["Refresh", "Advanced", "Write the digest", "Write automatically", "Story grouping", "Re-sort sections", "Edition", "Editor"]) expect(rows.map(labelOf)).not.toContain(gone);
+    for (const gone of ["Write automatically", "Story grouping", "Settings", "Refresh", "Advanced", "Write the digest", "Re-sort sections", "Edition", "Editor"]) expect(rows.map(labelOf)).not.toContain(gone);
   });
   it("Digest time asks for a time and draws again; Show what the digest sent and Advanced reader settings fold the menu and open theirs", () => {
     const panel = new El();
@@ -89,7 +89,7 @@ describe("the Daily menu", () => {
     expect(log).toEqual(["pickTime", "showSent", "settings"]);
     expect(seen).toEqual(["repaint", "fold", "fold"]);
   });
-  it("without the AI layer: Digest time and Advanced reader settings only (no no billing, no sent log)", () => {
+  it("without the AI layer: Digest time and Settings only (no switch, no billing, no sent log)", () => {
     const panel = new El();
     const { menu } = full();
     const { showSent: _s, monthCost: _m, ...noAi } = menu;

@@ -14,14 +14,17 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
-- The Daily's menu now holds only reader controls: Digest time (with a notice that a change applies from the next edition), Show what the digest sent, Copy a report and Advanced reader settings, which opens the plugin's settings at the Daily digest group. Write automatically is in the plugin's settings only; Story grouping is always the current rules.
-- The Feed's menu shows Order, Blyg, Length and the switches directly when opened; the menu button closes all of it again and keeps your choices. Advanced feed settings opens the Reader group of the plugin's settings, and the Rename button is gone from Blygs I follow.
 - Mentions: Show dismissed lists the mentions you dismissed, and Restore brings one back.
 - A reply shows a quiet "In response to" line above its text; it opens the post it answers.
-- The Daily's unedited edition has its own look: plain headline type and the author in the accent colour.
+- The unedited Daily has its own look: plain headline type and the author in the accent colour. The Rename button is gone from Blygs I follow.
+- The Feed's menu shows its sort and filter choices as soon as it opens, and the menu button opens and closes the whole thing (your choices stay). The settings entry is now “Advanced feed settings” and opens the plugin's settings at the Reader section.
+- The Daily's menu is down to the immediate controls: Digest time (with a note that a new time applies from the next edition), Show what the digest sent, Copy a report and “Advanced reader settings”, which opens the Daily section of the plugin settings. “Write automatically” stays in the settings. Stories always use the current grouping (the experimental switch is parked).
+- New command “Open Feed”. “Open Feed” and “Open Daily” always show the mode they name, in the reader tab that is already open.
+- In the Daily, a post that answers one of your own items looks as it does in the Feed (green edge and “reply to you”), and a reply's preview shows the author's answer instead of the quote it opens with.
 
 ### Fixes
 
+- A new note made from a template that holds only properties no longer starts with an empty first line.
 - The Daily's date no longer breaks inside a word on a phone: the date keeps its longest word whole and is a little smaller on narrow screens.
 - The Daily menu's Settings entry asks again for this plugin's tab when the settings window opened on its main screen.
 - A long status message in the Feed (such as a dismissed or refused mention) wraps on its own line instead of being cut off.

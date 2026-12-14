@@ -50,8 +50,10 @@ await runScenario({ data: fixtureData() }, async (s) => {
   const pillClick = () => page.evaluate(() => { const b = document.querySelector(".blyg-reader-header .blyg-reader-check"); if (!b || b.disabled) return false; b.click(); return true; });
   const pillState = () => page.evaluate(() => { const b = document.querySelector(".blyg-reader-header .blyg-reader-check"); return b ? { read: b.classList.contains("is-read"), label: b.getAttribute("aria-label") ?? "", disabled: b.disabled } : null; });
   const text = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].map((e) => e.textContent?.trim() ?? ""), sel);
-  // (DG19, #450: "Sources" and "Advanced feed settings" are rows of the hamburger menu in the feed header: the menu is opened first, and the row's click folds it again.)
+  // (DG19: "Sort & filter", "Sources" and "Settings" are rows of the hamburger menu in the feed header: the menu is opened first, and the row's click folds it again.)
   const click = (label) => page.evaluate((l) => {
+    // (#450: the sort and filter controls are shown by the menu itself, so "Sort & filter" is the hamburger: it unfolds and folds the whole menu.)
+    if (l === "Sort & filter") { document.querySelector(".blyg-reader-header .blyg-reader-menubtn")?.click(); return true; }
     const menuRow = () => [...document.querySelectorAll(".blyg-reader-header .blyg-menurow")].find((x) => x.querySelector(".blyg-menurow-label")?.textContent === l);
     if (!menuRow() && ["Sources", "Advanced feed settings"].includes(l)) {
       const m = document.querySelector(".blyg-reader-header .blyg-reader-menubtn");
@@ -62,8 +64,6 @@ await runScenario({ data: fixtureData() }, async (s) => {
     b.click();
     return true;
   }, label);
-  /** Open or fold the hamburger menu (#450: the sort and filter controls show directly while it is open). */
-  const toggleMenu = () => page.evaluate(() => void document.querySelector(".blyg-reader-header .blyg-reader-menubtn")?.click());
   /** Put a token in the app's secret store, and wait until it reads back: the store settles a moment after a write, and a tap in between would find it empty. */
   const useToken = async (t) => {
     await page.evaluate((v) => window.app.secretStorage.setSecret("smoke-studio", v), t);
@@ -194,16 +194,14 @@ await runScenario({ data: fixtureData() }, async (s) => {
     const cards = await text(".blyg-reader-card");
     check(cards.length > 0 && cards.some((c) => c.includes("Blog B")), `${layout}: the feed shows cards naming the blyg (${cards.length} cards)`);
     check((await text(".blyg-reader-card.is-unread .blyg-reader-badge.is-new")).length > 0, `${layout}: an unread post carries an "unread" badge`);
-    check((await page.$(".blyg-reader-controls")) === null, `${layout}: the sort and filter choices start closed, so the header stays slim`);
-    await toggleMenu();
-    check(true, `${layout}: the menu button opens them directly (no Sort & filter row)`);
+    check((await page.$(".blyg-reader-controls")) === null && (await page.$(".blyg-reader-header .blyg-reader-menubtn")) !== null, `${layout}: the sort and filter choices start folded away (the hamburger unfolds them), so the header stays slim`);
+    check(await click("Sort & filter"), `${layout}: the hamburger shows them directly`);
     await wait(300);
     const options = await page.evaluate(() => [...document.querySelectorAll(".blyg-reader-controls select")].map((x) => [...x.options].map((o) => o.textContent)));
     check(options.length === 3 && options[0].includes("Newest") && options[0].includes("Longest read") && options[1].some((o) => /^Blog B \(\d+\)$/.test(o ?? "")) && options[2].includes("< 2 min"), `${layout}: order, blyg and length choices are there, and no font or contrast choice (those live in the settings) (${JSON.stringify(options.map((o) => o.length))} entries)`);
     check((await text(".blyg-reader-chip")).some((t) => t.includes("Unread only")), `${layout}: the "Unread only" switch is there`);
     check(/\d+ min read/.test((await text(".blyg-reader-card"))[0] ?? ""), `${layout}: each card says how long it takes to read (${((await text(".blyg-reader-card"))[0] ?? "").match(/\d+ min read/)?.[0]})`);
-    await toggleMenu();
-    check((await page.$(".blyg-reader-controls")) === null, `${layout}: ...and the menu button closes them again`);
+    check(await click("Sort & filter"), `${layout}: ...and a second tap on it folds them away again`);
     await wait(300);
     check(/^Blyg reader · plugin \d+\.\d+\.\d+/.test((await text(".blyg-reader-foot"))[0] ?? ""), `${layout}: the feed ends with the plugin's version (${(await text(".blyg-reader-foot"))[0]})`);
     const layoutOk = await page.evaluate(() => {
@@ -340,8 +338,8 @@ await runScenario({ data: fixtureData() }, async (s) => {
       return [...document.querySelectorAll(".blyg-reader-card")].map((c) => (c.textContent ?? "").match(/(\d+) min read/)?.[1] ?? "?");
     });
     await eventually(async () => (await makeLongAndShort()).includes("6"), 10000);
-    await toggleMenu();
-    const opened = (await page.$(".blyg-reader-controls")) !== null;
+    const opened = await click("Sort & filter");
+    if (!opened) console.error("  (no “Sort & filter” button; the reader has:", JSON.stringify(await page.evaluate(() => [...document.querySelectorAll(".blyg-reader button")].map((b) => b.textContent?.trim()))), ")");
     check(opened, "reading time: the choices open");
     await wait(300);
     const choose = (label, value) => page.evaluate(([l, v]) => {

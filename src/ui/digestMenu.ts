@@ -1,5 +1,5 @@
-// The Daily's hamburger menu (#449): immediate reader controls only (Digest time, Show what the digest sent, Copy a report, Advanced reader settings) and a billing line. Write automatically and the Story rules live in the plugin's settings, not here; Show what the digest sent and Advanced reader settings open
-// something; "Digest billing this month" only tells. Drawing only; what each row does is handed in. Text only.
+// The Daily's hamburger menu: Menu 1 rows (ui/menuRow.ts) and a billing line. Only the immediate reader controls are here (#449): Digest time is changed here; Show what the digest sent, Copy a report and
+// Advanced reader settings open something (Write automatically and the rest live in the plugin's settings); "Digest billing this month" only tells. Drawing only; what each row does is handed in. Text only.
 import type { PageFacts } from "../digest/report";
 import { drawMenuRow, fillMenuRow } from "./menuRow";
 
@@ -8,7 +8,7 @@ export interface DigestMenu {
   time(): string;
   /** Ask for a new time (a small window); `done` is called after one was saved. */
   pickTime(done: () => void): void;
-  /** #364, dormant (#449): how Stories are decided. The menu no longer offers it and the host does not provide it, so the Daily always uses v1. */
+  /** #364: how Stories are decided, "v1" (current) or "v2" (new rules). Not offered in the menu any more (#449): the Daily is v1; a stored "v2" is never applied (features/register.ts). */
   storyRules?: () => "v1" | "v2";
   /** Absent: no "Show what the digest sent" row. */
   showSent?: () => void;
@@ -27,7 +27,7 @@ const BILLING = "Digest billing this month";
 
 /** The rows, in `panel`. `fold`: close the menu (a row that opens something); `repaint`: draw the rows again. */
 export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; page?: () => PageFacts }): void {
-  drawMenuRow(panel, { label: "Digest time", value: m.time(), opens: true, cls: "blyg-menu-time", title: "When a new edition of the Daily starts. A change applies from the next edition; the current one stays as it is.", run: () => m.pickTime(o.repaint) });
+  drawMenuRow(panel, { label: "Digest time", value: m.time(), opens: true, cls: "blyg-menu-time", title: "When a new edition of the Daily starts", run: () => m.pickTime(o.repaint) });
   if (m.showSent) {
     const show = m.showSent;
     drawMenuRow(panel, { label: "Show what the digest sent", opens: true, cls: "blyg-menu-sent", title: "The requests the digest made to your AI model", run: () => (o.fold(), show()) });
@@ -43,7 +43,7 @@ export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () 
   }
   if (m.settings) {
     const open = m.settings;
-    drawMenuRow(panel, { label: "Advanced reader settings", opens: true, cls: "blyg-menu-settings", title: "Open the Daily digest section of this plugin's settings", run: () => (o.fold(), open()) });
+    drawMenuRow(panel, { label: "Advanced reader settings", opens: true, cls: "blyg-menu-settings", title: "Open this plugin's settings, at the Daily section: Write automatically, the AI model and more", run: () => (o.fold(), open()) });
   }
   if (m.monthCost) {
     // A line that only tells. The figure is read when the menu is drawn; unreadable or not yet known: no value (never a wrong one).

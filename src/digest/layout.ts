@@ -5,6 +5,7 @@ import { MIN_SHARED_TERMS } from "./cluster";
 import type { Cluster } from "./cluster";
 import { FRONT_PAGE_MAX } from "./daily";
 import { ownWords } from "./quotes";
+import { cardOf } from "../ui/readerFeed";
 
 export const PREVIEW_MAX = 220;
 
@@ -24,9 +25,13 @@ export function summarizeRest(rest: readonly Cluster[]): RestSummary {
   return { line: `${plural(rest.length, "more story", "more stories")} (${plural(posts.length, "post", "posts")}) not in the Top stories`, posts };
 }
 
-/** The first lines of a post's own words (what it quotes is left out), cut at a word. "" when it has no words. */
+/**
+ * The first lines of a post's own words, cut at a word. "" when it has no words. What it quotes is left out the way the Feed's card leaves it out (#425): every quote block of the post,
+ * ordinary or an item's, so a reply that opens with a quote previews its own answer. A post that is nothing but quotes falls back to the words of the whole post.
+ */
 export function previewOf(post: ReadingPost, max = PREVIEW_MAX): string {
-  const t = ownWords(post).replace(/\s+/g, " ").trim();
+  const own = cardOf(post, 600).words;
+  const t = (own !== "" ? own : ownWords(post)).replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
   const cut = Array.from(t).slice(0, max).join("");
   const space = cut.lastIndexOf(" ");

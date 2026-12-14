@@ -27,14 +27,14 @@ export const FEATURES: readonly FeatureDef[] = [
   { id: "tangle", title: "New items from a thread", description: "Publish a thread that contains the Studio's new-item spans (![[+ …]]) and placeholders ([[+ …]]): one confirmation, then the new items are made and the thread is published last. Needs a Studio with API contract 5.12 or newer (Studio 0.63 or newer).", stage: "experimental", modules: [] },
   { id: "passages", title: "Send passage to note", description: "Select a passage in the reader and send it, as a native quote, to a note in the folders you choose, under a heading you pick. A dock appears under the post while text is selected, and the command “Send selected passage to a note” does the same. In a note, selected words can be drafted as a Blyg fragment or thread (editor menu and commands).", stage: "experimental", modules: ["src/app/passageEntry.ts", "src/app/passageDraftEntry.ts"] },
   { id: "tk", title: "AI-generated blocks", description: "Mark text you generated elsewhere as AI-generated ([TK]impyrt <model>=…[/TK], the Blygger Studio grammar): commands to mark a selection or paste as AI-generated, a model picker, and a distinct look in every note. A Studio route publishes the text unchanged and the Studio discloses it; GitHub routes refuse such a note. Nothing is sent to an AI model.", stage: "experimental", modules: ["src/app/tkEntry.ts"] },
-  { id: "story-rules-v2", title: "Story rules v2 (development only)", description: "The Daily's experimental Story rules switch (v1 or v2). Not part of the release: it exists in development builds only.", stage: "dev", modules: ["src/digest/register.ts"] },
+  { id: "story-rules-v2", title: "Story rules v2 (development only)", description: "The Daily's experimental Story rules switch (v1 or v2). Parked (#449): the menu row is gone and the Daily stays on v1 in every build.", stage: "dev", modules: ["src/digest/register.ts"] },
   { id: "author-look", title: "Author look (prototype)", description: "A chooser that switches the look of the open post.", stage: "dev", modules: ["src/dev/authorStyle.ts"] },
   { id: "reader-timing", title: "Reader timing", description: "A command that draws invented posts and times it.", stage: "dev", modules: ["src/dev/drawBench.ts"] },
 ];
 
 /** Registration calls that belong to no feature: the plugin's core. tests/features/entry-points.test.ts fails on any call outside these counts and the modules above; a new core entry is added here on purpose. */
 export const CORE_ENTRIES: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  "src/main.ts": { addCommand: 25, addRibbonIcon: 2, registerView: 2, registerEditorExtension: 1 },
+  "src/main.ts": { addCommand: 26, addRibbonIcon: 2, registerView: 2, registerEditorExtension: 1 },
 };
 
 export type FeatureOverrides = Readonly<Record<string, boolean>> | undefined;

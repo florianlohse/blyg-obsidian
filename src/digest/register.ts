@@ -29,6 +29,7 @@ import { ChangeNotes, type NoteDeps } from "./changeNotes";
 import { autoDue, keyUsable } from "./autoWrite";
 import { createDigestRefresh, type DigestReader } from "../app/readerRefresh";
 import { openPluginSettings } from "../app/pluginSettings";
+import { showReaderMode } from "../app/openReaderMode";
 import { noteDigestRead } from "../app/sessionList";
 import { sessionSync } from "../ui/readerStart";
 import { SyncedDigest, type SyncFs } from "./sync/store";
@@ -68,6 +69,8 @@ export interface DigestDeps {
   markRead?: (post: ReadingPost) => Promise<{ ok: boolean; message?: string }>;
   /** The reader's own reply path (the quick menu's Reply). Absent: no Reply there. */
   replyTo?: (post: ReadingPost) => Promise<void>;
+  /** The ids of the owner's own items (the reader's list of them, asked at most once a session): the Daily marks posts that answer one of them (#423). Absent: no mark. */
+  ownIds?: () => Promise<ReadonlySet<string>>;
   /** The reader's own mark-unread path (same permission): the digest's read symbol puts a mark back. */
   markUnread?: (post: ReadingPost) => Promise<{ ok: boolean; message?: string }>;
   /** The shelf (SH1): the quick menu's "Save for later". Absent: no such entry. */
@@ -214,10 +217,11 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     // The Daily's hamburger menu (ui/digestMenu.ts): Digest time and Write automatically live here; Show what the digest sent and the billing line need the AI layer.
     menu: {
       time: () => deps.time(),
-      pickTime: (done) => new DigestTimeModal(plugin.app, deps.time(), (t) => (t !== null && (deps.set?.({ time: t }), new Notice(`Digest time is now ${t}. It applies from the next edition; the current one stays as it is.`)), done())).open(),
+      pickTime: (done) => new DigestTimeModal(plugin.app, deps.time(), (t) => (t !== null && t !== deps.time() && (deps.set?.({ time: t }), new Notice(`Digest time ${t}: it applies from the next edition. Today's edition stays as it is.`, 8000)), done())).open(),
+      ...(deps.storyRules ? { storyRules: deps.storyRules } : {}),
       report: (page) => showReport(page),
       ...(llm ? { showSent: () => showSent(), monthCost: () => sync.monthCost(Date.now()) } : {}),
-      settings: () => openPluginSettings(plugin.app, plugin.manifest.id, undefined, "Daily digest"), // Obsidian's own settings window, on this plugin's tab (app/pluginSettings.ts)
+      settings: () => openPluginSettings(plugin.app, plugin.manifest.id, undefined, "Daily"), // Obsidian's own settings window, on this plugin's tab (app/pluginSettings.ts)
     },
     syncLines: async (id) => (await sync.refresh().catch(() => undefined), syncLines(sync.info(id), id)),
     // The Daily re-reads the synced files when the app comes to the front and on the vault's "raw" event (both below). While the Daily is open, a fallback every 30 s while it is visible
@@ -251,6 +255,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     ...(deps.markRead ? { markRead: deps.markRead } : {}),
     ...(deps.markUnread ? { markUnread: deps.markUnread } : {}),
     ...(deps.replyTo ? { replyTo: deps.replyTo } : {}),
+    ...(deps.ownIds ? { ownIds: deps.ownIds } : {}),
     ...(deps.shelf ? { shelf: deps.shelf } : {}),
     edition: (posts) => editions.open(posts),
     versions: (posts) => versionMap.note(posts),
@@ -269,14 +274,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     },
     openWeb: (url) => window.open(url, "_blank"),
   };
-  const open = async (): Promise<void> => {
-    const { workspace } = plugin.app;
-    const existing = workspace.getLeavesOfType(BLYG_DAILY_VIEW)[0];
-    if (existing) return void (await workspace.revealLeaf(existing));
-    const leaf = workspace.getLeaf("tab");
-    await leaf.setViewState({ type: BLYG_DAILY_VIEW, active: true });
-    await workspace.revealLeaf(leaf);
-  };
+  const open = (): Promise<void> => showReaderMode(plugin.app, "digest"); // #448: always the Daily, also from the Feed (src/app/openReaderMode.ts)
   // A file of another device changed (the synced folder is raw: Obsidian reports it as a "raw" event): read again once it has been quiet for a moment.
   const dataPath = (): string => normalizePath(`${base()}/data.json`);
   let timer: number | null = null;

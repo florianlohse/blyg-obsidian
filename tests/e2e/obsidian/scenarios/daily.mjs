@@ -447,7 +447,7 @@ await runScenario({ data }, async (s) => {
   await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-menu").click());
   await wait(300);
   const unfolded = await page.evaluate(() => { const v = document.querySelector(".view-content.blyg-daily"); const p = document.querySelector(".blyg-daily-panel"); return { shown: getComputedStyle(p).display !== "none", text: p.innerText, sw: v.scrollWidth <= v.clientWidth, expanded: document.querySelector(".blyg-daily-menu")?.getAttribute("aria-expanded") }; });
-  check(unfolded.shown && !/Refresh|Advanced(?! reader)|Write the digest|Re-sort/.test(unfolded.text) && unfolded.sw && unfolded.expanded === "true", `the menu unfolds (with no Refresh, Write or Re-sort entry: the refresh icon is the one update action) without sideways scroll (${JSON.stringify(unfolded)})`);
+  check(unfolded.shown && !/Refresh|Write the digest|Re-sort|Write automatically/.test(unfolded.text) && unfolded.sw && unfolded.expanded === "true", `the menu unfolds (with no Refresh, Write or Re-sort entry: the refresh icon is the one update action) without sideways scroll (${JSON.stringify(unfolded)})`);
   await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-menu").click());
   const tabs = await page.evaluate(() => [...document.querySelectorAll(".blyg-daily .blyg-modebtn")].map((b) => `${b.textContent}${b.classList.contains("is-active") ? "*" : ""}`).join(" "));
   check(tabs === "Feed Digest*", `the digest has the Feed | Digest switch, Digest pressed (${tabs})`);
@@ -631,9 +631,9 @@ await runScenario({ data }, async (s) => {
     const states = [
       ["plain feed", ""],
       ["unread only", `v.filter = { ...v.filter, unreadOnly: true }`],
-      ["unread only, choices open", `v.menu.open = true`],
+      ["unread only, choices open", `v.filtersOpen = true`],
       ["source = one blyg, choices open", `v.filter = { ...v.filter, source: v.data.posts[0].subscriptionId }`],
-      ["four choices, closed", `v.menu.open = false; v.filter = { ...v.filter, sort: "oldest", length: "short" }`],
+      ["four choices, closed", `v.filtersOpen = false; v.filter = { ...v.filter, sort: "oldest", length: "short" }`],
       ["long status", `v.filter = { sort: "newest", source: null, unreadOnly: false, length: "any", repliesToMe: false }; v.status = "Checked 12 min ago, 3 new posts from 2 blygs and a very long extra remark about it"`],
       ["error status", `v.status = "The Studio could not be reached (HTTP 503). Trying again in 5 minutes."`],
       ["busy (loading)", `v.status = ""; v.busyCount = 1`],
