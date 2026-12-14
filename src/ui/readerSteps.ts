@@ -131,8 +131,8 @@ export function stepCount(parent: HTMLElement, where: Step): void {
 }
 
 /**
- * The "Unread only" switch (the Daily's walk only): on, Previous and Next pass over read posts. It changes only how the walk steps; the open post stays. #443: it stands at the LEFT end of the
- * thumb row, where a thumb reaches it on a phone, not in the top row. It is a glyph button (a word would not fit beside the read mark, Save, Reply and the steps on a 320 px phone): "Unread only" is its label and title.
+ * The "Unread only" switch (the Daily's walk only): on, Previous and Next pass over read posts. It changes only how the walk steps; the open post stays. #443: it ends the LEFT group of the
+ * thumb row (after the read mark and Save, which keep their places), where a thumb reaches it on a phone, not in the top row. It is a glyph button (a word would not fit beside the read mark, Save, Reply and the steps on a 320 px phone): "Unread only" is its label and title.
  */
 export function skipToggle(parent: HTMLElement, where: Step, on: boolean, h: Pick<StepHooks, "button">, flip: () => void): void {
   if (where.mode !== "digest") return;

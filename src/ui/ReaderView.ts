@@ -883,7 +883,7 @@ export class BlygReaderView extends ItemView {
     drawDigestChip(rest, p);
 
     // Row 2: the thumb row. Equal room either side of Reply, so Next in the corner is not next to it.
-    const row = slots.thumb; if (where) skipToggle(row, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); // #443: the unread switch at the left end of the thumb row
+    const row = slots.thumb;
     if (p.own === true) {
       // Your own post: no read mark; the note it came from is one tap away.
       this.button(row, "Open note", async () => {
@@ -893,7 +893,7 @@ export class BlygReaderView extends ItemView {
       // The read mark is the feed card's own: a ring while unread, a green check once read. Save (a bookmark) follows it, then Reply and the steps at the other end.
       this.readCheck(row, p, unread, { disabled: p.withdrawn || !held });
     }
-    this.shelfUi.button(row, p, (...a) => this.button(...a)); drawSendToNote(row, p, (...a) => this.button(...a));
+    this.shelfUi.button(row, p, (...a) => this.button(...a)); drawSendToNote(row, p, (...a) => this.button(...a)); if (where) skipToggle(row, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); // #443: the unread switch ends the left group of the thumb row (the read mark and Save keep their places)
     row.createDiv({ cls: "blyg-reader-spacer" });
     this.replyBtn = this.button(row, "Reply", () => {
       const sel = this.replySelection();

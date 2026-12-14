@@ -32,7 +32,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 - Mentions that the Studio has not verified yet are listed, and Refresh in the Daily reads your mentions too, so a response no longer shows in the Feed but is missing from Mentions and the Letters.
 - With "Write the digest automatically" on, the first time you open a new edition the Daily updates itself once, so the edition writes without a tap (it still only runs when the Daily is open).
 - The Daily and the Feed start from the same list of posts after either is refreshed. When an update could not read back to the start of the edition, the note now says what may be missing and what to do.
-- On a phone, the Daily's "Unread only" switch is a small icon at the left end of the row under the post header, within thumb reach.
+- On a phone, the Daily's "Unread only" switch is a small icon at the left of the row under the post header (after the read mark and Save), within thumb reach.
 - A new note made from a template that holds only properties no longer starts with an empty first line.
 - The Daily's date no longer breaks inside a word on a phone: the date keeps its longest word whole and is a little smaller on narrow screens.
 - The Daily menu's Settings entry asks again for this plugin's tab when the settings window opened on its main screen.
