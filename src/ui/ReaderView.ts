@@ -10,7 +10,7 @@ import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu"; imp
 import { ItemView, sanitizeHTMLToDom, setIcon, type WorkspaceLeaf } from "obsidian";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import { quickPost } from "./quickMenu";
-import { renderForeign, type ImageMode } from "./defang"; import { excerptOf } from "./readerExcerpt";
+import { renderForeign, type ImageMode } from "./defang"; import { excerptOf, ownReplyExcerptOf, replyExcerptOf } from "./readerExcerpt";
 export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
 import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
@@ -608,7 +608,7 @@ export class BlygReaderView extends ItemView {
       if (e.kind === "mine") {
         meta.createSpan({ cls: "blyg-reader-badge is-mine", text: "You" });
         meta.appendText(` ${e.draft ? "draft" : "your reply"} · ${relativeTime(e.when, Date.now())}`);
-        card.createDiv({ cls: "blyg-reader-excerpt", text: excerptOf(`<p>${e.text.replace(/[<>&]/g, " ")}</p>`, 200) });
+        card.createDiv({ cls: "blyg-reader-excerpt", text: ownReplyExcerptOf(e.text) });
         card.addEventListener("click", () => {
           void this.host.openOwnItem(e.itemId).then((ok) => {
             if (!ok) this.setStatus("That note is not in this vault.");
@@ -616,7 +616,7 @@ export class BlygReaderView extends ItemView {
         });
       } else {
         meta.appendText([e.post.authorName, e.post.subscriptionTitle].filter((x): x is string => !!x).join(" · ") + ` · ${relativeTime(e.when, Date.now())}`);
-        card.createDiv({ cls: "blyg-reader-excerpt", text: excerptOf(e.post.contentHtml, 200) });
+        card.createDiv({ cls: "blyg-reader-excerpt", text: replyExcerptOf(e.post) });
         card.addEventListener("click", () => this.openPost(e.post, "quote"));
       }
     }
