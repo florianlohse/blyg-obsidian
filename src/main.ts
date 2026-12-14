@@ -938,7 +938,7 @@ export default class BlygPlugin extends Plugin {
         if (open) { await this.app.workspace.revealLeaf(open); this.app.workspace.setActiveLeaf(open, { focus: true }); } else await this.app.workspace.getLeaf("tab").openFile(file);
         return true;
       },
-      hideMention: (m) => this.writes.hideMention(m),
+      hideMention: (m) => this.writes.hideMention(m), hiddenMentions: () => this.writes.hiddenMentions(), restoreMention: (m) => this.writes.restoreMention(m),
       markRead: (post) => this.writes.mark(post, true),
       markUnread: (post) => this.writes.mark(post, false), autoRead: () => this.settings.readerPane.autoRead, receptionOn: () => this.features.enabled("marginalia") && this.settings.marginalia.bottom,
     };

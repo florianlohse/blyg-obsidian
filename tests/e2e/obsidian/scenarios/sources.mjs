@@ -132,7 +132,7 @@ await runScenario({ data }, async (s) => {
     });
     check(look.btns[0]?.[0] === "Follow" && look.btns[0]?.[1] === false && !look.btns.some(([t]) => t === "Look up"), `${label}: the field's button says Follow, flat (not the accent fill) (${JSON.stringify(look.btns)})`);
     check(/address/i.test(look.placeholder ?? "") && /https/.test(look.placeholder ?? ""), `${label}: the placeholder says what to enter (${JSON.stringify(look.placeholder)})`);
-    check(look.nameW <= 400 && look.rename.length === 2 && look.rename[0][0] === "Rename in the Studio" && look.rename[1][0] === "Unfollow" && look.rename.every(([, bg, bw, fs]) => bg === "rgba(0, 0, 0, 0)" && bw === "0px" && fs <= look.statusFs + 0.5), `${label}: rows: normal-weight title, Rename in the Studio and Unfollow as small flat text actions (${JSON.stringify(look)})`);
+    check(look.nameW <= 400 && look.rename.length === 1 && look.rename[0][0] === "Unfollow" && look.rename.every(([, bg, bw, fs]) => bg === "rgba(0, 0, 0, 0)" && bw === "0px" && fs <= look.statusFs + 0.5), `${label}: rows: normal-weight title, Unfollow as a small flat text action (#450: no Rename button) (${JSON.stringify(look)})`);
     check(look.sep === "1px" && !look.boxed && !look.over && look.modalW, `${label}: a thin separator between rows, no boxes, nothing wider than the screen (${JSON.stringify({ sep: look.sep, boxed: look.boxed, over: look.over, modalW: look.modalW })})`);
     // Unfollow is still asked about first
     await page.evaluate(() => activeDocument.querySelector(".modal-container .blyg-follow-unfollow").click());
@@ -141,13 +141,7 @@ await runScenario({ data }, async (s) => {
     check(/Unfollow Fresh title\?/.test(q) && /deletes the posts it imported/.test(q), `${label}: Unfollow still asks first and says what the Studio deletes`);
     await page.evaluate(() => [...activeDocument.querySelectorAll(".modal-container button")].find((b) => b.textContent === "Keep following")?.click());
     await wait(400);
-    // Rename opens the rename view (the capability is kept)
-    await page.evaluate(() => activeDocument.querySelector(".modal-container .blyg-follow-row .blyg-linkbtn").click());
-    await wait(400);
-    check((await modalText(".setting-item-name")).includes("Name"), `${label}: Rename in the Studio still opens the rename view`);
-    await page.evaluate(() => [...activeDocument.querySelectorAll(".modal-container button")].find((b) => b.textContent === "Cancel")?.click());
-    await wait(400);
-    check(asked.length === before + 1, `${label}: going to Rename and back asked nothing more (${asked.length - before})`);
+    check(asked.length === before + 1, `${label}: opening the Unfollow question and cancelling it asked nothing more (${asked.length - before})`);
     await closeModal();
     await wait(3000);
     check(asked.length === before + 1, `${label}: nothing is asked while the screen is closed (${asked.length - before})`);

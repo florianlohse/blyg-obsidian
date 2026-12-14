@@ -5,7 +5,7 @@
 // Layout: a header that never scrolls away (tabs and controls, or for a post two rows: the way out and its small print, then the read mark, Reply and Previous / Next; and a status line only when something happened) above a
 // body that scrolls by itself. Read state changes at once, in place, and is put back if the Studio refuses.
 import { styleButton, type ButtonOpts } from "./readerButton";
-import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu";
+import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu"; import { drawDismissed, type DismissedHost } from "./readerDismissed"; import { drawInResponseTo } from "./readerInResponse";
 import { ItemView, sanitizeHTMLToDom, setIcon, type WorkspaceLeaf } from "obsidian";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import { quickPost } from "./quickMenu";
@@ -65,7 +65,7 @@ export interface ChangeMarks {
   subscriptions: number;
 }
 
-export interface ReaderHost extends FollowHost, ShelfHost {
+export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost {
   /** The plugin's own version, shown at the foot of the feed so you can tell which build a device runs. */
   version: string; mentionsSeen?: SeenStore; skipRead?: SkipStore; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
   /** Load the stream and the mentions, or say in words why not. */
@@ -1068,7 +1068,7 @@ export class BlygReaderView extends ItemView {
   /** A mention is a post of another blyg that is about one of your items: drawn as the same card as in the feed, with what it is about and Dismiss. */
   private drawMentions(col: HTMLElement, mentions: InboundMention[]): void {
     this.mentionCards.clear();
-    const shown = visibleMentions(mentions);
+    const dismissedTail = drawDismissed(col, this.host, () => this.drawBody(), () => void this.reload(true, { walk: "incremental", mentions: true })); /* #444 */ const shown = visibleMentions(mentions);
     if (shown.length === 0) col.createDiv({ cls: "blyg-reader-note", text: "No one has mentioned your items yet." });
     for (const m of shown) {
       const card = col.createDiv({ cls: "blyg-reader-row blyg-reader-card blyg-reader-mention" });
@@ -1083,7 +1083,7 @@ export class BlygReaderView extends ItemView {
         if ((activeWindow.getSelection()?.toString() ?? "") !== "") return;
         void this.openMention(m);
       });
-    }
+    } dismissedTail();
   }
 
   /** The card of one mention: the mentioning post as the feed draws it; until it is there (or when it cannot be shown) a card with the author and what they did. */
@@ -1161,7 +1161,7 @@ export class BlygReaderView extends ItemView {
   /** The post as text: images and markup decided before the sanitiser builds an element (see defang.ts). */
   private drawText(into: HTMLElement, p: ReadingPost): void {
     const guard = renderForeign(p.contentHtml, { trustedOrigin: this.data?.studioOrigin ?? null, mode: this.host.imageMode(), baseUrl: p.sourceUrl ?? p.origin }, sanitizeHTMLToDom);
-    if (guard.blocked > 0) this.button(into, `Load images (${guard.blocked})`, () => guard.loadAll(), { cls: "blyg-reader-loadall" });
+    drawInResponseTo(into, p, this.data?.posts ?? [], (q) => this.openPost(q), (url) => this.host.openWeb(url)); if (guard.blocked > 0) this.button(into, `Load images (${guard.blocked})`, () => guard.loadAll(), { cls: "blyg-reader-loadall" });
     const body = into.createDiv({ cls: "blyg-reader-body" });
     body.appendChild(guard.fragment); this.nameQuoteSources(body, p);
     routeOwnLinks(body, (id) => this.host.openOwnItem(id), (url) => this.host.openWeb(url)); // a link to one of my own items opens its note, not the web viewer

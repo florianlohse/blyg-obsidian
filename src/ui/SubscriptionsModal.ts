@@ -162,9 +162,6 @@ class SubscriptionsModal extends Modal {
       main.createDiv({ cls: "blyg-follow-addr", text: sub.origin });
       main.createDiv({ cls: "blyg-follow-status", text: statusLine(sub, this.nowMs()) });
       const acts = row.createDiv({ cls: "blyg-follow-acts" });
-      const rename = acts.createEl("button", { cls: "blyg-linkbtn", text: "Rename in the Studio", attr: { "aria-label": `Rename ${name} in the Studio`, title: "Change the name shown for this blyg. It is kept in your Studio, so it holds on all your devices." } });
-      rename.disabled = this.busy;
-      rename.addEventListener("click", () => this.show({ kind: "rename", sub }));
       const un = acts.createEl("button", { cls: "blyg-linkbtn blyg-follow-unfollow", text: "Unfollow", attr: { "aria-label": `Unfollow ${name}` } });
       un.disabled = this.busy;
       un.addEventListener("click", () => this.show({ kind: "unfollow", sub }));

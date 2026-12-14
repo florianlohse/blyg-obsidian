@@ -611,6 +611,7 @@ export class BlygDailyView extends ItemView {
     publishPlacement(undefined, null); // set again by a page with sections
     root.empty();
     for (const f of ["default", "serif", "sans", "mono"] as const) root.toggleClass(`is-font-${f}`, f === this.host.font());
+    root.toggleClass("blyg-daily-raw", this.viewing === null && !this.written.some((w) => w !== null)); // #327: the unedited edition has its own look (plain headline type, the author in the accent colour); the AI-edited edition is untouched
     const today = model?.edition ?? null;
     const savedRec = this.viewing !== null ? this.past.find((e) => e.id === this.viewing) : undefined;
     const pastRec = savedRec ? projectPast(this.host.menu?.storyRules?.() ?? "v1", savedRec, this.byId) : undefined; // #364: the same record under the chosen Story rules; nothing is written

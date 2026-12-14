@@ -14,6 +14,9 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- Mentions: Show dismissed lists the mentions you dismissed, and Restore brings one back.
+- A reply shows a quiet "In response to" line above its text; it opens the post it answers.
+- The unedited Daily has its own look: plain headline type and the author in the accent colour. The Rename button is gone from Blygs I follow.
 - The Feed's menu shows its sort and filter choices as soon as it opens, and the menu button opens and closes the whole thing (your choices stay). The settings entry is now “Advanced feed settings” and opens the plugin's settings at the Reader section.
 - The Daily's menu is down to the immediate controls: Digest time (with a note that a new time applies from the next edition), Show what the digest sent, Copy a report and “Advanced reader settings”, which opens the Daily section of the plugin settings. “Write automatically” stays in the settings. Stories always use the current grouping (the experimental switch is parked).
 - New command “Open Feed”. “Open Feed” and “Open Daily” always show the mode they name, in the reader tab that is already open.

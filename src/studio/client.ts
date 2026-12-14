@@ -102,6 +102,8 @@ export interface StudioClient {
   ): Promise<StudioResult<{ posts: ReadingPost[]; complete: boolean; unreadable: number; stopped: boolean; next: string | null }>>;
   /** POC (S15): inbound mentions of the owner's items (`GET /mentions?direction=inbound`, `owner:read`), verified and not hidden only. */
   listInboundMentions(maxPages?: number, targetItemId?: string): Promise<StudioResult<{ mentions: InboundMention[]; complete: boolean; unreadable: number }>>;
+  /** #444: the inbound mentions the owner hid (`hidden: true`, verified), newest first as the Studio lists them: to show them for reference and to restore one. */
+  listHiddenMentions(maxPages?: number): Promise<StudioResult<{ mentions: InboundMention[]; complete: boolean; unreadable: number }>>;
   /** POC (S15): mark one version of a post read. Needs the token scope `reading:state`, which the plugin's token does not carry today: a 403 comes back as `forbidden`. */
   markRead(subscriptionId: string, remoteId: string, version: number): Promise<StudioResult<{ readVersion: number | null }>>;
   /** S15: mark a post unread again (`DELETE /reading/{sub}/{id}/read`, `reading:state`). */
@@ -422,6 +424,13 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { mentions, complete: walked.value.complete, unreadable: walked.value.unreadable } } as const;
     },
 
+    listHiddenMentions: async (maxPages = 3) => {
+      const walked = await walk("/mentions", { direction: "inbound" }, MENTION_PAGE, maxPages, readInboundMention);
+      if (walked.kind !== "ok") return walked;
+      const mentions = walked.value.rows.filter((m) => m.status === "verified" && m.hidden);
+      return { kind: "ok", value: { mentions, complete: walked.value.complete, unreadable: walked.value.unreadable } } as const;
+    },
+
     markRead: async (subscriptionId: string, remoteId: string, version: number) => {
       const res = await http.send(token, { method: "PUT", area: "api", path: `/reading/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(remoteId)}/read`, body: { version } });
       // No `readAt`: the Studio then applies the read always. A client time would let a read that looks older than the Studio's last "unread" clear be ignored.
@@ -632,6 +641,7 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     listItems: guard(inner.listItems),
     listReading: guard(inner.listReading),
     listInboundMentions: guard(inner.listInboundMentions),
+    listHiddenMentions: guard(inner.listHiddenMentions),
     markRead: guard(inner.markRead),
     markUnread: guard(inner.markUnread),
     hideMention: guard(inner.hideMention),
