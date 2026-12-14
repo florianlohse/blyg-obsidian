@@ -145,7 +145,7 @@ async function mount(d: Device, list: ReadingPost[], o: { refreshList?: ReadingP
   let studioCalls = 0;
   const watchers: Array<() => void> = [];
   const host: DigestHost = {
-    menu: { time: () => "07:00", pickTime: () => undefined, autoWrite: () => null, setAutoWrite: () => undefined, report: (f) => void (got = f) },
+    menu: { time: () => "07:00", pickTime: () => undefined, report: (f) => void (got = f) },
     watchSync: (fn) => (watchers.push(fn), () => undefined),
     loadList: () => Promise.resolve({ posts: list, mentions: [], savedAt: T0 }),
     ...(o.pool ? { retain: (posts: readonly ReadingPost[]) => (o.pool as PostPool).retain(posts) } : {}),

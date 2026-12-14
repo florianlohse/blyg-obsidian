@@ -104,7 +104,7 @@ async function mount(d: Awaited<ReturnType<typeof written>>["d"], list: ReadingP
   let got: PageFacts | null = null;
   const voice = async () => withEditor(d.llm, editorIdFor(await d.editions.current()));
   const host: DigestHost = {
-    menu: { time: () => "07:00", pickTime: () => undefined, autoWrite: () => null, setAutoWrite: () => undefined, report: (f) => void (got = f), storyRules: () => rules, setStoryRules: (r) => void (rules = r) },
+    menu: { time: () => "07:00", pickTime: () => undefined, report: (f) => void (got = f), storyRules: () => rules },
     watchSync: () => () => undefined,
     loadList: () => Promise.resolve({ posts: list, mentions: [], savedAt: T0 }),
     history: () => Promise.resolve({ editions: past, capped: false }),
@@ -135,7 +135,10 @@ async function mount(d: Awaited<ReturnType<typeof written>>["d"], list: ReadingP
   return {
     root: internals.contentEl,
     toggle: async () => {
-      internals.contentEl.all().find((e) => e.cls.has("blyg-menu-story-rules"))?.click();
+      // The menu no longer offers the switch (#449, dormant): the dev-only host flips the rules and the page is drawn again.
+      rules = rules === "v2" ? "v1" : "v2";
+      internals.render(internals.modelNow);
+      await (view as unknown as { redrawSynced(): Promise<void> }).redrawSynced();
       await settled();
     },
     facts: () => {

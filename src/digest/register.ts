@@ -214,13 +214,10 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     // The Daily's hamburger menu (ui/digestMenu.ts): Digest time and Write automatically live here; Show what the digest sent and the billing line need the AI layer.
     menu: {
       time: () => deps.time(),
-      pickTime: (done) => new DigestTimeModal(plugin.app, deps.time(), (t) => (t !== null && deps.set?.({ time: t }), done())).open(),
-      autoWrite: () => (ai?.settings().useAi === true && deps.set ? ai.settings().autoWrite : null),
-      setAutoWrite: (on) => deps.set?.({ autoWrite: on }),
-      ...(deps.set && deps.storyRules ? { storyRules: deps.storyRules, setStoryRules: (r: "v1" | "v2") => deps.set?.({ storyRules: r }) } : {}),
+      pickTime: (done) => new DigestTimeModal(plugin.app, deps.time(), (t) => (t !== null && (deps.set?.({ time: t }), new Notice(`Digest time is now ${t}. It applies from the next edition; the current one stays as it is.`)), done())).open(),
       report: (page) => showReport(page),
       ...(llm ? { showSent: () => showSent(), monthCost: () => sync.monthCost(Date.now()) } : {}),
-      settings: () => openPluginSettings(plugin.app, plugin.manifest.id), // Obsidian's own settings window, on this plugin's tab (app/pluginSettings.ts)
+      settings: () => openPluginSettings(plugin.app, plugin.manifest.id, undefined, "Daily digest"), // Obsidian's own settings window, on this plugin's tab (app/pluginSettings.ts)
     },
     syncLines: async (id) => (await sync.refresh().catch(() => undefined), syncLines(sync.info(id), id)),
     // The Daily re-reads the synced files when the app comes to the front and on the vault's "raw" event (both below). While the Daily is open, a fallback every 30 s while it is visible

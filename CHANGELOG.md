@@ -12,6 +12,14 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 - Studio releases up to 0.80.0 (API contract 7.7) are accepted: the plugin was checked against 0.80.0's published API description, and every call it makes only gained optional things since 0.73.1. The Studio's update check no longer has to stop at "the plugin must support it first".
 
+### Changes
+
+- The Daily's menu now holds only reader controls: Digest time (with a notice that a change applies from the next edition), Show what the digest sent, Copy a report and Advanced reader settings, which opens the plugin's settings at the Daily digest group. Write automatically is in the plugin's settings only; Story grouping is always the current rules.
+- The Feed's menu shows Order, Blyg, Length and the switches directly when opened; the menu button closes all of it again and keeps your choices. Advanced feed settings opens the Reader group of the plugin's settings, and the Rename button is gone from Blygs I follow.
+- Mentions: Show dismissed lists the mentions you dismissed, and Restore brings one back.
+- A reply shows a quiet "In response to" line above its text; it opens the post it answers.
+- The Daily's unedited edition has its own look: plain type, ruled entries and the author in the accent colour.
+
 ### Fixes
 
 - The Daily's date no longer breaks inside a word on a phone: the date keeps its longest word whole and is a little smaller on narrow screens.

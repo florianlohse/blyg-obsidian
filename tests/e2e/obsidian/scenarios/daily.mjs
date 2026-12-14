@@ -631,9 +631,9 @@ await runScenario({ data }, async (s) => {
     const states = [
       ["plain feed", ""],
       ["unread only", `v.filter = { ...v.filter, unreadOnly: true }`],
-      ["unread only, choices open", `v.filtersOpen = true`],
+      ["unread only, choices open", `v.menu.open = true`],
       ["source = one blyg, choices open", `v.filter = { ...v.filter, source: v.data.posts[0].subscriptionId }`],
-      ["four choices, closed", `v.filtersOpen = false; v.filter = { ...v.filter, sort: "oldest", length: "short" }`],
+      ["four choices, closed", `v.menu.open = false; v.filter = { ...v.filter, sort: "oldest", length: "short" }`],
       ["long status", `v.filter = { sort: "newest", source: null, unreadOnly: false, length: "any", repliesToMe: false }; v.status = "Checked 12 min ago, 3 new posts from 2 blygs and a very long extra remark about it"`],
       ["error status", `v.status = "The Studio could not be reached (HTTP 503). Trying again in 5 minutes."`],
       ["busy (loading)", `v.status = ""; v.busyCount = 1`],

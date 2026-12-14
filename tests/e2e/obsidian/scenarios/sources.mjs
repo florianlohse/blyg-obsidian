@@ -132,7 +132,34 @@ await runScenario({ data }, async (s) => {
     });
     check(look.btns[0]?.[0] === "Follow" && look.btns[0]?.[1] === false && !look.btns.some(([t]) => t === "Look up"), `${label}: the field's button says Follow, flat (not the accent fill) (${JSON.stringify(look.btns)})`);
     check(/address/i.test(look.placeholder ?? "") && /https/.test(look.placeholder ?? ""), `${label}: the placeholder says what to enter (${JSON.stringify(look.placeholder)})`);
-    check(look.nameW <= 400 && look.rename.length === 2 && look.rename[0][0] === "Rename in the Studio" && look.rename[1][0] === "Unfollow" && look.rename.every(([, bg, bw, fs]) => bg === "rgba(0, 0, 0, 0)" && bw === "0px" && fs <= look.statusFs + 0.5), `${label}: rows: normal-weight title, Rename in the Studio and Unfollow as small flat text actions (${JSON.stringify(look)})`);
+    check(look.nameW <= 400 && look.rename.length === 1 && look.rename[0][0] === "Unfollow" && look.rename.every(([, bg, bw, fs]) => bg === "rgba(0, 0, 0, 0)" && bw === "0px" && fs <= look.statusFs + 0.5), `${label}: rows: normal-weight title, Unfollow as a small flat text action (#450: no Rename button) (${JSON.stringify(look)})`);
+    check(look.sep === "1px" && !look.boxed && !look.over && look.modalW, `${label}: a thin separator between rows, no boxes, nothing wider than the screen (${JSON.stringify({ sep: look.sep, boxed: look.boxed, over: look.over, modalW: look.modalW })})`);
+    // Unfollow is still asked about first
+    await page.evaluate(() => activeDocument.querySelector(".modal-container .blyg-follow-unfollow").click());
+    await wait(400);
+    const q = await page.evaluate(() => activeDocument.querySelector(".modal-container .modal-content")?.textContent ?? "");
+    check(/Unfollow Fresh title\?/.test(q) && /deletes the posts it imported/.test(q), `${label}: Unfollow still asks first and says what the Studio deletes`);
+    await page.evaluate(() => [...activeDocument.querySelectorAll(".modal-container button")].find((b) => b.textContent === "Keep following")?.click());
+    await wait(400);
+    check(asked.length === before + 1, `${label}: no further request while it stays open (${asked.length - before})`);
+
+    // ---- the field and the rows
+    const look = await page.evaluate(() => {
+      const d = activeDocument;
+      const m = d.querySelector(".modal-container");
+      const btns = [...m.querySelectorAll(".setting-item button")];
+      const input = m.querySelector(".setting-item input");
+      const row = m.querySelector(".blyg-follow-row");
+      const name = m.querySelector(".blyg-follow-name");
+      const ren = [...m.querySelector(".blyg-follow-row").querySelectorAll(".blyg-linkbtn")];
+      const stat = m.querySelector(".blyg-follow-status");
+      const rr = row.getBoundingClientRect();
+      const second = m.querySelectorAll(".blyg-follow-row")[1];
+      return { btns: btns.map((b) => [b.textContent, b.classList.contains("mod-cta")]), placeholder: input?.getAttribute("placeholder"), nameW: +getComputedStyle(name).fontWeight, rename: ren.map((b) => [b.textContent, getComputedStyle(b).backgroundColor, getComputedStyle(b).borderTopWidth, parseFloat(getComputedStyle(b).fontSize), b.tagName]), statusFs: parseFloat(getComputedStyle(stat).fontSize), sep: second ? getComputedStyle(second).borderTopWidth : null, boxed: getComputedStyle(row).backgroundColor !== "rgba(0, 0, 0, 0)" || getComputedStyle(row).borderLeftWidth !== "0px", over: rr.right > innerWidth + 0.5 || ren.some((b) => b.getBoundingClientRect().right > innerWidth + 0.5), modalW: m.querySelector(".modal").scrollWidth <= m.querySelector(".modal").clientWidth + 1 };
+    });
+    check(look.btns[0]?.[0] === "Follow" && look.btns[0]?.[1] === false && !look.btns.some(([t]) => t === "Look up"), `${label}: the field's button says Follow, flat (not the accent fill) (${JSON.stringify(look.btns)})`);
+    check(/address/i.test(look.placeholder ?? "") && /https/.test(look.placeholder ?? ""), `${label}: the placeholder says what to enter (${JSON.stringify(look.placeholder)})`);
+    check(look.nameW <= 400 && look.rename.length === 1 && look.rename[0][0] === "Unfollow" && look.rename.every(([, bg, bw, fs]) => bg === "rgba(0, 0, 0, 0)" && bw === "0px" && fs <= look.statusFs + 0.5), `${label}: rows: normal-weight title, Unfollow as a small flat text action (#450: no Rename button) (${JSON.stringify(look)})`);
     check(look.sep === "1px" && !look.boxed && !look.over && look.modalW, `${label}: a thin separator between rows, no boxes, nothing wider than the screen (${JSON.stringify({ sep: look.sep, boxed: look.boxed, over: look.over, modalW: look.modalW })})`);
     // Unfollow is still asked about first
     await page.evaluate(() => activeDocument.querySelector(".modal-container .blyg-follow-unfollow").click());
@@ -147,7 +174,7 @@ await runScenario({ data }, async (s) => {
     check((await modalText(".setting-item-name")).includes("Name"), `${label}: Rename in the Studio still opens the rename view`);
     await page.evaluate(() => [...activeDocument.querySelectorAll(".modal-container button")].find((b) => b.textContent === "Cancel")?.click());
     await wait(400);
-    check(asked.length === before + 1, `${label}: going to Rename and back asked nothing more (${asked.length - before})`);
+    check(asked.length === before + 1, `${label}: opening the Unfollow question and cancelling it asked nothing more (${asked.length - before})`);
     await closeModal();
     await wait(3000);
     check(asked.length === before + 1, `${label}: nothing is asked while the screen is closed (${asked.length - before})`);

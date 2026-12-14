@@ -661,6 +661,14 @@
 /* Header: the way back and on to the next post are large and first. */
 /* a mention's own button row */
 .blyg-reader-mention-actions { display: flex; justify-content: flex-end; margin-top: var(--size-2-2); }
+/* #414: the quiet line above a reply's body */
+.blyg-reader-inresponse { display: block; background: none; border: 0; box-shadow: none; padding: 0; margin: 0 0 var(--size-4-2); color: var(--text-muted); font-size: var(--font-ui-smaller); text-align: left; cursor: pointer; }
+.blyg-reader-inresponse:hover { color: var(--text-normal); }
+/* #444: the Show dismissed switch and the dismissed list */
+.blyg-reader-dismissed-switch { display: flex; justify-content: flex-end; margin-bottom: var(--size-2-2); }
+.blyg-reader-dismissed { margin-top: var(--size-4-4); opacity: 0.8; }
+.blyg-reader-dismissed-row { padding: var(--size-4-2) 0; border-top: 1px solid var(--background-modifier-border); }
+.blyg-reader-mention-actions .blyg-reader-quiet + .blyg-reader-quiet { margin-left: var(--size-4-3); }
 .blyg-reader-bar-main { margin-bottom: var(--size-4-1); padding-bottom: var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); }
 .blyg-reader-bar-main { --blyg-btn-h: 44px; }
 .blyg-reader-bar-main .blyg-reader-btn { font-size: var(--font-ui-medium); }
@@ -1267,3 +1275,9 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-tk-label { font-size: var(--font-ui-smaller); color: var(--text-faint); user-select: none; margin-right: 0.5em; }
 .markdown-reading-view .blyg-tk-block-text > .blyg-tk-label { display: block; margin: 0 0 0.2em; }
 .blyg-tk-label.is-warn { color: var(--text-warning, var(--text-muted)); }
+
+/* #327: the unedited (non-AI) Daily reads as a ledger: plain interface type for headlines, a rule between entries, the author in the accent colour. The AI-edited edition has none of this. */
+.blyg-daily-raw button.blyg-story-headline:is(.blyg-story-font-serif, .blyg-story-font-sans, .blyg-story-font-mono, .blyg-group-headline), .blyg-daily-raw button.blyg-story-headline { font-family: var(--font-interface); font-size: calc(var(--font-text-size, 16px) * 1.08); line-height: 1.3; font-weight: var(--font-semibold); letter-spacing: 0; }
+.blyg-daily-raw .blyg-daily-cluster, .blyg-daily-raw .blyg-daily-row { border-bottom: 1px solid var(--background-modifier-border); padding-block: var(--size-4-2); }
+.blyg-daily-raw .blyg-story-by { font-style: normal; font-weight: var(--font-semibold); color: var(--text-accent); }
+.blyg-daily-raw .blyg-daily-kicker { color: var(--text-accent); }

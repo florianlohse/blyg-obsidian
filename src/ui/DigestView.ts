@@ -604,6 +604,7 @@ export class BlygDailyView extends ItemView {
     publishPlacement(undefined, null); // set again by a page with sections
     root.empty();
     for (const f of ["default", "serif", "sans", "mono"] as const) root.toggleClass(`is-font-${f}`, f === this.host.font());
+    root.toggleClass("blyg-daily-raw", this.viewing === null && !this.written.some((w) => w !== null)); // #327: the unedited edition has its own look (a ledger: plain type, ruled rows, the author first); the AI-edited edition is untouched
     const today = model?.edition ?? null;
     const savedRec = this.viewing !== null ? this.past.find((e) => e.id === this.viewing) : undefined;
     const pastRec = savedRec ? projectPast(this.host.menu?.storyRules?.() ?? "v1", savedRec, this.byId) : undefined; // #364: the same record under the chosen Story rules; nothing is written
@@ -613,7 +614,7 @@ export class BlygDailyView extends ItemView {
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
     const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined, this.written.some((w) => w !== null)), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), restyle: () => (this.viewing !== null && this.render(model), void this.redrawSynced()), page: () => this.pageFacts() });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts() });
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));

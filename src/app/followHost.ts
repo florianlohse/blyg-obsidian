@@ -40,7 +40,7 @@ export function createFollowHost(deps: { app: App; build: () => ReaderStudio; ma
   const store = followedStore(deps);
   return {
     ...(deps.check ? { checkConnection: deps.check } : {}),
-    openSettings: () => openPluginSettings(deps.app, deps.manifest.id), // Obsidian's own settings window, on this plugin's tab
+    openSettings: (heading) => openPluginSettings(deps.app, deps.manifest.id, undefined, heading), // Obsidian's own settings window, on this plugin's tab
     openFollowed: (prefill) => openSubscriptions(deps.app, { build: deps.build, store, ...(prefill !== undefined ? { prefill } : {}) }),
     subscriptionOf: async (origin, remoteId) => {
       const built = deps.build();

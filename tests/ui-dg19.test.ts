@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => ({ setIcon: (el: FakeEl, name: string) => void (el.icon = name) }));
 
 import { drawFeedStart } from "../src/ui/readerStart";
-import { drawMenuButton, drawMenuPanel, sortValue, type FeedMenu } from "../src/ui/readerMenu";
+import { drawMenuButton, drawMenuPanel, type FeedMenu } from "../src/ui/readerMenu";
 import { drawMenuRow, fillMenuRow } from "../src/ui/menuRow";
 import { drawSavedMark, SAVED_MARK_CLASS } from "../src/ui/savedMark";
 import { stepCount, stepLabel, type Step } from "../src/ui/readerSteps";
@@ -89,7 +89,7 @@ describe("the feed's menu", () => {
   const make = (over: Partial<FeedMenu> = {}): { menu: FeedMenu; log: string[]; state: { open: boolean } } => {
     const state = { open: false };
     const log: string[] = [];
-    return { state, log, menu: { state, repaint: () => void log.push("repaint"), sort: { value: "Newest", run: () => void log.push("sort") }, sources: () => void log.push("sources"), settings: () => void log.push("settings"), ...over } };
+    return { state, log, menu: { state, repaint: () => void log.push("repaint"), sources: () => void log.push("sources"), settings: () => void log.push("settings"), ...over } };
   };
   it("has a hamburger button with a label that unfolds the panel and says so", () => {
     const { menu, state, log } = make();
@@ -99,7 +99,7 @@ describe("the feed's menu", () => {
     b.click();
     expect([state.open, log]).toEqual([true, ["repaint"]]);
   });
-  it("holds Sort & filter, Sources and Settings (in that order), nothing while folded, and a pick folds it again", () => {
+  it("holds Sources and Advanced feed settings (in that order; the sort and filter controls are drawn by the view while the menu is open, #450), nothing while folded, and a pick folds it again", () => {
     const { menu, state, log } = make();
     const header = new FakeEl("div");
     drawMenuPanel(el(header), menu);
@@ -107,22 +107,19 @@ describe("the feed's menu", () => {
     state.open = true;
     drawMenuPanel(el(header), menu);
     const rows = header.all().filter((e) => e.hasClass("blyg-menurow"));
-    expect(rows.map((r) => r.kids[0]?.text)).toEqual(["Sort & filter", "Sources", "Settings"]);
-    expect(rows.map((r) => r.kids[2]?.text)).toEqual(["›", "›", "›"]);
-    expect(rows.map((r) => r.hasClass("blyg-reader-filterbtn") || r.hasClass("blyg-reader-sources") || r.hasClass("blyg-reader-settings"))).toEqual([true, true, true]);
-    rows[1]?.click();
+    expect(rows.map((r) => r.kids[0]?.text)).toEqual(["Sources", "Advanced feed settings"]);
+    expect(rows.map((r) => r.kids[2]?.text)).toEqual(["›", "›"]);
+    expect(rows.map((r) => r.hasClass("blyg-reader-sources") || r.hasClass("blyg-reader-settings"))).toEqual([true, true]);
+    rows[0]?.click();
     expect([state.open, log]).toEqual([false, ["sources", "repaint"]]);
   });
-  it("leaves out Sort & filter while there is nothing to sort, and Settings where the host cannot open them", () => {
-    const { menu, state } = make({ sort: null });
+  it("leaves out Advanced feed settings where the host cannot open them", () => {
+    const { menu, state } = make();
     delete (menu as { settings?: unknown }).settings;
     state.open = true;
     const header = new FakeEl("div");
     drawMenuPanel(el(header), menu);
     expect(header.all().filter((e) => e.hasClass("blyg-menurow")).map((r) => r.kids[0]?.text)).toEqual(["Sources"]);
-  });
-  it("says in the Sort & filter row how many choices are made, or the order", () => {
-    expect([sortValue(0, "Newest"), sortValue(1, "Newest"), sortValue(4, "Newest")]).toEqual(["Newest", "1 choice", "4 choices"]);
   });
 });
 
