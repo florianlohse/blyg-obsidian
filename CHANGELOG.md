@@ -18,7 +18,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 - The Feed's menu shows Order, Blyg, Length and the switches directly when opened; the menu button closes all of it again and keeps your choices. Advanced feed settings opens the Reader group of the plugin's settings, and the Rename button is gone from Blygs I follow.
 - Mentions: Show dismissed lists the mentions you dismissed, and Restore brings one back.
 - A reply shows a quiet "In response to" line above its text; it opens the post it answers.
-- The Daily's unedited edition has its own look: plain type, ruled entries and the author in the accent colour.
+- The Daily's unedited edition has its own look: plain headline type and the author in the accent colour.
 
 ### Fixes
 
