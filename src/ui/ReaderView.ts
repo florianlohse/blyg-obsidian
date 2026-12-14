@@ -11,7 +11,7 @@ import { isUnread, type InboundMention, type ReadingPost } from "../studio/readi
 import { quickPost } from "./quickMenu";
 import { renderForeign, type ImageMode } from "./defang"; import { excerptOf } from "./readerExcerpt";
 export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
-import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
+import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
 import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras";
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
@@ -837,7 +837,7 @@ export class BlygReaderView extends ItemView {
     chip("Unread only", this.filter.unreadOnly, "Show only posts you have not read", (v) => { this.filter.unreadOnly = v; });
     chip("Replies to my posts", this.filter.repliesToMe, "Show only replies to your own posts", (v) => { this.filter.repliesToMe = v; });
     if (this.shelfUi.usable) chip(`Saved (${this.shelfUi.count})`, this.shelfUi.view !== null, "Show only the posts you saved for later (your shelf)", (v) => void this.shelfUi.show(v));
-    if (activeFilters({ ...this.filter, sort: "newest" }) > 0) this.button(chips, "Clear filter", () => this.clearFilters(), { cls: "blyg-reader-chip-clear", title: "Lift every choice again (the order stays)" });
+    drawFilterTail(chips, { shown: this.shelfUi.view?.length ?? arrange(posts, this.filter, this.mineIds).length, total: posts.length, filtered: activeFilters({ ...this.filter, sort: "newest" }) > 0, button: (text, onClick, opts) => this.button(chips, text, onClick, opts), clear: () => this.clearFilters() });
   }
 
   /**

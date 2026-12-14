@@ -45,6 +45,12 @@ describe("List reposted items", () => {
     listRepostedItems({ ...r.deps, oldOrigin: () => "" });
     expect(r.shown[0]?.intro).toContain("2 notes in Studio folders were reposted; 1 without an old address (shown as -).");
   });
+  it("a double repost: the window warns that the map is ambiguous (#227)", () => {
+    const r = rig([note("A"), note("B", { blyg_id: "9123456789abcdefghjkmnpqrs" })]);
+    listRepostedItems(r.deps);
+    expect(r.shown[0]?.intro).toContain("1 old id is listed more than once");
+    expect(r.shown[0]?.text).toContain("# WARNING:");
+  });
   it("tells whether copying worked", () => {
     const r = rig([note("Essay")]);
     listRepostedItems(r.deps);

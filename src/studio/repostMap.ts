@@ -40,8 +40,18 @@ export function repostMap(notes: { name: string; frontmatter: Record<string, unk
   return lines.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Old ids that appear on more than one line (a note reposted twice): the redirect rules would send one old address to two new ones. Sorted. #227 */
+export function repeatedOldIds(lines: RepostLine[]): string[] {
+  const seen = new Map<string, number>();
+  for (const l of lines) seen.set(l.oldId, (seen.get(l.oldId) ?? 0) + 1);
+  return [...seen].filter(([, n]) => n > 1).map(([id]) => id).sort();
+}
+
 /** The text to copy: a header, then `kind old-id new-id old-page new-page # note name` per line (the name last, because it may hold spaces). */
 export function repostMapText(lines: RepostLine[], studioOrigin: string): string {
   const head = `# Reposted items: kind old-id new-id old-page new-page # note name. Studio ${studioOrigin}`;
-  return [head, ...lines.map((l) => `${l.kind} ${l.oldId} ${l.newId} ${l.oldPage ?? "-"} ${l.newPage} # ${l.name}`)].join("\n");
+  // A repeated old id makes the map ambiguous: say so in the text itself, where it is copied from, and mark the lines concerned.
+  const repeated = new Set(repeatedOldIds(lines));
+  const warning = repeated.size > 0 ? [`# WARNING: ${repeated.size} old id${repeated.size === 1 ? " appears" : "s appear"} on more than one line (marked REPEATED). One old address cannot redirect to two new ones: keep only the note that should win.`] : [];
+  return [head, ...warning, ...lines.map((l) => `${l.kind} ${l.oldId} ${l.newId} ${l.oldPage ?? "-"} ${l.newPage} # ${repeated.has(l.oldId) ? "REPEATED " : ""}${l.name}`)].join("\n");
 }

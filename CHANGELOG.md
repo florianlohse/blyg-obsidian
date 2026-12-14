@@ -14,6 +14,9 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- Writing panel: with text selected in a note, “New fragment” and “New thread” turn to the accent colour and a line under them says what happens (“Extract selection · 42 words · replaced here by an embed”). If the selection is longer than a fragment may be, “New fragment” is greyed out with the reason and “New thread” stays available.
+- The Feed's menu says how many posts your choices leave (“12 of 87 posts”).
+- “List reposted items” warns when an old item appears on more than one line (a note reposted twice) and marks those lines.
 - Mentions: Show dismissed lists the mentions you dismissed, and Restore brings one back.
 - A reply shows a quiet "In response to" line above its text; it opens the post it answers.
 - The unedited Daily has its own look: plain headline type and the author in the accent colour. The Rename button is gone from Blygs I follow.

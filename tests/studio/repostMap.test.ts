@@ -1,7 +1,7 @@
 // The map of reposted items that the S3 redirect rules are written from (roadmap S3.1).
 import { describe, expect, it } from "vitest";
 import { studioAddress } from "../../src/studio/address";
-import { repostMap, repostMapText } from "../../src/studio/repostMap";
+import { repeatedOldIds, repostMap, repostMapText } from "../../src/studio/repostMap";
 
 const address = studioAddress({ baseUrl: "https://blyg.example.com", mount: "" });
 if (!address) throw new Error("test address");
@@ -44,5 +44,27 @@ describe("repostMap", () => {
 
   it("is empty when nothing was reposted", () => {
     expect(repostMap([notes[2] as (typeof notes)[number], notes[3] as (typeof notes)[number]], address, "")).toEqual([]);
+  });
+
+  // #227: a note reposted twice leaves two notes with the same old id; the redirect map must say so instead of listing both quietly.
+  it("marks an old id that appears twice (a double repost) and warns in the text", () => {
+    const NEW_2 = "a0000000000000000000000009";
+    const twice = [
+      { name: "First repost", frontmatter: { blyg_origin: "https://blyg.example.com/", blyg_id: NEW, blyg_previous: { id: OLD } } },
+      { name: "Second repost", frontmatter: { blyg_origin: "https://blyg.example.com/", blyg_id: NEW_2, blyg_previous: { id: OLD } } },
+      { name: "Once", frontmatter: { blyg_origin: "https://blyg.example.com/", blyg_id: NEW_T, blyg_kind: "thread", blyg_previous: { id: OLD_T } } },
+    ];
+    const lines = repostMap(twice, address, "https://old.example.com/blyg/");
+    expect(repeatedOldIds(lines)).toEqual([OLD]);
+    const rows = repostMapText(lines, address.origin).split("\n");
+    expect(rows[1]).toMatch(/^# WARNING: 1 old id appears on more than one line/);
+    expect(rows.filter((r) => r.includes("# REPEATED "))).toHaveLength(2);
+    expect(rows.find((r) => r.endsWith("# Once"))).toBeDefined();
+  });
+
+  it("adds no warning when every old id is used once", () => {
+    const text = repostMapText(repostMap(notes, address, "https://old.example.com/blyg/"), address.origin);
+    expect(text).not.toContain("WARNING");
+    expect(text).not.toContain("REPEATED");
   });
 });
