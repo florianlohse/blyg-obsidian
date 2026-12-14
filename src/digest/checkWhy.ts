@@ -21,8 +21,7 @@ export function drawable(page: Pick<PageFacts, "liveIds">): (id: string) => bool
 
 /** Why the page does not count a held post for this edition's window (null: it does), in the order the page decides: `livePosts` in src/digest/daily.ts. `byCreated`: the edition's rule (src/digest/windowRule.ts). */
 export function whyNotLive(p: ReadingPost, since: number, until: number, byCreated: boolean): string | null {
-  if (p.own === true) return "own";
-  if (p.subscriptionId === "") return "no-subscription";
+  if (p.own !== true && p.subscriptionId === "") return "no-subscription";
   if (p.withdrawn) return "withdrawn";
   if (livePosts([p], since, until, byCreated).length > 0) return null;
   const at = byCreated ? effectiveTime(p) : postTime(p);

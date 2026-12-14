@@ -50,12 +50,12 @@ describe("#193 skip read", () => {
     expect(stepTarget(at, 1)).toBe(3);
   });
   it("the switch is only offered in the Daily's walk and reports its state", () => {
-    const made: Array<{ text: string; cls?: string }> = [];
-    const h = { button: (_p: unknown, text: string, _run: unknown, o: { cls?: string }) => (made.push({ text, cls: o.cls }), { setAttr: () => undefined }) } as never;
+    const made: Array<{ text: string; cls?: string; icon?: string; label?: string; pressed?: boolean }> = [];
+    const h = { button: (_p: unknown, text: string, _run: unknown, o: { cls?: string; icon?: string; label?: string; pressed?: boolean }) => (made.push({ text, cls: o.cls, icon: o.icon, label: o.label, pressed: o.pressed }), { setAttr: () => undefined }) } as never;
     skipToggle({} as never, { keys: ["a"], at: 0, mode: "feed" }, false, h, () => undefined);
     expect(made).toEqual([]);
     skipToggle({} as never, { keys: ["a"], at: 0, mode: "digest" }, true, h, () => undefined);
-    expect(made).toEqual([{ text: "Unread only", cls: "blyg-reader-skipread is-on" }]);
+    expect(made).toEqual([{ text: "", cls: "blyg-reader-skipread is-on", icon: "list-filter", label: "Unread only", pressed: true }]); // a glyph button: it must fit a 320 px thumb row (#443)
   });
   it("is kept in a store (the settings) so a restart finds it; without one it stays in the object", () => {
     let saved = false;

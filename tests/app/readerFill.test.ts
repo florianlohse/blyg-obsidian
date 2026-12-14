@@ -190,3 +190,18 @@ describe("freshness of retained posts (each against a post outside the newest 20
     expect(r.ok && find(r.posts, target.remoteId)?.readVersion).toBeNull(); // the snapshot, until the counters move
   });
 });
+
+describe("the digest's read always asks for the owner's own posts (#424)", () => {
+  it("the walk down and the quick read both ask, even when a list is already held", async () => {
+    const asked: Array<{ own?: boolean; ownAlways?: boolean; mentions?: boolean }> = [];
+    const host = {
+      load: async (_p: unknown, o: { own?: boolean; ownAlways?: boolean }) => (asked.push({ own: o.own, ownAlways: o.ownAlways, mentions: (o as { mentions?: boolean }).mentions }), { ok: true as const, data: { posts: [], mentions: [], note: "", studioOrigin: null, incremental: true, mentionsFetched: false } }),
+      fill: async (o: { own: boolean; mentions: boolean }) => (asked.push({ own: o.own, mentions: o.mentions }), { ok: true as const, data: { posts: [], mentions: [], note: "", studioOrigin: null }, fill: { oldest: null, ended: true, reached: false, capped: false, interrupted: false } }),
+    };
+    const sync = { lastFullAt: 0, readingMoved: false, movedWithoutNew: false };
+    const held = { posts: [], mentions: [] };
+    await readListAfter(host, held, sync, true, 1_000_000, { since: 0, coverage: null, retainedOnly: 0 });
+    await readListAfter(host, held, { ...sync, lastFullAt: 999_999 }, true, 1_000_000);
+    expect(asked).toEqual([{ own: true, mentions: true }, { own: true, ownAlways: true, mentions: true }]); // a tapped Refresh reads the mentions too (#422)
+  });
+});

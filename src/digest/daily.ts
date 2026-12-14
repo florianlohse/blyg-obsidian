@@ -48,7 +48,7 @@ export interface DailyModel {
   edition?: number;
   since: number;
   until: number;
-  /** Posts of blygs read that fall in the window (the owner's own and withdrawn ones are not counted). */
+  /** Posts that fall in the window: those of the blygs read and the owner's own (withdrawn ones are not counted). */
   postCount: number;
   /** Stories (two or more posts) on the front page: the only ones the AI layer is asked about. */
   front: Cluster[];
@@ -67,9 +67,19 @@ export interface DailyModel {
 
 const inWindow = (t: number, since: number, until: number): boolean => t >= since && t <= until;
 
-/** The posts of blygs read that fall in the window and are not withdrawn: what a Daily is made of. `byCreated`: the edition's window follows the creation date (src/digest/windowRule.ts); else `observedAt`. */
+/**
+ * The posts a Daily is made from, whoever wrote them (#424): the posts of the blygs read AND the owner's own published posts, which take part like anyone's (stories, conversations, the Mixed bag). Not
+ * the posts no blyg holds (a quote of someone not read, `subscriptionId` "" and not own). An imported copy of an own item (the owner reads their own blyg too) is dropped: the own post stands for it,
+ * so nothing appears twice. Reading state is the reader's: an own post is never unread, and nothing can be marked on it.
+ */
+export function eligiblePosts(posts: readonly ReadingPost[]): ReadingPost[] {
+  const own = new Set(posts.filter((p) => p.own === true).map((p) => p.remoteId));
+  return posts.filter((p) => (p.own === true || p.subscriptionId !== "") && (p.own === true || !own.has(p.remoteId)));
+}
+
+/** The posts of blygs read and the owner's own that fall in the window and are not withdrawn: what a Daily is made of. `byCreated`: the edition's window follows the creation date (src/digest/windowRule.ts); else `observedAt`. */
 export const livePosts = (posts: readonly ReadingPost[], since: number, until: number, byCreated = false): ReadingPost[] =>
-  posts.filter((p) => !p.own && p.subscriptionId !== "" && !p.withdrawn && inWindow(byCreated ? effectiveTime(p) : postTime(p), since, until));
+  eligiblePosts(posts).filter((p) => !p.withdrawn && inWindow(byCreated ? effectiveTime(p) : postTime(p), since, until));
 
 /** What the page can say about how the Daily is made. */
 export interface DailyOptions {
@@ -85,7 +95,7 @@ export interface DailyOptions {
 
 /** `grouped`: the stories and Mixed bag an edition has already settled (src/digest/stable.ts); absent: group the window's posts afresh. */
 export function buildDaily(posts: readonly ReadingPost[], mentions: readonly InboundMention[], since: number, until: number, grouped?: Grouped, edition?: number, opts: DailyOptions = {}): DailyModel {
-  const read = posts.filter((p) => !p.own && p.subscriptionId !== "");
+  const read = eligiblePosts(posts);
   const timeOf = opts.created ? effectiveTime : postTime;
   const fresh = read.filter((p) => inWindow(timeOf(p), since, until));
   const live = fresh.filter((p) => !p.withdrawn);

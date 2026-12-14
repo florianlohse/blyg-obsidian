@@ -71,7 +71,7 @@ export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost {
   /** Load the stream and the mentions, or say in words why not. */
   load(
     onProgress?: (postsSoFar: ReadingPost[]) => void,
-    opts?: { known?: Map<string, string> | null; mentions?: boolean; force?: boolean; own?: boolean },
+    opts?: { known?: Map<string, string> | null; mentions?: boolean; force?: boolean; own?: boolean; ownAlways?: boolean },
   ): Promise<{ ok: true; data: ReaderData } | { ok: false; message: string }>;
   /** The list kept by the last session (for the Studio now in use), or null. Posts of other people: in the plugin's own folder, never in a note. */
   readCache(): Promise<{ posts: ReadingPost[]; mentions: InboundMention[]; savedAt: number; studioOrigin: string } | null>;
@@ -855,7 +855,7 @@ export class BlygReaderView extends ItemView {
     const slots = drawHeaderSlots(h, { reserveFetch: fetchPending({ subscriptionId: p.subscriptionId, withdrawn: p.withdrawn, inFeed: this.inFeed(p) }), status: this.status });
     const toPost = this.trail.length > 0 || this.returnTo.active;
     this.button(slots.top, toPost ? "Back" : "Reader", () => this.closePost(), { cls: "blyg-reader-back", title: toPost ? "Back to the post you came from" : "Back to the reader" });
-    if (where) { skipToggle(slots.top, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); stepCount(slots.top, where); } // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
+    if (where) { skipToggle(slots.top, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); stepCount(slots.top, where); } // (this copy shows only on a 320 px phone, where the thumb row has no room: styles.css) // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
     // The second line: the blyg (its name is the only link), and under it the small print, one line that gives way at its end: the saved mark, how long it takes to read (bold, first), when, and the replies chip when something answers it.
     const blygUrl = p.origin ?? (web ? new URL(web).origin : null);
     // The name opens the post's own page (what the Browser button did); a post with no page of its own opens its blyg.
@@ -883,7 +883,7 @@ export class BlygReaderView extends ItemView {
     drawDigestChip(rest, p);
 
     // Row 2: the thumb row. Equal room either side of Reply, so Next in the corner is not next to it.
-    const row = slots.thumb;
+    const row = slots.thumb; if (where) skipToggle(row, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); // #443: the unread switch at the left end of the thumb row
     if (p.own === true) {
       // Your own post: no read mark; the note it came from is one tap away.
       this.button(row, "Open note", async () => {

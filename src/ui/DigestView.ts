@@ -16,8 +16,8 @@ import { earned, explicitGroups, projectPast } from "../digest/storyRules";
 import { isReplyToMine } from "./readerFeed";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
-import type { Coverage } from "../digest/editionPosts";
-import { inputReadDue } from "../digest/inputRead";
+import { coverageNote, type Coverage } from "../digest/editionPosts";
+import { inputReadDue, newEditionReadDue } from "../digest/inputRead";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
 import { IMAGE_POST, byLine, contentLine, topicOf } from "../digest/singleLine";
 import { isImageOnly } from "../digest/quotes";
@@ -51,8 +51,10 @@ import { photosOf } from "../digest/photos";
 
 /** When the last automatic read for missing inputs started (the session; the view is rebuilt on every return from the Feed). */
 let lastInputRead: number | null = null;
+/** The edition for which the page already updated itself on open (#426), this session. */
+let newEditionDone: number | null = null;
 /** For tests: forget the throttle. */
-export const forgetInputRead = (): void => void (lastInputRead = null);
+export const forgetInputRead = (): void => void ((lastInputRead = null), (newEditionDone = null));
 
 export const BLYG_DAILY_VIEW = "blyg-daily";
 
@@ -117,7 +119,6 @@ export interface DigestHost {
 const REFRESH_HINT = "Fetches new posts from your blygs and groups them. Writes the missing texts only if “Write the digest automatically” is on (uses tokens).";
 /** The refresh's states, said in the line under the date (the meta line). One short line each: it must not wrap and push the page down. */
 const FETCHING = "Fetching new posts…";
-const OLDER_NOT_LOADED = "Older posts not loaded: the read back to the start of this edition did not finish. Refresh tries again.";
 const WRITING = "Writing the texts…";
 const AI_OFF = "AI off: grouped, texts not written";
 const COULD_NOT_CHECK = "Could not check your blygs.";
@@ -309,6 +310,17 @@ export class BlygDailyView extends ItemView {
     await this.finishOpen(model, autoNote);
     this.drain();
     await this.readForInputs(model);
+    await this.readForNewEdition(model);
+  }
+
+  /** #426: the first open of a new edition with the automatic write on updates the page once (see `newEditionReadDue`); the Refresh's own path, so the texts are written by the automatic-write rules. */
+  private async readForNewEdition(model: DailyModel | null): Promise<void> {
+    if (!model || !this.host.refresh || this.checking || !this.contentEl.isConnected) return;
+    const autoOn = await (this.host.ai?.autoOn?.() ?? Promise.resolve(false)).catch(() => false);
+    const facts = { autoOn, current: this.viewing === null, edition: model.edition ?? null, savedAt: this.listSavedAt, online: typeof navigator === "undefined" || navigator.onLine !== false, settled: this.working || this.busy || this.refreshed, doneFor: newEditionDone };
+    if (!newEditionReadDue(facts)) return;
+    newEditionDone = facts.edition;
+    await this.refreshNow(false);
   }
 
   /**
@@ -512,7 +524,8 @@ export class BlygDailyView extends ItemView {
     this.checking = win.checking === true;
     this.missingInputs = win.missing ?? 0;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
-    if (this.coverage && !this.coverage.complete && !this.checking) this.syncText = [...this.syncText, OLDER_NOT_LOADED];
+    const gap = this.checking ? null : coverageNote(this.coverage);
+    if (gap !== null) this.syncText = [...this.syncText, gap];
     const ids = new Set([...storiesOf(model).flatMap((c) => c.posts.map((p) => p.remoteId)), ...model.mixed.map((p) => p.remoteId)]);
     // "New" is a post the Studio first saw after the previous read of this view; a post that merely joined it (an older one a walk back to the window's start brought in) is not new.
     const after = this.lastReadAt ?? 0;

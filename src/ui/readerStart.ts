@@ -30,9 +30,15 @@ export function heldList(): Saved | null {
   if (memory.list) applyMarks(memory.list.posts, memory.list.savedAt);
   return memory.list;
 }
-/** The digest read the saved list: a reader made for a post starts from it too (never marks the session as asked). */
+/**
+ * The digest read the saved list: a reader made for a post starts from it too (never marks the session as asked). When the session already holds a list that is as new (the Feed just read or
+ * refreshed, the Digest's own Refresh), the Daily starts from THAT one, not from the file (#447): the file keeps fewer posts and is written a moment later, so the two surfaces would show
+ * different post sets of the same Studio. A list of another Studio is never taken in its place.
+ */
 export function seedSaved(list: Saved | null): Saved | null {
-  if (list && !memory.list) memory.list = list;
+  const held = memory.list;
+  if (held && (list === null || (held.savedAt >= list.savedAt && (held.studioOrigin === list.studioOrigin || held.studioOrigin === "" || list.studioOrigin === "")))) return heldList();
+  if (list && !held) memory.list = list;
   return list;
 }
 export const listLoadedThisSession = (): boolean => memory.loaded;

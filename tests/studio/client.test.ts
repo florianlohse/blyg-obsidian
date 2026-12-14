@@ -328,6 +328,19 @@ describe("cursor walks", () => {
     expect(all.kind === "ok" && all.value.mentions).toHaveLength(2);
   });
 
+  it("the reader's list holds a mention that is still pending the Studio's check, not a failed, gone or hidden one (#422)", async () => {
+    const { client, studio } = setup();
+    studio.mentions.push(
+      { id: "m1", target_item_id: "A", status: "verified", relation: "stub", hidden: false },
+      { id: "m2", target_item_id: "A", status: "pending", relation: "transclusion", hidden: false },
+      { id: "m3", target_item_id: "A", status: "failed", relation: "stub", hidden: false },
+      { id: "m4", target_item_id: "A", status: "gone", relation: "stub", hidden: false },
+      { id: "m5", target_item_id: "A", status: "pending", relation: "stub", hidden: true },
+    );
+    const got = await client.listInboundMentions();
+    expect(got.kind === "ok" && got.value.mentions.map((m) => m.id)).toEqual(["m1", "m2"]);
+  });
+
   it("counts a mention only when it is verified, visible, and for this item; asks for this item's rows", async () => {
     const { client, studio } = setup();
     studio.mentions.push(

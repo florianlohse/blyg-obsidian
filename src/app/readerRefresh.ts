@@ -69,9 +69,10 @@ export interface ListSnapshot {
 export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: FillFn }, held: ListSnapshot | null, sync: SyncMemory, force: boolean, now: number, plan?: FillPlan): Promise<{ ok: true; list: ListSnapshot; studioOrigin: string; fill?: FillInfo } | { ok: false; message: string }> {
   if (plan && host.fill) {
     // The first fill, or a reconciliation: the list read down to the window's start (a whole read: the same bookkeeping as a full walk).
-    // It asks for what the read it replaces would ask for: the mentions when that read would be a whole one, the owner's own posts only when nothing is held. Nothing else is requested.
+    // It asks for what the read it replaces would ask for: the mentions when that read would be a whole one; the owner's own posts every time (#424: they take part in the Daily, and a post
+    // published since the last read must arrive with the rest, not wait for a first load). Nothing else is requested.
     const nothingHeld = held === null;
-    const filled = await host.fill({ downTo: plan.since, maxPages: FILL_MAX_PAGES, mentions: nothingHeld || chooseWalk(sync, now, true, force) === "full", own: nothingHeld, force });
+    const filled = await host.fill({ downTo: plan.since, maxPages: FILL_MAX_PAGES, mentions: nothingHeld || force || chooseWalk(sync, now, true, force) === "full", own: true, force }); // a tapped Refresh also reads the mentions (#422)
     if (!filled.ok) return { ok: false, message: filled.message };
     sync.lastFullAt = now;
     sync.readingMoved = false;
@@ -82,7 +83,7 @@ export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: Fi
   }
   const walk = chooseWalk(sync, now, held !== null, force);
   const known = walk === "incremental" && held ? knownOf(held.posts) : null;
-  const got = await host.load(undefined, { known, mentions: walk === "full" || held === null, force, own: true });
+  const got = await host.load(undefined, { known, mentions: walk === "full" || held === null || force, force, own: true, ownAlways: true });
   if (!got.ok) return { ok: false, message: got.message };
   let posts = got.data.posts;
   if (got.data.incremental && held) posts = mergeFresh(held.posts, posts, READER_KEEP);

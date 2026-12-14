@@ -111,7 +111,7 @@ describe("the digest's Refresh is the feed's", () => {
       const first = sync.lastFullAt;
       await refresh({ held: { posts: [post("a"), post("b")], mentions: [] }, alive: () => true, status: () => undefined });
       expect(sync.lastFullAt).toBe(first); // an incremental read leaves it alone
-      expect(count(t.calls, "mentions")).toBe(1); // (the quick look asks for no mentions)
+      expect(count(t.calls, "mentions")).toBe(2); // a tapped Refresh reads the mentions too, also on the quick look (#422: a reply must not wait for the next whole read)
     } finally {
       (globalThis as unknown as { window: unknown }).window = orig;
     }

@@ -119,11 +119,38 @@ describe("buildDaily", () => {
   const mention = (over: Partial<InboundMention>): InboundMention => ({ id: "m1", targetItemId: ID.a, relation: "stub", status: "verified", hidden: false, sourceOrigin: null, sourceId: null, sourcePage: null, sourceAuthorName: "Sam", firstSeen: ago(3), ...over });
   const since = NOW - DAY_MS;
 
-  it("keeps to the window, and leaves out the owner's own posts", () => {
+  it("keeps to the window; the owner's own posts take part like anyone's (#424)", () => {
     const m = buildDaily([post({ text: "Fresh enough to count here." }), post({ text: "Too old to count.", observedAt: ago(50) }), post({ text: "Mine.", own: true, subscriptionId: "" })], [], since, NOW);
+    expect(m.postCount).toBe(2);
+    expect(m.front).toHaveLength(0); // two unrelated posts are single posts: they are in the Mixed bag, not a story
+    expect(m.mixed).toHaveLength(2);
+    expect(m.mixed.some((p) => p.own === true)).toBe(true);
+  });
+  it("authorship does not decide: a conversation between the owner and another author is a story whoever started it (#424)", () => {
+    const mine = (over: Partial<ReadingPost> & { text?: string } = {}): ReadingPost => post({ own: true, subscriptionId: "", subscriptionTitle: "Your blyg", origin: null, readVersion: 1, ...over });
+    const theirs = (over: Partial<ReadingPost> & { text?: string } = {}): ReadingPost => post({ authorName: "Ann", ...over });
+    // the owner's post, a reply by another author quoting it
+    const o1 = mine({ remoteId: ID.a, text: "My question about gardens." });
+    const r1 = theirs({ text: `Answering you.${""}`, contentHtml: `<p>Answering you.</p>${quote(ID.a)}` });
+    // another author's post, the owner's reply quoting it
+    const t2 = theirs({ remoteId: ID.b, text: "Their remark about walls." });
+    const o2 = mine({ contentHtml: `<p>Replying to you.</p>${quote(ID.b)}` });
+    const forward = buildDaily([o1, r1], [], since, NOW);
+    const reverse = buildDaily([t2, o2], [], since, NOW);
+    expect(forward.front.map((c) => c.posts.length)).toEqual([2]);
+    expect(reverse.front.map((c) => c.posts.length)).toEqual([2]);
+    expect(forward.postCount).toBe(2);
+    expect(forward.front[0]?.posts.some((p) => p.own === true)).toBe(true);
+  });
+  it("an imported copy of an own post is not counted twice (#424)", () => {
+    const own = post({ remoteId: ID.c, text: "Published by me.", own: true, subscriptionId: "", readVersion: 1 });
+    const copy = post({ remoteId: ID.c, text: "Published by me.", subscriptionId: "s9" });
+    const m = buildDaily([own, copy], [], since, NOW);
     expect(m.postCount).toBe(1);
-    expect(m.front).toHaveLength(0); // one post is a single post: it is in the Mixed bag, not a story
-    expect(m.mixed).toHaveLength(1);
+    expect(m.mixed[0]?.own).toBe(true);
+  });
+  it("a post no blyg holds (not own, no subscription) stays out", () => {
+    expect(buildDaily([post({ text: "Seen through a quote only.", subscriptionId: "" })], [], since, NOW).postCount).toBe(0);
   });
   it("carries the author's change note when the row has one, and nothing extra when it has none", () => {
     const m = buildDaily([post({ remoteId: ID.a, version: 2, readVersion: 1, text: "Corrected figure." , changeNote: "Fixed the March total" }), post({ remoteId: ID.b, version: 2, readVersion: 1, text: "Another revision." })], [], since, NOW);

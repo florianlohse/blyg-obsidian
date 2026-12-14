@@ -54,7 +54,7 @@ await runScenario({ data }, async (s) => {
     await page.evaluate(() => document.querySelector(".workspace-leaf.mod-active .blyg-reply-preview-edit")?.click());
     await wait(600);
     const editing = await page.evaluate(() => ({ widgets: document.querySelectorAll(".workspace-leaf.mod-active .blyg-reply-preview").length, text: document.querySelector(".workspace-leaf.mod-active .cm-content")?.textContent ?? "" }));
-    check(editing.widgets === 0 && editing.text.includes(`![[${ownId}`), `${layout}: "Edit line" shows the line as written (${editing.widgets} cards)`);
+    check(editing.widgets === 0 && editing.text.includes(`![[${ownId}`), `${layout}: "Edit line" shows the line as written (${editing.widgets} cards; text ${JSON.stringify(editing.text.slice(0, 120))})`);
 
     await openIn(own, "source");
     check((await widgets()).length === 0, `${layout}: source mode shows the line itself, no card`);

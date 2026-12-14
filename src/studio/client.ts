@@ -100,7 +100,7 @@ export interface StudioClient {
     onPage?: (postsSoFar: ReadingPost[]) => void,
     opts?: { pageSize?: number; stopAfter?: (pageRows: ReadingPost[]) => boolean; cursor?: string },
   ): Promise<StudioResult<{ posts: ReadingPost[]; complete: boolean; unreadable: number; stopped: boolean; next: string | null }>>;
-  /** POC (S15): inbound mentions of the owner's items (`GET /mentions?direction=inbound`, `owner:read`), verified and not hidden only. */
+  /** POC (S15): inbound mentions of the owner's items (`GET /mentions?direction=inbound`, `owner:read`), verified or still pending, not hidden (failed and gone ones are left out). */
   listInboundMentions(maxPages?: number, targetItemId?: string): Promise<StudioResult<{ mentions: InboundMention[]; complete: boolean; unreadable: number }>>;
   /** #444: the inbound mentions the owner hid (`hidden: true`, verified), newest first as the Studio lists them: to show them for reference and to restore one. */
   listHiddenMentions(maxPages?: number): Promise<StudioResult<{ mentions: InboundMention[]; complete: boolean; unreadable: number }>>;
@@ -420,7 +420,9 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       // `targetItemId` (an inbound-only filter of the list) asks for one item's mentions, so a blyg with many mentions does not push this item's off the pages read.
       const walked = await walk("/mentions", { direction: "inbound", ...(targetItemId ? { targetItemId } : {}) }, MENTION_PAGE, maxPages, readInboundMention);
       if (walked.kind !== "ok") return walked;
-      const mentions = walked.value.rows.filter((m) => m.status === "verified" && !m.hidden);
+      // Verified and still waiting for the Studio's check (#422): the reader's own list (`visibleMentions`) and the Daily's Letters already take both, and a response whose source the Studio has not
+      // verified yet is still a response; failed and gone ones are not shown.
+      const mentions = walked.value.rows.filter((m) => (m.status === "verified" || m.status === "pending") && !m.hidden);
       return { kind: "ok", value: { mentions, complete: walked.value.complete, unreadable: walked.value.unreadable } } as const;
     },
 

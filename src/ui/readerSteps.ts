@@ -73,7 +73,7 @@ export class DigestWalk {
 }
 
 export interface StepHooks {
-  button(parent: HTMLElement, text: string, run: () => void | Promise<void>, opts: { cls?: string; disabled?: boolean; title?: string }): HTMLButtonElement;
+  button(parent: HTMLElement, text: string, run: () => void | Promise<void>, opts: { cls?: string; disabled?: boolean; title?: string; icon?: string; label?: string; pressed?: boolean }): HTMLButtonElement;
   addIcon(el: HTMLElement, icon: string): void;
   /** Open the neighbour; `markRead`: the open one counts as read first (a long press on Next). */
   step(delta: 1 | -1, markRead: boolean): Promise<void>;
@@ -130,9 +130,11 @@ export function stepCount(parent: HTMLElement, where: Step): void {
   num.appendText(` of ${of}`);
 }
 
-/** The "Unread only" switch beside the counter (the Daily's walk only): on, Previous and Next pass over read posts. It changes only how the walk steps; the open post stays. */
+/**
+ * The "Unread only" switch (the Daily's walk only): on, Previous and Next pass over read posts. It changes only how the walk steps; the open post stays. #443: it stands at the LEFT end of the
+ * thumb row, where a thumb reaches it on a phone, not in the top row. It is a glyph button (a word would not fit beside the read mark, Save, Reply and the steps on a 320 px phone): "Unread only" is its label and title.
+ */
 export function skipToggle(parent: HTMLElement, where: Step, on: boolean, h: Pick<StepHooks, "button">, flip: () => void): void {
   if (where.mode !== "digest") return;
-  const b = h.button(parent, "Unread only", flip, { cls: `blyg-reader-skipread${on ? " is-on" : ""}`, title: on ? "Previous and Next go only to unread posts. Tap to walk all posts again." : "Tap to make Previous and Next go only to unread posts." });
-  b.setAttr("aria-pressed", on ? "true" : "false");
+  h.button(parent, "", flip, { cls: `blyg-reader-skipread${on ? " is-on" : ""}`, icon: "list-filter", label: "Unread only", pressed: on, title: on ? "Unread only: Previous and Next go only to unread posts. Tap to walk all posts again." : "Tap to make Previous and Next go only to unread posts." });
 }

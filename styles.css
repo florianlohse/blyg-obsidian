@@ -701,6 +701,8 @@
 .blyg-reader-resp-badge { font-variant-numeric: tabular-nums; }
 
 /* The reply preview: what a quote directive points at, drawn in the note (view-only). */
+/* #418: with the cursor on the line, Obsidian also draws its own "… is not created yet" box right after it; the preview already stands in for the line, so that box goes (an ordinary unresolved embed elsewhere is left alone) */
+.blyg-reply-preview-widget + .internal-embed.mod-empty { display: none; }
 .blyg-reply-preview { margin: var(--size-4-2) 0; padding: var(--size-4-2) var(--size-4-3); border-left: 3px solid var(--text-accent); border-radius: 0 var(--radius-m) var(--radius-m) 0; background: color-mix(in srgb, var(--text-accent) 6%, var(--background-secondary)); color: var(--text-muted); font-size: var(--font-text-size); }
 .blyg-reply-preview-head { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-2); margin-bottom: var(--size-2-2); font-size: var(--font-ui-smaller); color: var(--text-accent); font-weight: var(--font-semibold); text-transform: uppercase; letter-spacing: 0.04em; }
 .blyg-reply-preview-body { line-height: 1.6; overflow: hidden; }
@@ -1258,8 +1260,15 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-image-mark-icon svg { width: 1em; height: 1em; }
 
 /* Skip read: a small switch beside the post counter; quiet while off, filled while on (#193). */
-.blyg-reader .blyg-reader-bar-main .blyg-reader-skipread { flex: none; border-radius: 999px; background: transparent; box-shadow: none; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); }
-.blyg-reader .blyg-reader-bar-main .blyg-reader-skipread.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
+.blyg-reader .blyg-reader-bar .blyg-reader-skipread { flex: none; border-radius: 999px; background: transparent; box-shadow: none; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); }
+.blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-skipread { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; } /* #443: the Daily's Unread only switch, a glyph as small as the bookmark so the row fits a 320 px phone */
+.blyg-reader-skipread svg { width: 18px; height: 18px; }
+.blyg-reader .blyg-reader-bar-main .blyg-reader-skipread { display: none; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; align-items: center; justify-content: center; }
+@media (max-width: 340px) {
+  .blyg-reader .blyg-reader-bar-main .blyg-reader-skipread { display: inline-flex; }
+  .blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-skipread { display: none; }
+}
+.blyg-reader .blyg-reader-bar .blyg-reader-skipread.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
 
 /* Stable post header: the open post's header keeps every row that is filled in later from the first paint (src/ui/readerHeaderSlots.ts), in em and line-height units, so the small print, the Studio's
    answer and the status line arriving late do not move the text or the Previous / Next row. The name and the small print are one line each (they give way at their end), so their height is one line. */
