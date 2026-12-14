@@ -97,7 +97,8 @@ describe("whyNotLive", () => {
   const p = (over: Partial<ReadingPost>): ReadingPost => ({ subscriptionId: "s1", withdrawn: false, observedAt: "2030-03-10T08:00:00Z", created: "2030-03-10T07:00:00Z", ...over } as ReadingPost);
   it("names why the page does not count a held post, in the order the page decides", () => {
     expect(whyNotLive(p({}), since, until, true)).toBeNull(); // live
-    expect(whyNotLive(p({ own: true }), since, until, true)).toBe("own");
+    expect(whyNotLive(p({ own: true }), since, until, true)).toBeNull(); // the owner's own posts take part (#424)
+    expect(whyNotLive(p({ own: true, subscriptionId: "" }), since, until, true)).toBeNull();
     expect(whyNotLive(p({ subscriptionId: "" }), since, until, true)).toBe("no-subscription");
     expect(whyNotLive(p({ withdrawn: true }), since, until, true)).toBe("withdrawn");
     expect(whyNotLive(p({ created: "2030-03-05T07:00:00Z" }), since, until, true)).toBe("before-window");
@@ -133,7 +134,7 @@ describe("liveFacts", () => {
     const until = Date.parse("2030-03-10T12:00:00Z");
     const mk = (k: string, over: Partial<ReadingPost>): ReadingPost => ({ remoteId: id(k), subscriptionId: "s1", withdrawn: false, observedAt: "2030-03-10T08:00:00Z", created: "2030-03-10T07:00:00Z", ...over } as ReadingPost);
     const f = liveFacts([mk("a", {}), mk("b", { created: "2030-03-01T00:00:00Z" }), mk("c", { withdrawn: true }), mk("d", { own: true })], since, until, true);
-    expect(f.liveIds).toEqual([id("a")]);
-    expect(f.notLive).toEqual({ [id("b")]: "before-window", [id("c")]: "withdrawn", [id("d")]: "own" });
+    expect(f.liveIds).toEqual([id("a"), id("d")]);
+    expect(f.notLive).toEqual({ [id("b")]: "before-window", [id("c")]: "withdrawn" });
   });
 });

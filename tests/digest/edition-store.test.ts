@@ -1,6 +1,6 @@
 process.env.TZ = "Europe/Berlin";
 import { describe, expect, it } from "vitest";
-import { PostPool, RETAIN_MAX, RETAIN_MS, coverageOf, needsFill, retainPosts, type Coverage } from "../../src/digest/editionPosts";
+import { PostPool, RETAIN_MAX, RETAIN_MS, coverageNote, coverageOf, needsFill, retainPosts, type Coverage } from "../../src/digest/editionPosts";
 import type { ReadingPost } from "../../src/studio/reading";
 
 // Increment 3c: the edition keeps its inputs. A device keeps the posts of the days it has read in a small local file (plugin storage, one per device), so a list that holds only the newest 200
@@ -35,13 +35,13 @@ describe("retainPosts", () => {
     const later = retainPosts(next.pool, [], NOW + 2 * H); // not in the list now: the snapshot is what the list last said
     expect(later.posts[0]).toMatchObject({ version: 2, readVersion: 1, withdrawn: true });
   });
-  it("keeps no body Markdown and none of the owner's own posts, and drops what is older than RETAIN_MS and beyond RETAIN_MAX", () => {
+  it("keeps no body Markdown, and drops what is older than RETAIN_MS and beyond RETAIN_MAX; the owner's own posts are kept like the rest (#424)", () => {
     const own = at(1, { own: true });
     const old = at(RETAIN_MS / H + 5);
     const keep = at(2);
     const r = retainPosts([], [own, old, keep], NOW);
-    expect(r.pool.map((p) => p.remoteId)).toEqual([keep.remoteId]);
-    expect(r.pool[0]?.contentMd).toBe("");
+    expect(r.pool.map((p) => p.remoteId)).toEqual([own.remoteId, keep.remoteId]);
+    expect(r.pool.every((p) => p.contentMd === "")).toBe(true);
     expect(r.posts.map((p) => p.remoteId)).toContain(own.remoteId); // the list's own posts pass through to the page as before
     const many = Array.from({ length: RETAIN_MAX + 50 }, (_, i) => at(1 + (i % 60) / 10));
     expect(retainPosts([], many, NOW).pool).toHaveLength(RETAIN_MAX);
@@ -124,5 +124,22 @@ describe("PostPool", () => {
     expect(perPost).toBeGreaterThan(1700); // the fixture is of the measured size (a real post: 1.9 KB in the file), so the budget below is not a flattering one
     expect(perPost).toBeLessThan(2100);
     expect(size).toBeLessThan(RETAIN_MAX * 2100); // the budget: at most about 2.5 MB (1200 posts at about 1.9 KB: about 2.3 MB)
+  });
+});
+
+describe("coverageNote (#446): says what may be missing, why, and what to do", () => {
+  const cov = (over: Partial<Coverage>): Coverage => ({ since: 0, at: 0, complete: false, ended: false, capped: false, interrupted: false, oldest: null, ...over });
+  it("is silent when the window was read", () => {
+    expect(coverageNote(null)).toBeNull();
+    expect(coverageNote(cov({ complete: true }))).toBeNull();
+  });
+  it("a cut-off read: the posts shown are whole, the oldest did not arrive, update again", () => {
+    expect(coverageNote(cov({ interrupted: true }))).toMatch(/stopped answering.*posts shown are whole.*Update again/);
+  });
+  it("a read that hit its page cap points to the Feed's older posts, not to a tap that would stop at the same place", () => {
+    expect(coverageNote(cov({ capped: true }))).toMatch(/further back than one update reads.*Load older posts/);
+  });
+  it("any other unfinished read still names what is affected and what to do", () => {
+    expect(coverageNote(cov({}))).toMatch(/older posts of this edition may be missing.*Update again/);
   });
 });

@@ -114,7 +114,7 @@ export function docSimilarity(a: Doc, b: Doc): number {
   return shared < MIN_SHARED_TERMS ? 0 : dot / (a.norm * b.norm);
 }
 
-/** Group posts. `posts` should be the window's posts: not withdrawn, not the owner's own. */
+/** Group posts. `posts` should be the window's posts: not withdrawn (the owner's own take part like any other). */
 export function clusterPosts(posts: readonly ReadingPost[], similarity = SIMILARITY_THRESHOLD): Cluster[] {
   const docs = prepareDocs(posts);
   const sets = new Sets();

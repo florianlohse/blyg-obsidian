@@ -636,9 +636,9 @@ describe("the edition keeps its inputs when the saved list holds only the newest
     const since = T0 - 29 * 3600_000;
     const done: Coverage = { since, at: T0, complete: true, ended: true, capped: false, interrupted: false, oldest: since - 1000 };
     const text = (m: Mounted): string[] => m.root.all().map((e) => e.text);
-    expect(text(await mount(d, busyDay().slice(0, 20), { coverage: done })).some((t) => /Older posts not loaded/.test(t))).toBe(false);
+    expect(text(await mount(d, busyDay().slice(0, 20), { coverage: done })).some((t) => /older posts of this edition may be missing/i.test(t))).toBe(false);
     const cut = await mount(d, busyDay().slice(0, 20), { coverage: { ...done, complete: false, interrupted: true } });
-    expect(text(cut).some((t) => /Older posts not loaded/.test(t))).toBe(true);
+    expect(text(cut).some((t) => /older posts of this edition may be missing/i.test(t))).toBe(true);
     expect(cut.facts().coverage).toBe("incomplete");
   });
 });

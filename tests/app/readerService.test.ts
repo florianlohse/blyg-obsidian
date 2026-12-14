@@ -265,6 +265,13 @@ describe("load", () => {
     expect(got.ok && got.data.incremental).toBe(true);
     expect(t.calls).not.toContain("listOwnReading");
   });
+  it("a quick look asks for the owner's own posts too when the caller says so (#424: they take part in the Daily)", async () => {
+    const held = [post("a")];
+    const t = setup({ ...base, listReading: () => reading([post("n")], { stopped: true }) });
+    const got = await t.service.load(undefined, { known: knownOf(held), own: true, ownAlways: true });
+    expect(t.calls).toContain("listOwnReading");
+    expect(got.ok && got.data.posts.map((p) => p.remoteId)).toContain("own");
+  });
   it("adds the owner's own posts after the read ones, on a whole read only", async () => {
     const t = setup(base);
     const got = await t.service.load(undefined, { own: true });

@@ -158,7 +158,7 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
         const known = opts?.known ?? null;
         const wantMentions = opts?.mentions !== false;
         // The owner's own posts (increment 8b) come from the Studio's merged list, with a whole read only: a quick look keeps the ones held.
-        const wantOwn = opts?.own === true && known === null;
+        const wantOwn = opts?.own === true && (known === null || opts.ownAlways === true); // `ownAlways`: the digest asks on a quick read too (#424)
         const [reading, mentions, own] = await Promise.all([
           client.listReading(READER_PAGES, onProgress, { pageSize: READER_PAGE, ...(known ? { stopAfter: (rows: ReadingPost[]) => reachedKnown(rows, known) } : {}) }),
           wantMentions ? client.listInboundMentions() : Promise.resolve(null),

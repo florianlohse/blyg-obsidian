@@ -40,7 +40,7 @@ export function previewOf(post: ReadingPost, max = PREVIEW_MAX): string {
 
 /** How posts become stories, in plain words. Claims only what cluster.ts and daily.ts do. */
 export const GROUPING_NOTE: readonly string[] = [
-  "Only today's posts from your saved reader list are used. Your own posts and withdrawn posts are left out.",
+  "Only today's posts from your saved reader list are used: the blygs you read and your own published posts, treated alike. Withdrawn posts are left out.",
   "Posts are put in one story when one replies to another, or when they quote the same item.",
   `A post that is still alone is added to the post it resembles most when their wording is very alike (at least ${MIN_SHARED_TERMS} shared words, compared on this device); otherwise it stays alone.`,
   `A story has at least two posts. The biggest stories come first (then the one with the newest post). The Top stories show the first ${FRONT_PAGE_MAX} stories; the rest are in "Other posts". Posts that fit no story are in the Mixed bag at the bottom (unless a section holds them), and the AI writes no text for them.`,

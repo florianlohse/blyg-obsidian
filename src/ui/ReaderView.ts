@@ -71,7 +71,7 @@ export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost {
   /** Load the stream and the mentions, or say in words why not. */
   load(
     onProgress?: (postsSoFar: ReadingPost[]) => void,
-    opts?: { known?: Map<string, string> | null; mentions?: boolean; force?: boolean; own?: boolean },
+    opts?: { known?: Map<string, string> | null; mentions?: boolean; force?: boolean; own?: boolean; ownAlways?: boolean },
   ): Promise<{ ok: true; data: ReaderData } | { ok: false; message: string }>;
   /** The list kept by the last session (for the Studio now in use), or null. Posts of other people: in the plugin's own folder, never in a note. */
   readCache(): Promise<{ posts: ReadingPost[]; mentions: InboundMention[]; savedAt: number; studioOrigin: string } | null>;
@@ -313,7 +313,7 @@ export class BlygReaderView extends ItemView {
     const walk = o.walk ?? chooseWalk(this.sync, Date.now(), this.data !== null && this.data.partial !== true, o.force === true);
     const held = this.data !== null && this.data.partial !== true ? this.data : null;
     const known = walk === "incremental" && held ? knownOf(held.posts) : null;
-    const withMentions = o.mentions === true || walk === "full" || held === null;
+    const withMentions = o.mentions === true || walk === "full" || held === null || o.force === true; // a tapped Refresh asks what the Daily's does (#422, #447)
     if (!quiet) {
       this.setStatus("Loading…");
       this.busy(+1);
@@ -327,7 +327,7 @@ export class BlygReaderView extends ItemView {
         }
         this.setStatus(`Loading… ${soFar.length} ${soFar.length === 1 ? "post" : "posts"} so far`);
         this.drawHeader();
-      }, { known, mentions: withMentions, force: o.force === true, own: true });
+      }, { known, mentions: withMentions, force: o.force === true, own: true, ownAlways: o.force === true });
       if (got.ok) {
         let posts = got.data.posts;
         if (got.data.incremental && held) {
@@ -855,7 +855,7 @@ export class BlygReaderView extends ItemView {
     const slots = drawHeaderSlots(h, { reserveFetch: fetchPending({ subscriptionId: p.subscriptionId, withdrawn: p.withdrawn, inFeed: this.inFeed(p) }), status: this.status });
     const toPost = this.trail.length > 0 || this.returnTo.active;
     this.button(slots.top, toPost ? "Back" : "Reader", () => this.closePost(), { cls: "blyg-reader-back", title: toPost ? "Back to the post you came from" : "Back to the reader" });
-    if (where) { skipToggle(slots.top, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); stepCount(slots.top, where); } // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
+    if (where) { skipToggle(slots.top, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); stepCount(slots.top, where); } // (this copy shows only on a 320 px phone, where the thumb row has no room: styles.css) // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
     // The second line: the blyg (its name is the only link), and under it the small print, one line that gives way at its end: the saved mark, how long it takes to read (bold, first), when, and the replies chip when something answers it.
     const blygUrl = p.origin ?? (web ? new URL(web).origin : null);
     // The name opens the post's own page (what the Browser button did); a post with no page of its own opens its blyg.
@@ -893,7 +893,7 @@ export class BlygReaderView extends ItemView {
       // The read mark is the feed card's own: a ring while unread, a green check once read. Save (a bookmark) follows it, then Reply and the steps at the other end.
       this.readCheck(row, p, unread, { disabled: p.withdrawn || !held });
     }
-    this.shelfUi.button(row, p, (...a) => this.button(...a)); drawSendToNote(row, p, (...a) => this.button(...a));
+    this.shelfUi.button(row, p, (...a) => this.button(...a)); drawSendToNote(row, p, (...a) => this.button(...a)); if (where) skipToggle(row, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); // #443: the unread switch ends the left group of the thumb row (the read mark and Save keep their places)
     row.createDiv({ cls: "blyg-reader-spacer" });
     this.replyBtn = this.button(row, "Reply", () => {
       const sel = this.replySelection();

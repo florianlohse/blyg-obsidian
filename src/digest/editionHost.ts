@@ -1,7 +1,7 @@
 // The Daily's editions at run time: the records in plugin storage (`digest-editions.json`, ids only), the clock, and the AI texts of stable stories.
 // Operations are queued one after another so the reader's open and the Daily's open cannot overwrite each other.
 import type { ReadingPost } from "../studio/reading";
-import { livePosts } from "./daily";
+import { eligiblePosts, livePosts } from "./daily";
 import { ensureEdition, parseEditions, windowOf, type EditionRec, type EditionStore } from "./edition";
 import { cachedDigest, planClusters, type LlmDeps, type Outcome, type Written } from "./llm";
 import type { Cluster } from "./cluster";
@@ -120,7 +120,7 @@ export function missingInputs(rec: EditionRec, held: ReadonlySet<string>): numbe
 function withTextMembers(rec: EditionRec, live: readonly ReadingPost[], posts: readonly ReadingPost[]): ReadingPost[] {
   const ids = new Set(rec.stories.filter((s) => s.textKey).flatMap((s) => s.posts));
   const have = new Set(live.map((p) => p.remoteId));
-  const extra = posts.filter((p) => ids.has(p.remoteId) && !have.has(p.remoteId) && !p.own && p.subscriptionId !== "" && !p.withdrawn);
+  const extra = eligiblePosts(posts).filter((p) => ids.has(p.remoteId) && !have.has(p.remoteId) && !p.withdrawn);
   return extra.length === 0 ? [...live] : [...live, ...extra];
 }
 
