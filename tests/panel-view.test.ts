@@ -9,9 +9,18 @@ vi.mock("obsidian", () => {
     disabled = false;
     children: FakeEl[] = [];
     handlers: (() => void)[] = [];
+    isConnected = true;
+    doc = {};
     constructor(public tag = "div") {}
     addClass(c: string) {
       this.cls.add(c);
+    }
+    toggleClass(c: string, on: boolean) {
+      if (on) this.cls.add(c);
+      else this.cls.delete(c);
+    }
+    setText(t: string) {
+      this.text = t;
     }
     private make(tag: string, o?: { cls?: string; text?: string; href?: string }) {
       const el = new FakeEl(tag);
@@ -45,13 +54,18 @@ vi.mock("obsidian", () => {
   }
   class ItemView {
     contentEl = new FakeEl();
+    domHandlers: Record<string, (() => void)[]> = {};
     constructor(public leaf: unknown) {}
+    registerDomEvent(_target: unknown, type: string, fn: () => void) {
+      (this.domHandlers[type] ??= []).push(fn);
+    }
   }
   return { ItemView };
 });
 
 import { computePanelState, type PanelDeploy, type PanelState } from "../src/app/panelState";
 import { BlygPanelView, type PanelHost } from "../src/ui/BlygPanelView";
+import type { PanelSelection } from "../src/app/panelSelection";
 import { defaultSettings } from "../src/settings/schema";
 import { MACRO_ROUTES } from "./world";
 import { STUDIO_HOST, STUDIO_ORIGIN } from "./studio/fake-studio";
@@ -100,6 +114,7 @@ async function mount(state: PanelState, deploy: PanelDeploy | null = null, over:
     insertItem: () => (calls.push("insertItem"), Promise.resolve()),
     openReader: () => (calls.push("openReader"), Promise.resolve()),
     toggleBreaks: () => (calls.push("toggleBreaks"), Promise.resolve()),
+    selection: () => null,
     ...over,
   };
   const view = new BlygPanelView({} as never, host);
@@ -497,6 +512,7 @@ describe("BlygPanelView", () => {
       insertItem: () => Promise.resolve(),
       openReader: () => Promise.resolve(),
       toggleBreaks: () => Promise.resolve(),
+      selection: () => null,
     });
     const a = view.refresh();
     const b = view.refresh();
@@ -652,5 +668,74 @@ describe("the fragment counter in the status card", () => {
   });
   it("is not drawn without a count (threads, notes outside the folders)", async () => {
     expect(await countOf(stateOf({ kind: "thread" }))).toBeUndefined();
+  });
+});
+
+// #403: the writing buttons say what a selection in the open note will do, and restyle in place (no redraw, so nothing moves).
+describe("BlygPanelView: a selection in the note (#403)", () => {
+  const sel = (over: Partial<PanelSelection> = {}): PanelSelection => ({ chars: 210, words: 42, refusal: null, cap: 2000, ...over });
+  async function rig(first: PanelSelection | null) {
+    vi.stubGlobal("window", globalThis);
+    vi.useFakeTimers();
+    let current = first;
+    const m = await mount(stateOf({}), null, { selection: () => current });
+    const change = (next: PanelSelection | null): void => {
+      current = next;
+      (m.view as unknown as { domHandlers: Record<string, (() => void)[]> }).domHandlers.selectionchange?.forEach((h) => h());
+      vi.advanceTimersByTime(200);
+    };
+    const find = () => ({ fragment: m.button("New fragment") as El, thread: m.button("New thread") as El, line: m.els.find((e) => e.cls.has("blyg-pane-selection")) as El });
+    return { m, change, ...find() };
+  }
+  const done = (): void => { vi.useRealTimers(); vi.unstubAllGlobals(); };
+
+  it("with nothing selected: grey buttons and an empty reserved line", async () => {
+    const r = await rig(null);
+    expect(r.fragment.cls.has("mod-cta")).toBe(false);
+    expect(r.thread.cls.has("mod-cta")).toBe(false);
+    expect(r.line).toBeDefined();
+    expect(r.line.text).toBe("");
+    done();
+  });
+
+  it("with a selection: both buttons take the accent colour and the line names the extraction", async () => {
+    const r = await rig(sel());
+    expect(r.fragment.cls.has("mod-cta")).toBe(true);
+    expect(r.thread.cls.has("mod-cta")).toBe(true);
+    expect(r.fragment.disabled).toBe(false);
+    expect(r.line.text).toBe("Extract selection · 42 words · replaced here by an embed");
+    done();
+  });
+
+  it("follows the selection as it is made and cleared, on the same elements", async () => {
+    const r = await rig(null);
+    r.change(sel({ words: 1, chars: 5 }));
+    expect(r.line.text).toBe("Extract selection · 1 word · replaced here by an embed");
+    expect(r.fragment.cls.has("mod-cta")).toBe(true);
+    r.change(null);
+    expect(r.line.text).toBe("");
+    expect(r.fragment.cls.has("mod-cta")).toBe(false);
+    expect(r.m.button("New fragment")).toBe(r.fragment); // nothing was redrawn
+    done();
+  });
+
+  it("over the fragment limit: the fragment button is disabled and says why, the thread button stays", async () => {
+    const r = await rig(sel({ chars: 3100, words: 520 }));
+    expect(r.fragment.disabled).toBe(true);
+    expect(r.fragment.cls.has("mod-cta")).toBe(false);
+    expect(r.thread.disabled).toBe(false);
+    expect(r.thread.cls.has("mod-cta")).toBe(true);
+    expect(r.line.text).toContain("too long for a fragment (3,100 of 2,000 characters)");
+    r.change(sel()); // a shorter selection gives the button back
+    expect(r.fragment.disabled).toBe(false);
+    done();
+  });
+
+  it("a selection that cannot be moved out of this note: nothing accented, the line says why, both buttons act as before", async () => {
+    const r = await rig(sel({ refusal: "plain-route" }));
+    expect(r.fragment.cls.has("mod-cta")).toBe(false);
+    expect(r.fragment.disabled).toBe(false);
+    expect(r.line.text).toBe("A selection cannot be moved out of an essay or page.");
+    done();
   });
 });

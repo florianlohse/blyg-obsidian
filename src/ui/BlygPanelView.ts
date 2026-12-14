@@ -2,6 +2,7 @@
 // src/app/panelState.ts. Built with createEl/text: nothing from a note is ever inserted as HTML.
 import { ItemView, type WorkspaceLeaf } from "obsidian";
 import { deployLine, type PanelDeploy, type PanelState } from "../app/panelState";
+import { selectionLook, type PanelSelection } from "../app/panelSelection";
 import type { ReceptionPanel } from "../marginalia/wire";
 import { drawReceptionRow } from "./receptionView";
 
@@ -47,6 +48,8 @@ export interface PanelHost {
   insertItem(): Promise<void>;
   /** #292: switch this note between keeping and joining single line breaks. */
   toggleBreaks(): Promise<void>;
+  /** #403: what the open note has selected (see app/panelSelection.ts), or null. Read again on every selection change, without redrawing the panel. */
+  selection(): PanelSelection | null;
   /** Open the reader (the same as the ribbon icon and the command "Open reader"). */
   openReader(): Promise<void>;
   /** Marginalia (read-only): who quoted this note's item. Absent or null: nothing to show. */
@@ -71,6 +74,8 @@ export class BlygPanelView extends ItemView {
   private busy = false;
   /** Which collapsible sections are open. The panel is redrawn on every refresh, so a section a person opened must stay open. */
   private readonly openSections = new Set<string>();
+  /** The two writing buttons and the line under them (#403): kept so a selection change restyles them in place, with no redraw and no movement. */
+  private writing: { fragment: HTMLButtonElement; thread: HTMLButtonElement; line: HTMLElement; canCreate: boolean } | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -93,6 +98,9 @@ export class BlygPanelView extends ItemView {
 
   override async onOpen(): Promise<void> {
     this.contentEl.addClass("blyg-pane");
+    // A selection in the note changes how the writing buttons look; the document fires `selectionchange` for the editor, so one listener serves desktop and phone.
+    let later = 0;
+    this.registerDomEvent(this.contentEl.doc, "selectionchange", () => { window.clearTimeout(later); later = window.setTimeout(() => this.updateSelection(), 120); });
     await this.refresh();
   }
 
@@ -174,10 +182,22 @@ export class BlygPanelView extends ItemView {
   }
 
   /** A button in a row; disabled while an action runs. */
-  private button(row: HTMLElement, text: string, enabled: boolean, action: () => Promise<void>, cls?: string): void {
+  private button(row: HTMLElement, text: string, enabled: boolean, action: () => Promise<void>, cls?: string): HTMLButtonElement {
     const el = row.createEl("button", { text, ...(cls ? { cls } : {}) });
     el.disabled = !enabled || this.busy;
     el.addEventListener("click", () => void this.run(action));
+    return el;
+  }
+
+  /** #403: restyle the two writing buttons and the line under them for what the note has selected. Touches nothing else, so the panel does not move. */
+  updateSelection(): void {
+    const w = this.writing;
+    if (!w || !w.fragment.isConnected) return;
+    const look = selectionLook(w.canCreate ? this.host.selection() : null);
+    w.fragment.toggleClass("mod-cta", look.fragmentAccent);
+    w.thread.toggleClass("mod-cta", look.threadAccent);
+    w.fragment.disabled = !w.canCreate || this.busy || look.fragmentDisabled;
+    w.line.setText(look.line);
   }
 
   /** A folded section (a native details element). It remembers whether it is open across the panel's redraws. */
@@ -207,8 +227,11 @@ export class BlygPanelView extends ItemView {
     const box = root.createDiv({ cls: "blyg-pane-write" });
     box.createDiv({ cls: "blyg-pane-write-title", text: "Start writing" });
     const row = box.createDiv({ cls: "blyg-pane-buttons" });
-    this.button(row, "New fragment", w.canCreate, () => this.host.newNote());
-    this.button(row, "New thread", w.canCreate, () => this.host.newThread());
+    const fragment = this.button(row, "New fragment", w.canCreate, () => this.host.newNote());
+    const thread = this.button(row, "New thread", w.canCreate, () => this.host.newThread());
+    // The line is always there (a reserved row), so the buttons never move when it fills.
+    this.writing = { fragment, thread, line: box.createDiv({ cls: "blyg-pane-selection", attr: { "aria-live": "polite" } }), canCreate: w.canCreate };
+    this.updateSelection();
     if (w.canReply) this.button(row, "Reply to item…", true, () => this.host.replyToItem());
   }
 

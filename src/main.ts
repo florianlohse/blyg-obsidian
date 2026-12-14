@@ -9,7 +9,7 @@ import { createNote as createNoteFlow } from "./app/openNewNote";
 import { insertWebQuote as insertWebQuoteFlow } from "./app/webQuoteInsert";
 import { listRepostedItems as listRepostedItemsFlow } from "./app/repostedList";
 import { insertItemLink as insertItemLinkFlow, insertQuote as insertQuoteFlow, type GithubInsertDeps } from "./app/githubInsert";
-import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow, toggleLineBreaks } from "./app/noteCommands";
+import { chooseHoppersForNote, makeThread as makeThreadFlow, newItem as newItemFlow, toggleLineBreaks, type NewItemDeps } from "./app/noteCommands"; import { readPanelSelection } from "./app/panelSelection";
 import { adoptOldInstall, isPluginEnabled, OLD_PLUGIN_ID } from "./app/adoptOldInstall";
 import { loadPanelState, type PanelState } from "./app/panelState";
 import { createDataUpdater } from "./app/dataUpdater";
@@ -641,8 +641,7 @@ export default class BlygPlugin extends Plugin {
       setTarget: (channel) => this.setTarget(channel),
       canSwitchTarget: () => !this.settingsLocked && !this.writing,
       recheckDeploy: () => this.showDeployStatus(),
-      newThread: () => this.newItem("thread"),
-      newNote: () => this.newItem("fragment"),
+      newThread: () => this.newItem("thread"), newNote: () => this.newItem("fragment"), selection: () => readPanelSelection(this.newItemDeps()),
       importFromStudio: () => this.importFromStudio(),
       chooseHoppers: () => this.chooseHoppersForActiveNote(),
       replyToItem: () => this.replyToItem(),
@@ -1001,10 +1000,9 @@ export default class BlygPlugin extends Plugin {
    * cannot hold the embed). The new item is created first and the selection replaced only afterwards, so a failure never loses text; you stay
    * where you are, with the embed.
    */
-  private async newItem(kind: "fragment" | "thread"): Promise<void> {
-    const vault = obsidianVault(this.app);
-    const refAt = (path: string): NoteRef => { const name = path.split("/").pop() ?? path; return { path, name, extension: name.includes(".") ? (name.split(".").pop() ?? "") : "" }; }; // notes are looked up by path
-    await newItemFlow({
+  private newItemDeps(): NewItemDeps {
+    const vault = obsidianVault(this.app), refAt = (path: string): NoteRef => { const name = path.split("/").pop() ?? path; return { path, name, extension: name.includes(".") ? (name.split(".").pop() ?? "") : "" }; }; // notes are looked up by path
+    return {
       view: () => { const v = this.activeMarkdownView(); return v?.file ? { path: v.file.path, editor: v.editor } : null; },
       createEmpty: (k) => this.createNote(k),
       routeMode: (path) => routeFor(this.settings.routes, path)?.mode ?? null,
@@ -1014,8 +1012,9 @@ export default class BlygPlugin extends Plugin {
       linkText: (file, from) => this.linkTextOf(file, from),
       fragmentCharCap: () => this.settings.blyg.fragmentCharCap,
       notify: (text, ms) => void new Notice(text, ms),
-    }, kind);
+    };
   }
+  private newItem(kind: "fragment" | "thread"): Promise<void> { return newItemFlow(this.newItemDeps(), kind); }
 
   private wholeRefOf = (pick: StudioPick, from: string): string => wholeRefFor(pick, from, { vault: obsidianVault(this.app), edit: obsidianNoteEdit(this.app), routes: this.settings.routes, origin: studioAddress(this.settings.studio)?.origin ?? null, fragmentCharCap: this.settings.blyg.fragmentCharCap, linkText: (path, f) => this.linkTextOf({ path }, f) });
   /** What Obsidian links to this note by: its name, or its path when the name is ambiguous. */
