@@ -688,7 +688,9 @@ export class BlygDailyView extends ItemView {
     const slot = this.savedSlot;
     const shelf = this.host.shelf;
     if (!slot || !shelf?.on() || !shelf.ready()) return;
-    const posts = await Promise.race([shelf.saved().catch(() => null), new Promise<null>((r) => window.setTimeout(() => r(null), 15_000))]); // a slow Studio leaves the section out; it never holds the page
+    let timer = 0;
+    const posts = await Promise.race([shelf.saved().catch(() => null), new Promise<null>((r) => (timer = window.setTimeout(() => r(null), 15_000)))]); // a slow Studio leaves the section out; it never holds the page
+    window.clearTimeout(timer);
     if (posts === null || slot.isConnected === false) return;
     slot.empty();
     this.toc = this.toc.filter((e) => e.name !== SAVED_TITLE);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { vi } from "vitest";
 
+vi.stubGlobal("window", { setTimeout, clearTimeout });
 vi.mock("obsidian", async () => (await import("./fakeObsidian")).fakeObsidian());
 
 import { BlygDailyView } from "../../src/ui/DigestView";
