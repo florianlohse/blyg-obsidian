@@ -228,7 +228,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     // (a local list and stat of a few small files, no network) catches a changed file where neither event was reported.
     watchSync: (fn) => {
       const off = sync.onChange(fn);
-      const t = window.setInterval(() => void (activeDocument.visibilityState === "visible" && sync.refresh().catch(() => undefined)), SYNC_FALLBACK_MS);
+      const t = window.setInterval(() => void (activeDocument.visibilityState === "visible" && sync.refresh().catch(() => undefined)), SYNC_FALLBACK_MS); // #481: the rows are on disk before the file says they cover the window
       // A first open that is still checking for the other devices: read data.json again every second, and draw once the bound has passed (the edition is then made here).
       let waiting = false;
       const h = window.setInterval(() => {
@@ -242,7 +242,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     loadList: async () => seedSaved(await deps.readList()),
     ...(deps.reader
       ? {
-          refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at, coverage) => (noteDigestRead({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), coverage && void pool.setCoverage(coverage)), sessionSync, async (held) => {
+          refresh: createDigestRefresh(deps.reader, Date.now, (l, origin, at, coverage) => (noteDigestRead({ posts: l.posts, mentions: l.mentions, savedAt: at, studioOrigin: origin }), coverage && void pool.retain(l.posts).then(() => pool.setCoverage(coverage)).catch(() => undefined)), sessionSync, async (held) => {
             // The window the edition on the page covers: the current edition's, or the one the next open will make.
             const cur = await editions.current();
             const now = Date.now();
