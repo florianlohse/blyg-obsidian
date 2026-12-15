@@ -349,3 +349,28 @@ describe("state (the real-Obsidian scenario sets it from outside)", () => {
     expect((await t.service.checkForNew(false)).asked).toBe(true);
   });
 });
+
+describe("one refresh in flight (reader sync phase 3)", () => {
+  it("a second ask for the poll, or for the same fill, while one runs joins it: the Studio is asked once", async () => {
+    let polls = 0;
+    let lists = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const client = {
+      pollSubscriptions: async () => (polls++, await gate, { kind: "ok" as const, value: { polling: 1 } }),
+      listReading: async () => (lists++, await gate, { kind: "ok" as const, value: { posts: [], complete: true, unreadable: 0, stopped: false, next: null } }),
+      listInboundMentions: async () => ({ kind: "ok" as const, value: { mentions: [], unreadable: 0 } }),
+      listOwnReading: async () => ({ kind: "ok" as const, value: { posts: [] } }),
+    } as unknown as StudioClient;
+    const service = createReaderService({ build: () => ({ ok: true, studio: { client, address: { origin: "https://studio.example.com" } } }), now: () => 1_000_000, rememberPosts: () => undefined, warn: () => undefined });
+    const a = [service.checkForNew(true), service.checkForNew(true)];
+    const f = [service.fill({ downTo: 0, mentions: false, own: false }), service.fill({ downTo: 0, mentions: false, own: false })];
+    await Promise.resolve();
+    release();
+    const [x, y] = await Promise.all(a);
+    await Promise.all(f);
+    expect(x).toEqual(y);
+    expect(polls).toBe(1);
+    expect(lists).toBe(1);
+  });
+});
