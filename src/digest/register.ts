@@ -301,7 +301,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     },
     open: (edition, section) => {
       requestJump(edition, section);
-      const leaf = plugin.app.workspace.getLeavesOfType(BLYG_READER_VIEW)[0] ?? plugin.app.workspace.getLeaf("tab");
+      const leaf = plugin.app.workspace.getActiveViewOfType(BlygReaderView)?.leaf ?? plugin.app.workspace.getLeavesOfType(BLYG_READER_VIEW)[0] ?? plugin.app.workspace.getLeaf("tab"); // the leaf the chip was tapped in (#218): with two Reader tabs the first one is not necessarily it
       void leaf.setViewState({ type: BLYG_DAILY_VIEW, active: true });
     },
   });
