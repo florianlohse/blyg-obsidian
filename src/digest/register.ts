@@ -265,12 +265,18 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     ...(deps.photos ? { photos: deps.photos } : {}),
     showFeed: async (leaf) => void (await leaf.setViewState({ type: BLYG_READER_VIEW, active: true })),
     openPost: async (post, leaf, order, opts) => {
-      await leaf.setViewState({ type: BLYG_READER_VIEW, active: true });
-      if (!(leaf.view instanceof BlygReaderView)) return;
-      leaf.view.returnTo.set(() => void leaf.setViewState({ type: BLYG_DAILY_VIEW, active: true }));
-      leaf.view.walk.set(order ?? null); // Next and Previous walk the Daily's order, top to bottom (one rule for a story's post and a single post alike)
-      if (opts?.unreadOnly) leaf.view.walk.skipRead = true; // "Read N unread posts": turns on the persistent Unread only (kept by the walk's store)
-      leaf.view.openPost(post, "digest");
+      // #479: a tap that cannot open the post says so (it used to do nothing, e.g. while a fetch was running); the Daily stays as it is and the fetch is not touched.
+      const failed = (): void => void new Notice("Could not open that post just now. Try again in a moment; the fetch keeps running.", 8000);
+      try {
+        await leaf.setViewState({ type: BLYG_READER_VIEW, active: true });
+        if (!(leaf.view instanceof BlygReaderView)) return failed();
+        leaf.view.returnTo.set(() => void leaf.setViewState({ type: BLYG_DAILY_VIEW, active: true }));
+        leaf.view.walk.set(order ?? null); // Next and Previous walk the Daily's order, top to bottom (one rule for a story's post and a single post alike)
+        if (opts?.unreadOnly) leaf.view.walk.skipRead = true; // "Read N unread posts": turns on the persistent Unread only (kept by the walk's store)
+        leaf.view.openPost(post, "digest");
+      } catch {
+        failed();
+      }
     },
     openWeb: (url) => window.open(url, "_blank"),
   };

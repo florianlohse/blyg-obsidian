@@ -14,6 +14,9 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- The Daily has a **Saved** section at the end of today's page (and a line in Contents) listing the posts you saved for later, also older ones. It is a reading list: it changes neither the edition's unread count nor the order Next walks.
+- "Read N unread posts" in the Daily now says so when it cannot open the post, instead of doing nothing.
+- After following a blyg, Sources says the Studio fetches by itself and the window can be closed, and shows a small spinner beside a blyg that has not been fetched yet.
 - The AI model for the digest now defaults to the low-cost Haiku 5.5 for new setups. A model you chose before is kept.
 - Refresh no longer says "Up to date" after a read that failed; it shows the failure. A Daily fill that was cut off part-way is read again on the next Refresh instead of being counted as a whole read, and the saved coverage of the window is written only after the posts it describes.
 - Writing panel: with text selected in a note, “New fragment” and “New thread” turn to the accent colour and a line under them says what happens (“Extract selection · 42 words · replaced here by an embed”). If the selection is longer than a fragment may be, “New fragment” is greyed out with the reason and “New thread” stays available.

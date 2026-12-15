@@ -1,6 +1,6 @@
 // "Blygs I follow" (HK7): the steps behind the modal and the post's "Follow this blyg" row, against the fake Studio. Placeholder hosts only.
 import { describe, expect, it } from "vitest";
-import { followAddress, followBlyg, followedName, followFailure, followText, loadFollowed, proposeFollow, confirmFollow, renameFollowed, statusLine, unfollow, unfollowQuestion } from "../src/app/followFlow";
+import { followAddress, followBlyg, followedName, followFailure, fetchPending, followText, loadFollowed, proposeFollow, confirmFollow, renameFollowed, statusLine, unfollow, unfollowQuestion } from "../src/app/followFlow";
 import { studioAddress } from "../src/studio/address";
 import { createStudioClient } from "../src/studio/client";
 import { createStudioHttp } from "../src/studio/http";
@@ -39,7 +39,8 @@ describe("the words", () => {
     expect(followedName(sub())).toBe("Your Blyg");
     expect(followedName(sub({ title: " " }))).toBe("your-blyg.example.com");
     const now = Date.parse("2026-11-20T12:00:00Z");
-    expect(statusLine(sub(), now)).toBe("Active · not fetched yet");
+    expect(statusLine(sub(), now)).toBe("Active · fetching its posts now; you can close this window");
+    expect(fetchPending(sub())).toBe(true);
     expect(statusLine(sub({ lastPollAt: "2026-11-20T10:00:00Z" }), now)).toBe("Active · fetched 2 h ago");
     expect(statusLine(sub({ status: "paused" }), now)).toBe("Paused: the Studio fetches nothing");
     expect(statusLine(sub({ status: "degraded", failCount: 3 }), now)).toBe("Trouble: the last 3 fetches failed");

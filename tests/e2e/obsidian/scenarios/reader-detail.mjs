@@ -37,6 +37,7 @@ const stub = http.createServer((req, res) => {
       state.puts.push({ entries: body.entries });
       return reply(res, 200, { entries: state.shelf, revision: state.revision });
     }
+    if (req.method === "GET" && path === "/api/reading" && url.searchParams.get("shelf") === "true") return reply(res, 200, { items: [], page: { limit: 50, nextCursor: null } }); // the Daily's Saved section asks for the shelved posts (#477): none here
     // The list and the mentions are never answered: the reader keeps what it has saved, and the first load of an empty reader stays pending.
     if (req.method === "GET" && /\/api\/(reading|mentions)(\?|$)/.test(req.url ?? "")) { hung.push(res); return; }
     if (req.method === "GET" && path === "/api/subscriptions/poll") return reply(res, 200, { polling: 0 });

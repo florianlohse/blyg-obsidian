@@ -5,7 +5,7 @@
 import { Modal, Setting, type App } from "obsidian";
 import type { StudioClient } from "../studio/client";
 import type { StudioFollowed, StudioFollowProposal } from "../studio/subscriptions";
-import { confirmFollow, followedName, followText, hostOf, proposeFollow, renameFollowed, statusLine, unfollow, unfollowQuestion, type Step } from "../app/followFlow";
+import { confirmFollow, followedName, followText, hostOf, fetchPending, proposeFollow, renameFollowed, statusLine, unfollow, unfollowQuestion, type Step } from "../app/followFlow";
 import { FollowedList, type FollowedStore } from "../app/followedList";
 import { relativeTime } from "./readerFeed";
 
@@ -160,7 +160,9 @@ class SubscriptionsModal extends Modal {
       const main = row.createDiv({ cls: "blyg-follow-main" });
       main.createDiv({ cls: "blyg-follow-name", text: name });
       main.createDiv({ cls: "blyg-follow-addr", text: sub.origin });
-      main.createDiv({ cls: "blyg-follow-status", text: statusLine(sub, this.nowMs()) });
+      const status = main.createDiv({ cls: "blyg-follow-status" });
+      if (fetchPending(sub)) status.createSpan({ cls: "blyg-pick-spinner blyg-follow-spinner", attr: { "aria-hidden": "true" } }); // #476: work is genuinely pending (the Studio fetches on its own; closing this window does not stop it)
+      status.createSpan({ text: statusLine(sub, this.nowMs()) });
       const acts = row.createDiv({ cls: "blyg-follow-acts" });
       const un = acts.createEl("button", { cls: "blyg-linkbtn blyg-follow-unfollow", text: "Unfollow", attr: { "aria-label": `Unfollow ${name}` } });
       un.disabled = this.busy;
