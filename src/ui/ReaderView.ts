@@ -281,7 +281,7 @@ export class BlygReaderView extends ItemView {
 
   /** When the Studio was last asked to look for new posts, and what it found: shown as "checked 2 min ago" and kept current while the reader is open. */
   private checkedAt: number | null = null;
-  private checkedFresh = 0;
+  private checkedFresh = 0; private loadFailure = "";
   private checkedText(): string {
     const ago = this.checkedAt === null ? "" : relativeTime(new Date(this.checkedAt).toISOString(), Date.now());
     return `${this.checkedFresh > 0 ? `${this.checkedFresh} new or changed post${this.checkedFresh === 1 ? "" : "s"}` : "Up to date"} · checked ${ago}`;
@@ -327,7 +327,7 @@ export class BlygReaderView extends ItemView {
         }
         this.setStatus(`Loading… ${soFar.length} ${soFar.length === 1 ? "post" : "posts"} so far`);
         this.drawHeader();
-      }, { known, mentions: withMentions, force: o.force === true, own: true, ownAlways: o.force === true });
+      }, { known, mentions: withMentions, force: o.force === true, own: true, ownAlways: o.force === true }); this.loadFailure = got.ok ? "" : got.message; // #481: Refresh must not report "Up to date" after a failed read
       if (got.ok) {
         let posts = got.data.posts;
         if (got.data.incremental && held) {
@@ -403,7 +403,7 @@ export class BlygReaderView extends ItemView {
         await this.reload(true, { force });
         return;
       }
-      await this.reload(true, { force });
+      await this.reload(true, { force }); if (this.loadFailure !== "") return void this.setStatus(this.loadFailure); // a failed read says so, never "Up to date"
       const fresh = (this.data?.posts ?? []).filter((p) => !known.has(`${keyOf(p)}/${p.version}`)).length;
       this.checkedAt = Date.now();
       this.checkedFresh = fresh;
