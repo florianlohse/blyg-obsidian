@@ -63,7 +63,7 @@ await runScenario({ data }, async (s) => {
     posts.push(a, mk(k * 2 + 1, `Reply on ${t} story body ${k}.`, `Rep${k}`, { isReply: true, stubTarget: { origin: "https://one.example.com/", id: a.remoteId } }));
   });
   posts.push(mk(20, "Mushrooms grow quietly under old oak trees. https://example.com/" + "a".repeat(120), "Cy"), mk(21, "Trains were delayed again today. And more.", "Di", { version: 2, readVersion: 1 }));
-  await page.evaluate((json) => window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts, mentions: [] }));
+  await page.evaluate((json) => (async () => { window.app.commands.executeCommandById("blyg:clear-reader-cache"); await new Promise((r) => setTimeout(r, 300)); return window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json); })(), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts, mentions: [] }));
 
   const open = async () => {
     await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-daily"));
@@ -543,7 +543,7 @@ await runScenario({ data }, async (s) => {
     // ("the empty feed ... 1 cards") fail in CI only. A clean workspace first (every leaf closed, the Feed mode, no choices kept), then the saved list.
     const clean = await s.resetWorkspace();
     if (!clean.ok) check(false, `a clean workspace before the reader starts from the saved list (${clean.state})`);
-    await page.evaluate((json) => window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts: list, mentions: [] }));
+    await page.evaluate((json) => (async () => { window.app.commands.executeCommandById("blyg:clear-reader-cache"); await new Promise((r) => setTimeout(r, 300)); return window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json); })(), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts: list, mentions: [] }));
     await page.evaluate(() => window.app.workspace.requestSaveLayout());
     await wait(1500);
     await page.evaluate(() => window.app.commands.executeCommandById("app:reload")).catch(() => {});
@@ -553,7 +553,7 @@ await runScenario({ data }, async (s) => {
     await page.waitForSelector(".blyg-reader-header .blyg-modeswitch", { timeout: 30000 });
     await wait(3000);
     // (a load that was under way when the app reloaded may have written the list again: write ours once more and open the reader afresh, from the file)
-    await page.evaluate((json) => window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts: list, mentions: [] }));
+    await page.evaluate((json) => (async () => { window.app.commands.executeCommandById("blyg:clear-reader-cache"); await new Promise((r) => setTimeout(r, 300)); return window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json); })(), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts: list, mentions: [] }));
     await page.evaluate(() => window.app.workspace.detachLeavesOfType("blyg-reader"));
     await wait(500);
     await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-reader"));

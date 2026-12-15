@@ -101,7 +101,7 @@ await runScenario({ data }, async (s) => {
     posts.push(a, mk(k * 2 + 1, `Reply on ${t} story body ${k}.`, `Rep${k}`, { isReply: true, stubTarget: { origin: "https://one.example.com/", id: a.remoteId } }));
   });
   posts.push(mk(20, "Mushrooms grow quietly under old oak trees. https://example.com/" + "a".repeat(120), "Cy"), mk(21, "Trains were delayed again today. And more.", "Di"));
-  await page.evaluate((json) => window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts, mentions: [] }));
+  await page.evaluate((json) => (async () => { window.app.commands.executeCommandById("blyg:clear-reader-cache"); await new Promise((r) => setTimeout(r, 300)); return window.app.vault.adapter.write(".obsidian/plugins/blyg/reader-cache.json", json); })(), JSON.stringify({ v: 1, origin: `${base}/`, savedAt: Date.now(), posts, mentions: [] }));
   const openDaily = async () => {
     await page.evaluate(() => window.app.commands.executeCommandById("blyg:open-daily"));
     await page.waitForSelector(".blyg-daily .blyg-story-mixed", { timeout: 30000 });
