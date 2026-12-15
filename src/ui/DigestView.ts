@@ -116,6 +116,7 @@ export interface DigestHost {
 }
 
 /** The header's one update action (the refresh icon): what it does and costs, in its title. */
+const SAVED_TITLE = "Saved"; // #477
 const REFRESH_HINT = "Fetches new posts from your blygs and groups them. Writes the missing texts only if “Write the digest automatically” is on (uses tokens).";
 /** The refresh's states, said in the line under the date (the meta line). One short line each: it must not wrap and push the page down. */
 const FETCHING = "Fetching new posts…";
@@ -156,6 +157,8 @@ export class BlygDailyView extends ItemView {
   private readPainters: Array<() => void> = [];
   /** Repainters of the saved mark of the rows drawn (the shelf is read after the page is drawn, and a quick menu can change it). */
   private savedPainters: Array<() => void> = [];
+  /** Where the Saved section is drawn (#477): at the end of today's page. */
+  private savedSlot: HTMLElement | null = null;
   private markStatus: HTMLElement | null = null;
   /** How many shelf writes are in flight: the status line says "Saving…" while it is above zero. */
   private saving = 0;
@@ -230,7 +233,7 @@ export class BlygDailyView extends ItemView {
     this.unwatchSync = this.host.watchSync?.(() => ((this.changeSeen = this.tick()), void this.redrawSynced())) ?? null;
     if (this.host.shelf?.on()) {
       this.host.shelf.reset(); // a Daily opening reads the shelf once (SH1)
-      void this.host.shelf.opening().then(() => this.savedPainters.forEach((f) => f()));
+      void this.host.shelf.opening().then(() => (this.savedPainters.forEach((f) => f()), void this.paintSaved()));
     }
     // The owner's own item ids (one list request at most once a session, the reader's own): when they arrive, the page is drawn again with the replies to you marked (#423).
     void this.host.ownIds?.().then((ids) => { if (ids.size > 0) { this.mineIds = ids; void this.redrawSynced(); } }, () => undefined);
@@ -656,6 +659,8 @@ export class BlygDailyView extends ItemView {
       return;
     }
     this.draw(root, model);
+    this.savedSlot = root.createDiv({ cls: "blyg-daily-saved" }); // #477: the Saved list, last on today's page
+    void this.paintSaved();
   }
 
   private draw(root: HTMLElement, m: DailyModel): void {
@@ -671,11 +676,30 @@ export class BlygDailyView extends ItemView {
     else this.drawPlain(root, m);
     if (sections || this.toc.length > 1) {
       // The plain page with one heading needs no contents. Counts and the Continue line follow the read marks (#396): drawn again whenever a mark changes.
-      const cont = { next: () => this.order.find(isUnread) ?? null, open: (p: ReadingPost) => this.openEntry(p, true) };
+      const cont = { next: () => this.order.find(isUnread) ?? this.toc.flatMap((e) => e.posts ?? []).find(isUnread) ?? null, open: (p: ReadingPost) => this.openEntry(p, true) }; // #479: count and button agree even while the page order is rebuilt
       const paintToc = (): void => (tocSlot.empty(), drawToc(tocSlot, this.toc, (name) => this.goTo(name), cont));
       paintToc();
       this.readPainters.push(paintToc);
     }
+  }
+
+  /** #477: the posts saved for later (the shelf shared with the Feed), as one section at the end of today's page. A personal reading list: it is no part of the edition, so it touches neither the order Next walks nor the unread counts. Nothing saved: no section. */
+  private async paintSaved(): Promise<void> {
+    const slot = this.savedSlot;
+    const shelf = this.host.shelf;
+    if (!slot || !shelf?.on() || !shelf.ready()) return;
+    const posts = await shelf.saved().catch(() => null);
+    if (posts === null || slot.isConnected === false) return;
+    slot.empty();
+    this.toc = this.toc.filter((e) => e.name !== SAVED_TITLE);
+    this.sectionEls.delete(SAVED_TITLE);
+    if (posts.length > 0) {
+      const keep = this.order.length;
+      const s = this.section(slot, SAVED_TITLE, posts.length);
+      for (const p of posts) this.drawSingle(s, p);
+      this.order.length = keep;
+    }
+    this.readPainters.forEach((f) => f());
   }
 
   private drawPlain(root: HTMLElement, m: DailyModel): void {
@@ -864,7 +888,7 @@ export class BlygDailyView extends ItemView {
     const host = this.host;
     const shelf = host.shelf;
     // The shelf is read once per opening of the Daily (the first menu that needs it); Save and Remove are one write each, said in the line under the masthead.
-    const shelfMenu = shelf?.on() ? { shelf: { state: () => (shelf.ready() || shelf.lost?.() === true || shelf.settling?.() === true ? { saved: shelf.has(p), full: shelf.full() } : null), toggle: () => (this.saving++, this.paintStatus(), void shelf.toggle(p).catch((): ShelfResult => ({ ok: false, message: "Could not save, no connection. Tap Save to try again." })).finally(() => this.saving--).then((r) => (this.say(r.ok ? (r.saved ? "Saved for later." : "Removed from saved.") : r.message), this.savedPainters.forEach((f) => f())))) } } : {};
+    const shelfMenu = shelf?.on() ? { shelf: { state: () => (shelf.ready() || shelf.lost?.() === true || shelf.settling?.() === true ? { saved: shelf.has(p), full: shelf.full() } : null), toggle: () => (this.saving++, this.paintStatus(), void shelf.toggle(p).catch((): ShelfResult => ({ ok: false, message: "Could not save, no connection. Tap Save to try again." })).finally(() => this.saving--).then((r) => (this.say(r.ok ? (r.saved ? "Saved for later." : "Removed from saved.") : r.message), this.savedPainters.forEach((f) => f()), void this.paintSaved()))) } } : {};
     quickPost(el, () => p, { open: () => this.openEntry(p), ...(host.replyTo ? { reply: () => void host.replyTo?.(p) } : {}), ...(q ? { mark: (read: boolean) => void (read ? q.enqueue([p]) : q.enqueueUnread([p])) } : {}), ...shelfMenu }, this.contentEl);
   }
 

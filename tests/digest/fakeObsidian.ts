@@ -19,6 +19,9 @@ export function fakeObsidian() {
       if (on) this.cls.add(c);
       else this.cls.delete(c);
     }
+    querySelector(_s: string): FakeEl | null {
+      return null;
+    }
     attrs: Record<string, string> = {};
     setAttr(k: string, v: string) {
       this.attrs[k] = v;

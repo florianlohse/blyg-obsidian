@@ -1304,3 +1304,10 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-reader-chosen { margin-top: var(--size-4-1); font-size: var(--font-ui-small); color: var(--text-accent); overflow-wrap: anywhere; }
 /* #217: Open online / Open in Reader under a quote's preview. */
 .blyg-reply-preview-sources { display: flex; flex-wrap: wrap; gap: var(--size-4-2); margin-top: var(--size-4-1); }
+.blyg-follow-status .blyg-follow-spinner {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: var(--size-4-1);
+  width: 0.8em;
+  height: 0.8em;
+}

@@ -19,7 +19,7 @@ export const followText = {
   followingRow: "Following · quotes work once its posts are fetched",
   followButton: "Follow",
   followButtonLabel: "Follow this blyg",
-  following: (name: string) => `Following ${name}. The Studio is fetching its posts.`,
+  following: (name: string) => `Following ${name}. Your Studio is fetching its posts by itself, so you can close this window; the line under the name says when it has.`,
   already: "Already followed · press Refresh if its posts are not here yet",
   notAnAddress: "That is not a web address. Paste the address of a blyg, starting with https://",
   emptyName: "A name cannot be empty. Use “Use the blyg’s own name” to go back to the name it gives itself.",
@@ -123,12 +123,15 @@ export function hostOf(address: string): string {
 }
 
 /** The Studio's status of a subscription, in a line. */
+/** #476: a followed blyg that is active and has never been fetched: the Studio's first fetch is still to come (a spinner is shown beside the status line). */
+export const fetchPending = (s: StudioFollowed): boolean => s.status === "active" && s.lastPollAt === null;
+
 export function statusLine(s: StudioFollowed, now: number): string {
   const kind = s.hopperFeedUrl !== null ? " · one hopper only" : s.kind === "rss" ? " · feed" : "";
   if (s.status === "paused") return `Paused: the Studio fetches nothing${kind}`;
   if (s.status === "degraded") return `Trouble: ${s.failCount > 0 ? `the last ${s.failCount} fetch${s.failCount === 1 ? "" : "es"} failed` : "fetching is failing"}${kind}`;
   const fetched = relativeTime(s.lastPollAt, now);
-  return `Active · ${fetched !== "" ? `fetched ${fetched}` : "not fetched yet"}${kind}`;
+  return `Active · ${fetched !== "" ? `fetched ${fetched}` : "fetching its posts now; you can close this window"}${kind}`;
 }
 
 export type FollowOutcome =
