@@ -14,6 +14,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- With two Reader tabs open, the "In the digest" chip opens the Daily in the tab you tapped it in, not in the first Reader tab.
 - The Daily has a **Saved** section at the end of today's page (and a line in Contents) listing the posts you saved for later, also older ones. It is a reading list: it changes neither the edition's unread count nor the order Next walks.
 - "Read N unread posts" in the Daily now says so when it cannot open the post, instead of doing nothing.
 - After following a blyg, Sources says the Studio fetches by itself and the window can be closed, and shows a small spinner beside a blyg that has not been fetched yet.
