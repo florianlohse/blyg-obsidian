@@ -178,6 +178,8 @@ export interface HostFacts {
   offsetMinutes: number;
   /** This device's key in the settings file: its size (null: none written) and the cap. */
   key: KeyFacts;
+  /** What the blind-register rule did for the current edition on this device (sync/state.ts `blindFacts`). Absent: not recorded. */
+  adopt?: { yielded: number; blind: number; maker: boolean; devices: number } | null;
   deviceLines: readonly string[];
   settings: { useAi: boolean; autoWrite: boolean; time: string; model: string; host: string };
   consentAt: number | null;

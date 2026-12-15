@@ -325,6 +325,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       version: plugin.manifest.version,
       offsetMinutes: -new Date().getTimezoneOffset(),
       key: keyFactsOf(sync, MAX_KEY_BYTES, rec?.id ?? null),
+      adopt: rec ? sync.adoptFacts(rec.id) : null,
       deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes(), plugin.manifest.version),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,

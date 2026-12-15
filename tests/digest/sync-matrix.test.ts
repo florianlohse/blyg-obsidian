@@ -1,8 +1,7 @@
 // Reader sync phase 0 (hub decision READER-SYNC-DECISION-2026-12-15): the late-edition delivery matrix as a permanent regression.
 // Device B opens the Daily while the creator A's key `M` and three disjoint batches of posts (0, 1, 2) reach it in every one of the 24 orders.
 // The transport is simulated (the plugin has no post transport through the vault). Real SyncedDigest, Editions, data updater and write path run
-// with fake files, clock and provider. Cases that fail today are `it.fails` and name the phase that fixes them (never skipped): when a phase
-// makes one pass, vitest reports it, and the marker is changed to `it`.
+// with fake files, clock and provider. Phase 2 (#493, the blind-register join rule) made the cases that failed in phase 0 pass.
 process.env.TZ = "Europe/Berlin";
 import { describe, expect, it } from "vitest";
 import { DataJson, T0, device, provider, world, type Device } from "./sync-harness";
@@ -71,8 +70,8 @@ describe("edition delivery matrix: device B against creator A, all 24 orders of 
     }
   });
 
-  // Phase 2 (#493): informed beats blind in the join. Today 16 of 24 match with 5 s steps, 8 request fresh text.
-  it.fails("production hold, 5 s steps: 24/24 match A's grouping, no request on open or explicit write [fixed by phase 2]", async () => {
+  // Phase 2 (#493): informed beats blind in the join (before it, 16 of 24 matched with 5 s steps and 8 requested fresh text).
+  it("production hold, 5 s steps: 24/24 match A's grouping, no request on open or explicit write", async () => {
     const c = await creator();
     const bad: string[] = [];
     for (const o of ORDERS) {
@@ -82,22 +81,15 @@ describe("edition delivery matrix: device B against creator A, all 24 orders of 
     expect(bad).toEqual([]);
   });
 
-  it("the named case 0 → 2 → M → 1 at 5 s steps (hold spent before M) is pinned as a known divergence [phase 2]", async () => {
-    const c = await creator();
-    const r = await deliver([0, 2, "M", 1], "hold5", 5, c);
-    // Today B's blind edition out-stamps A's grouping, and an explicit write pays for fresh text. Phase 2 must flip both lines (then change this test to toBe(c.source) and 0).
-    expect(view(r.re.grouped) === c.source && r.writeRequests === 0).toBe(false);
-  });
-
-  it.fails("the named case 0 → 2 → M → 1 ends on A's grouping with no request [fixed by phase 2]", async () => {
+  it("the named case 0 → 2 → M → 1 ends on A's grouping with no request", async () => {
     const c = await creator();
     const r = await deliver([0, 2, "M", 1], "hold5", 5, c);
     expect(view(r.re.grouped)).toBe(c.source);
     expect(r.writeRequests).toBe(0);
   });
 
-  // Without any hold the grouping depends on arrival order (8/24 match today). Phase 2 makes it a function of the set of states.
-  it.fails("no hold: 24/24 match A's grouping [fixed by phase 2]", async () => {
+  // Without any hold the grouping used to depend on arrival order (8/24 matched). Phase 2 makes it a function of the set of states.
+  it("no hold: 24/24 match A's grouping", async () => {
     const c = await creator();
     const bad: string[] = [];
     for (const o of ORDERS) {
@@ -147,8 +139,8 @@ describe("two independent creators on one day", () => {
     expect(b.sync.info(ia.id).others).toBe(2);
     expect(ib.grouped.clusters.length).toBeGreaterThan(0);
   });
-  // Phase 2: the grouping, not only the creator, converges on A's.
-  it.fails("the grouping of the later blind creator yields to the earlier creator's, in either arrival order [fixed by phase 2]", async () => {
+  // The grouping, not only the creator, converges on A's.
+  it("the grouping of the later blind creator yields to the earlier creator's, in either arrival order", async () => {
     const prov = provider();
     const da = new DataJson();
     const dc = new DataJson();

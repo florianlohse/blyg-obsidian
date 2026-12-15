@@ -19,6 +19,8 @@ export interface Reg<T = unknown> {
   /** The device that wrote it. */
   d: string;
   v: T;
+  /** Blind: written by the device that made the edition before it had seen any other device's state for it (D2, phase 2). Only on structural registers (`BLIND_KEYS`); absent = informed. */
+  b?: 1;
 }
 
 export interface EdState {
@@ -51,6 +53,12 @@ function winner(a: Reg, b: Reg): Reg {
   return JSON.stringify(a.v) >= JSON.stringify(b.v) ? a : b;
 }
 
+/** The registers that decide how an edition is grouped: a blind one yields to an informed one, and among blind ones the creator's wins (`joinStates`). */
+const BLIND_KEYS = ["story/", "place/", "pSec/", "pGrp/"];
+export const isStructural = (k: string): boolean => k === "order" || BLIND_KEYS.some((p) => k.startsWith(p));
+/** The switch back to today's join (stamp order only). The flag is still written, so turning it off loses nothing. */
+export const BLIND_RULE = { on: true };
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const fin = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const MAX_REGS = 20_000;
@@ -74,7 +82,7 @@ export function parseState(text: string): EdState | null {
     for (const [k, r] of Object.entries(raw.regs)) {
       if (!isObj(r) || fin(r.c) === null || typeof r.d !== "string" || !DEVICE_RE.test(r.d) || !("v" in r)) continue;
       if (++n > MAX_REGS) break;
-      regs[k] = { c: r.c as number, d: r.d, v: r.v };
+      regs[k] = { c: r.c as number, d: r.d, v: r.v, ...(r.b === 1 ? { b: 1 as const } : {}) };
     }
   const cr = raw.created;
   const created = isObj(cr) && fin(cr.at) !== null && typeof cr.d === "string" && DEVICE_RE.test(cr.d) ? { at: cr.at as number, d: cr.d } : undefined;
@@ -90,6 +98,10 @@ export function joinStates(states: readonly EdState[]): EdState | null {
   const first = states[0];
   if (!first) return null;
   const out: EdState = { v: 2, id: first.id, device: first.device, label: first.label, at: first.at, posts: {}, regs: {}, clock: 0 };
+  // `created` first: the blind order below needs to know who made the edition. A function of the whole set of states, so the join does not depend on their order.
+  for (const s of states) if (s.id === out.id && s.created && (!out.created || earlier(s.created, out.created))) out.created = s.created;
+  const maker = BLIND_RULE.on ? out.created?.d : undefined;
+  const rank = (k: string, r: Reg): number => (maker === undefined || !isStructural(k) ? 0 : r.b !== 1 ? 2 : r.d === maker ? 1 : 0);
   for (const s of states) {
     if (s.id !== out.id) continue;
     if (s.at > out.at || (s.at === out.at && s.device > out.device)) Object.assign(out, { device: s.device, label: s.label, at: s.at });
@@ -98,11 +110,27 @@ export function joinStates(states: readonly EdState[]): EdState | null {
     for (const [k, t] of Object.entries(s.posts)) if (!(k in out.posts) || t < (out.posts[k] as number)) out.posts[k] = t;
     for (const [k, r] of Object.entries(s.regs)) {
       const have = out.regs[k];
-      out.regs[k] = have ? winner(have, r) : r;
+      out.regs[k] = have ? (rank(k, have) !== rank(k, r) ? (rank(k, have) > rank(k, r) ? have : r) : winner(have, r)) : r;
       out.clock = Math.max(out.clock, r.c);
     }
   }
   return out;
+}
+
+/**
+ * What the blind rule did for one edition (the report's `I7-adopt`): `yielded` structural registers whose winner differs from the one plain stamp order would pick,
+ * `blind` structural registers written blind by `me`, `maker` whether `me` made the edition. Counts only.
+ */
+export function blindFacts(states: readonly EdState[], me: string): { yielded: number; blind: number; maker: boolean } {
+  const on = joinStates(states);
+  const was = BLIND_RULE.on;
+  BLIND_RULE.on = false;
+  const off = joinStates(states);
+  BLIND_RULE.on = was;
+  let yielded = 0;
+  for (const [k, r] of Object.entries(on?.regs ?? {})) if (isStructural(k) && JSON.stringify(off?.regs[k]?.v) !== JSON.stringify(r.v)) yielded++;
+  const blind = states.filter((s) => s.device === me).reduce((n, s) => n + Object.entries(s.regs).filter(([k, r]) => r.b === 1 && isStructural(k)).length, 0);
+  return { yielded, blind, maker: on?.created?.d === me };
 }
 
 /** All files' states, grouped by edition and joined. */
@@ -215,10 +243,10 @@ export function lockOf(j: EdState | undefined, me: string, now: number): Lock | 
 
 // ---- writing: the changes a device makes are turned into registers of its OWN state
 /** Set a register in `own` (a new stamp above everything seen). Returns true if it changed. */
-export function setReg(own: EdState, key: string, v: unknown, counter: number): boolean {
+export function setReg(own: EdState, key: string, v: unknown, counter: number, blind = false): boolean {
   const have = own.regs[key];
   if (have && JSON.stringify(have.v) === JSON.stringify(v)) return false;
-  own.regs[key] = { c: counter, d: own.device, v };
+  own.regs[key] = { c: counter, d: own.device, v, ...(blind && isStructural(key) ? { b: 1 as const } : {}) };
   own.clock = Math.max(own.clock, counter);
   return true;
 }
@@ -226,11 +254,11 @@ export function setReg(own: EdState, key: string, v: unknown, counter: number): 
 /**
  * Put the changes between `base` (what the merged state projected to) and `next` (what the code made of it) into `own`. A fact that did not change gets no new stamp, so
  * an older concurrent change of another device is not overridden by accident. Nothing is ever removed (an old key is harmless: only posts that exist are looked up).
- * Returns true if `own` changed.
+ * `blind`: no other device's state for this edition was known when the change was made (its structural registers carry the blind flag). Returns true if `own` changed.
  */
-export function applyChange(own: EdState, base: EditionRec | null, next: EditionRec, counter: number, day = "", coverage?: ReadonlySet<string>): boolean {
+export function applyChange(own: EdState, base: EditionRec | null, next: EditionRec, counter: number, day = "", coverage?: ReadonlySet<string>, blind = false): boolean {
   let changed = false;
-  const set = (k: string, v: unknown): void => void (changed = setReg(own, k, v, counter) || changed);
+  const set = (k: string, v: unknown): void => void (changed = setReg(own, k, v, counter, blind) || changed);
   // A change made from a partial view (`coverage`: the posts it was made from) may fill a gap but never clears or replaces what the edition already says about a post it did not see.
   const unseen = (post: string): boolean => coverage !== undefined && !coverage.has(post);
   // Only the device that makes an edition (nothing of it was known) claims it; a device that adopts an edition leaves `created` to the one who made it.

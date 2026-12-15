@@ -197,7 +197,7 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "I10-rules", "W-runs", "W-key"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "I7-adopt", "I10-rules", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
   });
 
@@ -223,5 +223,15 @@ describe("digestChecks", () => {
     expect(after.get("I1-cap")?.detail).toBe("beyond=0 held=0");
     const missing = run(page([pageStory(1)], list(["m1a"]), { refreshed: false }), rec, list(["m1a"]));
     expect(missing.get("I5-inputs")?.verdict).toBe("fail");
+  });
+});
+
+describe("I7-adopt (reader sync phase 2)", () => {
+  it("is an observation: counts only, and n/a when not recorded or without a record", () => {
+    const l = list([]);
+    const get = (rec: RecordFacts | null, a: HostFacts["adopt"]) => run(page([], l), rec, l, host(rec, a === undefined ? {} : { adopt: a })).get("I7-adopt");
+    expect(get(null, undefined)).toMatchObject({ verdict: "n/a", detail: "not recorded" });
+    expect(get(null, null)).toMatchObject({ verdict: "n/a", detail: "no record" });
+    expect(get(record([recStory(1)]), { yielded: 3, blind: 2, maker: false, devices: 2 })).toMatchObject({ verdict: "n/a", detail: "devices=2 maker=other own_blind=2 blind_yielded=3 texts_kept=1" });
   });
 });
