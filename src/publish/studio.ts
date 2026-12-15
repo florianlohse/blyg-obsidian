@@ -4,6 +4,8 @@
 // confirmation come BEFORE anything is written to the Studio. A cancel therefore leaves the Studio exactly as it was, and no draft
 // is created for a note that was never published. Writes then go: create or update the working copy, publish, and only after
 // Studio confirmed the publish, stamp the note (CLAUDE.md §3: the local note changes only after the remote write succeeded).
+import { siteOrigin } from "../core/webAddress";
+import { explainPreviewProblem } from "./previewProblems";
 import { itemPagePath } from "../contract";
 import { localKind } from "../core/blyg";
 import { stripFrontmatter } from "../core/frontmatter";
@@ -104,6 +106,7 @@ export async function publishStudio(deps: PublishDeps, note: NoteRef, opts: { re
     origin: address.origin,
     fragmentCharCap: settings.fragmentCharCap,
     tangle: deps.tangle?.() === true,
+    site: siteOrigin(settings.origin),
   });
   const problem = draft.problems[0];
   if (problem) return refused(refusalFor(problem));
@@ -122,6 +125,7 @@ export async function publishStudio(deps: PublishDeps, note: NoteRef, opts: { re
     const hopperPlan = await planHoppers(deps, note, record.kind === "this" ? record.id : null);
     if (!hopperPlan.ok) return hopperPlan.outcome;
     const hoppers = hopperPlan.plan;
+    const hopperRow = deps.chooseHoppers ? { hoppers: { names: hoppers?.names ?? [] } } : {};
     if (record.kind === "this") {
       const got = await client.getItem(record.id);
       if (got.kind === "not-found") return refused(M.studioItemMissing(record.id, address.host));
@@ -173,7 +177,7 @@ export async function publishStudio(deps: PublishDeps, note: NoteRef, opts: { re
     });
     if (previewed.kind !== "ok") return studioFailureOutcome("Preview", previewed);
     if (previewed.value.problems.length > 0) {
-      return refused(M.studioPreviewProblems(previewed.value.problems.map((p) => (p.directive ? `${p.directive}: ${p.reason}` : p.reason))));
+      return refused(M.studioPreviewProblems(previewed.value.problems.map((p) => explainPreviewProblem(p.directive ?? null, p.reason))));
     }
 
     const publishedBefore = item && item.version > 0 ? item : null;
@@ -203,11 +207,12 @@ export async function publishStudio(deps: PublishDeps, note: NoteRef, opts: { re
             ...(publishedBefore ? [`The published version ${publishedBefore.version} stays as it is.`] : []),
             ...(stub ? [M.stubReply(stubLabel(stub))] : []),
             ...hopperLines(hoppers),
+            ...draft.linkNotes,
           ],
           links: [],
           blygNote: false,
           commitMessage: "",
-          studio: { host: address.host, html: previewed.value.html, ...(localImages.length > 0 ? { localImages } : {}), ...(quotes.length > 0 ? { quotes } : {}) },
+          studio: { host: address.host, html: previewed.value.html, ...(localImages.length > 0 ? { localImages } : {}), ...(quotes.length > 0 ? { quotes } : {}), ...hopperRow },
         }
       : {
       action: id && item && item.version > 0 ? "update" : "create",
@@ -233,12 +238,13 @@ export async function publishStudio(deps: PublishDeps, note: NoteRef, opts: { re
         ...(publishedBefore?.status === "withdrawn" ? ["The item is no longer withdrawn"] : []),
         ...(stub ? [M.stubReply(stubLabel(stub))] : []),
         ...hopperLines(hoppers),
+        ...draft.linkNotes,
         ...(tangled.length > 0 ? tangleWindow(tangled).changes : []),
       ],
       links: [],
       blygNote: false,
       commitMessage: "",
-      studio: { host: address.host, html: previewed.value.html, ...(localImages.length > 0 ? { localImages } : {}), ...(quotes.length > 0 ? { quotes } : {}), ...(tangled.length > 0 ? { tangle: tangleWindow(tangled).tangle } : {}), askNote: publishedBefore !== null || repost !== null, ...(repost ? { noteDefault: repostNoteText(repost.origin, vault.frontmatterValue(note, "blyg_created")), repost: { id: repost.id, origin: repost.origin, version: typeof repost.version === "number" ? repost.version : null } } : {}) },
+      studio: { host: address.host, html: previewed.value.html, ...hopperRow, ...(localImages.length > 0 ? { localImages } : {}), ...(quotes.length > 0 ? { quotes } : {}), ...(tangled.length > 0 ? { tangle: tangleWindow(tangled).tangle } : {}), askNote: publishedBefore !== null || repost !== null, ...(repost ? { noteDefault: repostNoteText(repost.origin, vault.frontmatterValue(note, "blyg_created")), repost: { id: repost.id, origin: repost.origin, version: typeof repost.version === "number" ? repost.version : null } } : {}) },
     };
     // Decision 1: work done in the Studio's own editor is never overwritten without being shown, and asked about, first.
     if (editedThere && item) {
@@ -264,6 +270,11 @@ export async function publishStudio(deps: PublishDeps, note: NoteRef, opts: { re
     }
     const answer = await deps.confirm(confirmation);
     if (!answer) return cancelled(M.studioCancelled);
+    // #216: the writer chose "Choose hoppers…" in the window: the picker writes the note's property, then everything is read and shown again (nothing was sent).
+    if (typeof answer === "object" && answer.hoppers === true && deps.chooseHoppers) {
+      await deps.chooseHoppers(note);
+      return publishStudio(deps, note, opts);
+    }
     // A first version takes a note only as a repost's provenance; an ordinary first publish has no changelog to add to.
     const changeNote = typeof answer === "object" && (publishedBefore !== null || repost !== null) ? cleanNote(answer.note) : undefined;
 

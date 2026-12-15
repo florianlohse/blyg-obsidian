@@ -58,7 +58,7 @@ import { promptForStudioItem } from "./ui/StudioPicker"; import { RecentViews } 
 import { isEmptySettingsData, readMirror } from "./settings/mirror";
 import { replyPreviewExtension } from "./editor/replyPreviewExtension";
 import { previewOfPost, resolvePreview, type PreviewResult } from "./studio/previewResolver";
-import { drawPreview, type PreviewDeps } from "./ui/replyPreview";
+import { drawPreview, type PreviewDeps } from "./ui/replyPreview"; import { previewSourceDeps } from "./app/previewSources"; import { showInReader } from "./app/readerShow";
 import { limiter } from "./ui/readerMentions"; import { createReaderLookups } from "./app/readerLookups";
 import { createReaderCacheStore, type ReaderCacheData, type ReaderCacheStore } from "./app/readerCacheStore";
 import { registerFeatureEntries } from "./features/register"; import { createFeatures } from "./features/registry";
@@ -440,7 +440,7 @@ export default class BlygPlugin extends Plugin {
       vault: obsidianVault(this.app),
       images: obsidianBinaryVault(this.app),
       imageDigests: this.imageDigests,
-      edit: obsidianNoteEdit(this.app), tangle: () => this.features.enabled("tangle"),
+      edit: obsidianNoteEdit(this.app), tangle: () => this.features.enabled("tangle"), chooseHoppers: (note) => this.chooseHoppersForActiveNote(note.path),
       yaml: obsidianYaml,
       clock: systemClock,
       random: webRandom,
@@ -509,10 +509,10 @@ export default class BlygPlugin extends Plugin {
    * "Studio: choose hoppers for this note" (roadmap S13): a switch per hopper of the Studio, preset from `blyg_hoppers`; saving writes the
    * property only. The Studio changes when the note is sent.
    */
-  private async chooseHoppersForActiveNote(): Promise<void> {
+  private async chooseHoppersForActiveNote(path?: string): Promise<void> {
     const vault = obsidianVault(this.app);
     await chooseHoppersForNote({
-      activeFile: () => this.app.workspace.getActiveFile(),
+      activeFile: () => (path === undefined ? this.app.workspace.getActiveFile() : this.app.vault.getFileByPath(path)),
       inStudioRoute: (file) => routeFor(this.settings.routes, file.path)?.mode === "studio",
       list: () => runStudioHoppers(this.env()),
       current: (file) => vault.frontmatterValue(noteRefOf(file), HOPPERS_KEY),
@@ -858,7 +858,7 @@ export default class BlygPlugin extends Plugin {
           return value;
         });
       },
-      imageMode: () => this.settings.readerPane.images,
+      imageMode: () => this.settings.readerPane.images, ...previewSourceDeps({ known: (id) => this.knownPost(id), showPost: (p) => showInReader(this.app, () => this.openReader(), p) }),
       studioOrigin: () => {
         const built = buildStudio(this.env());
         return built.ok ? built.studio.address.origin : null;

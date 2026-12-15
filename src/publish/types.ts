@@ -1,5 +1,5 @@
 import type { ContentsClient } from "../github/contents";
-import type { BinaryVaultPort, Clock, Logger, NoteEditPort, Random, SiteReader, VaultPort, Yaml } from "../platform/ports";
+import type { BinaryVaultPort, Clock, Logger, NoteEditPort, NoteRef, Random, SiteReader, VaultPort, Yaml } from "../platform/ports";
 import type { DigestCache } from "../studio/media";
 import type { Route } from "../settings/schema";
 import type { StudioAddress } from "../studio/address";
@@ -97,7 +97,7 @@ export interface WritePreview {
    * For "delete-draft" `before` is the draft's text and `after` is empty; the draft and the note's record of it go, the note keeps its text.
    * For "studio-pull" `before` is the note's text and `after` the Studio's copy that would replace it; nothing is sent to the Studio.
    */
-  studio?: { host: string; html: string; /** Pictures of the note that the preview shows at a stand-in address: the window puts the vault's file in their place (ui/localImages.ts). */ localImages?: Array<{ src: string; path: string }>; quotes?: StudioQuoteLine[]; /** V1-C: the new items the Studio makes from this thread's spans and placeholders before the thread (the window lists them, one confirmation). */ tangle?: { rows: TangleRow[]; max: number }; askNote?: boolean; noteDefault?: string; repost?: { id: string; origin: string | null; version: number | null } };
+  studio?: { host: string; html: string; /** Pictures of the note that the preview shows at a stand-in address: the window puts the vault's file in their place (ui/localImages.ts). */ localImages?: Array<{ src: string; path: string }>; quotes?: StudioQuoteLine[]; /** V1-C: the new items the Studio makes from this thread's spans and placeholders before the thread (the window lists them, one confirmation). */ tangle?: { rows: TangleRow[]; max: number }; /** #216: the window offers to choose hoppers; `names` are the ones the note names now. */ hoppers?: { names: string[] }; askNote?: boolean; noteDefault?: string; repost?: { id: string; origin: string | null; version: number | null } };
 }
 
 /** One new item of a tangled thread, for the window: where it comes from and its first words. */
@@ -125,6 +125,8 @@ export type Confirmation =
       pull?: boolean;
       /** Only the pull window, when the note has block ids: append them to the end of the note (in a private comment) before they are lost. */
       appendIds?: boolean;
+      /** #216: "Choose hoppers…" in a publish or send window: the picker opens, the note's property is written, and the window is drawn again with the new choice. Nothing is sent. */
+      hoppers?: boolean;
     };
 
 /** What a publish to a Studio needs besides the common dependencies: only present when the Studio settings are usable. */
@@ -138,6 +140,8 @@ export interface PublishDeps {
   settings: PublishSettings;
   /** Asked before every write that changes something. Resolve false to cancel: nothing is committed. */
   confirm: (preview: WritePreview) => Promise<Confirmation>;
+  /** #216: open the hopper picker for this note and write its choice into the note (not the Studio). Absent where there is no picker; then the window shows no hopper row. */
+  chooseHoppers?: (note: NoteRef) => Promise<void>;
   /** The GitHub client for Blyg and Plain routes. Absent in a Studio-only setup (no route needs it); then `githubProblem` says why. */
   github?: ContentsClient;
   /** Why there is no `github` (not set up, or no token on this device): what a refused GitHub publish says. */

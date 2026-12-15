@@ -345,7 +345,7 @@ run("against a real Studio", { timeout: 120_000 }, () => {
     expect((await tapStudio(w, "studio/E2E source.md")).status).toBe("published");
     const out = await tapStudio(w, "studio/E2E bad thread.md");
     expect(out.status).toBe("refused");
-    expect(out.notices[0]).toMatch(/quoted passage not found/);
+    expect(out.notices[0]).toMatch(/quoted words are not in version 1 of that item/);
     expect(w.local.get("studio/E2E bad thread.md")).not.toContain("blyg_id");
   });
 

@@ -46,6 +46,8 @@ export interface AppEnv {
   edit?: NoteEditPort;
   /** Is the feature "New items from a thread" on? Asked at call time; absent means off. */
   tangle?: () => boolean;
+  /** #216: the hopper picker of the publish window (src/publish/types.ts). */
+  chooseHoppers?: PublishDeps["chooseHoppers"];
   yaml: Yaml;
   clock: Clock;
   random: Random;
@@ -105,6 +107,7 @@ function buildDeps(env: AppEnv): { ok: true; deps: PublishDeps; secrets: string[
       ...(env.imageDigests ? { imageDigests: env.imageDigests } : {}),
       ...(env.edit ? { edit: env.edit } : {}),
       ...(env.tangle ? { tangle: env.tangle } : {}),
+      ...(env.chooseHoppers ? { chooseHoppers: env.chooseHoppers } : {}),
       yaml: env.yaml,
       clock: env.clock,
       random: env.random,

@@ -9,6 +9,7 @@ import { checkFragmentBody } from "../core/blyg";
 import { BLYG_ID_PATTERN } from "../core/ids";
 import { extractWikilinks, maskCode } from "../core/links";
 import { routeFor } from "../core/routes";
+import { expandWebAddress } from "../core/webAddress";
 import { tkIssues, textWithoutTkGrammar } from "../core/tkPublish";
 import { leftoverEmbeds, type Directive } from "../core/thread";
 import type { NoteEditPort, NoteRef, VaultPort } from "../platform/ports";
@@ -73,6 +74,8 @@ export interface StudioDraft {
   problems: DraftProblem[];
   /** With tangling on: the spans and placeholders in `contentMd`, in source order (offsets into `contentMd`); empty otherwise. */
   tangle: TanglePart[];
+  /** #405: what became of ordinary `[[Note name]]` links to notes of other routes, one line each, for the confirmation window. */
+  linkNotes: string[];
 }
 
 export interface DraftContext {
@@ -82,6 +85,8 @@ export interface DraftContext {
   fromPath: string;
   /** The Studio's origin, as the note records stamp it. */
   origin: string;
+  /** The site's own origin (https), for a plain route's web address template that uses `{site}`; absent in a Studio-only setup. */
+  site?: string;
   fragmentCharCap: number;
   /** Tangling is on for this Studio (the `tangle` feature and a contract that has it): spans and placeholders are read, not refused. */
   tangle?: boolean;
@@ -91,7 +96,14 @@ export interface DraftContext {
 export const BREAKS_KEY = "blyg_breaks";
 export const joinLinesOf = (value: unknown): boolean => value === "join";
 
-type Lookup = { kind: "id"; id: string } | { kind: "problem"; message: string } | { kind: "leave" };
+type Lookup =
+  | { kind: "id"; id: string }
+  | { kind: "problem"; message: string }
+  | { kind: "leave" }
+  /** #405, inline links only: a published page of another route, written as an ordinary Markdown link to its public address. */
+  | { kind: "url"; url: string }
+  /** #405, inline links only: a note that is not published (or has no address): its words stay, the brackets go, and nothing is blocked. */
+  | { kind: "plain" };
 
 const noteRefOf = (path: string): NoteRef => ({ path, name: path.split("/").pop() ?? path, extension: path.split(".").pop() ?? "" });
 /** A label goes between `|` and `]]`: no bars, brackets or line breaks, one line of reasonable length. */
@@ -109,29 +121,42 @@ export function authoredLabel(text: string, max = 100): string {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
+const stemOf = (path: string): string => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
+
+/**
+ * What a `[[Name]]` (or `![[Name]]`) points at. An embed is a quote: only a published item of this Studio can be one, anything else is named as a problem. An ordinary inline
+ * link (#405, Florian 2026-12-15) never blocks: a published item of this Studio becomes its id, a page of a plain route with a web address becomes its public link, and a note
+ * that is unpublished, withdrawn, of another Studio or has no address stays as plain words (no brackets), so no private note is published or linked.
+ */
 function lookupName(target: string, embed: boolean, ctx: DraftContext): Lookup {
   const resolved = ctx.vault.resolveLink(target, ctx.fromPath);
   if (!resolved || resolved.extension !== "md") return { kind: "leave" };
   const route = routeFor(ctx.routes, resolved.path);
   if (!route) return { kind: "leave" }; // not in a publish folder: the leftover checks have their say
-  if (route.mode === "plain") return embed ? { kind: "problem", message: M.embedNotBlyg(target) } : { kind: "leave" };
-  if (route.mode === "blyg") return { kind: "problem", message: M.studioNotInStudio(target, null) };
+  if (route.mode === "plain") {
+    if (embed) return { kind: "problem", message: M.embedNotBlyg(target) };
+    const rel = resolved.path.slice(route.vaultPrefix.length).replace(/\.md$/i, "");
+    const url = route.webUrl ? expandWebAddress(route.webUrl, { site: ctx.site, name: stemOf(resolved.path), path: rel }) : undefined;
+    return url ? { kind: "url", url } : { kind: "plain" };
+  }
+  if (route.mode === "blyg") return embed ? { kind: "problem", message: M.studioNotInStudio(target, null) } : { kind: "plain" };
   const record = readStudioRecord(ctx.vault, noteRefOf(resolved.path), ctx.origin);
   switch (record.kind) {
     case "none":
-      return { kind: "problem", message: M.embedNotPublished(target) };
+      return embed ? { kind: "problem", message: M.embedNotPublished(target) } : { kind: "plain" };
     case "invalid":
-      return { kind: "problem", message: M.studioQuoteDamaged(target, record.problem) };
+      return { kind: "problem", message: M.studioQuoteDamaged(target, record.problem) }; // a broken record is the writer's to fix, inline or not
     case "other":
-      return { kind: "problem", message: M.studioNotInStudio(target, record.origin) };
+      return embed ? { kind: "problem", message: M.studioNotInStudio(target, record.origin) } : { kind: "plain" };
     case "this":
-      return record.withdrawn ? { kind: "problem", message: M.embedWithdrawn(target) } : { kind: "id", id: record.id };
+      return record.withdrawn ? (embed ? { kind: "problem", message: M.embedWithdrawn(target) } : { kind: "plain" }) : { kind: "id", id: record.id };
   }
 }
 
 /** Names → ids, line by line, outside code. Line numbers never change. */
-export function translateStudioNames(contentMd: string, ctx: DraftContext): { text: string; problems: string[]; count: number } {
+export function translateStudioNames(contentMd: string, ctx: DraftContext): { text: string; problems: string[]; count: number; notes: string[] } {
   const problems: string[] = [];
+  const notes: string[] = [];
   let count = 0;
   const maskedLines = maskCode(contentMd).split("\n");
   const lines = contentMd.split("\n").map((line, i) => {
@@ -149,6 +174,7 @@ export function translateStudioNames(contentMd: string, ctx: DraftContext): { te
         problems.push(`${where}: ${found.message}`);
         return line;
       }
+      if (found.kind !== "id") return line; // an embed is never judged "plain" or "url": only inline links are
       if (/[|#^]/.test(inner)) {
         problems.push(`${where}: ${M.embedForm(inner)}`);
         return line;
@@ -170,6 +196,13 @@ export function translateStudioNames(contentMd: string, ctx: DraftContext): { te
         problems.push(`${where}: ${found.message}`);
         continue;
       }
+      if (found.kind === "url" || found.kind === "plain") {
+        const shown = cleanLabel(m[2] ?? "") || cleanLabel(name) || name;
+        out += line.slice(from, at) + (found.kind === "url" ? `[${shown}](${found.url.replace(/\(/g, "%28").replace(/\)/g, "%29")})` : shown);
+        from = at + m[0].length;
+        notes.push(found.kind === "url" ? `Link to “${name}” becomes its public address: ${found.url}` : `“${name}” is not published here, so its link is left as plain words.`);
+        continue;
+      }
       const alias = authoredLabel(m[2] ?? "");
       out += line.slice(from, at) + (alias === "" ? `[[${found.id}]]` : `[[${found.id} | ${alias}]]`);
       from = at + m[0].length;
@@ -177,7 +210,7 @@ export function translateStudioNames(contentMd: string, ctx: DraftContext): { te
     }
     return out + line.slice(from);
   });
-  return { text: lines.join("\n"), problems, count };
+  return { text: lines.join("\n"), problems, count, notes: [...new Set(notes)] };
 }
 
 /**
@@ -287,6 +320,7 @@ export function prepareStudioText(contentMd: string, kind: StudioItemKind, ctx: 
   if (tk.errors.length > 0) problems.push({ kind: "tk-errors", errors: tk.errors });
   if (tk.empty.length > 0) problems.push({ kind: "tk-empty", lines: tk.empty });
   const translated = translateStudioNames(contentMd, ctx);
+  const linkNotes = translated.problems.length > 0 ? [] : translated.notes;
   if (translated.problems.length > 0) problems.push({ kind: "names", messages: translated.problems });
   const translatedText = translated.problems.length > 0 ? contentMd : translated.text;
   // Line breaks are kept as the author sees them, unless the note says `blyg_breaks: join` (#292: a hard-wrapped note joins its lines into paragraphs, as the Studio's renderer does); the cap below counts the text as it is sent. The lines of a span are not touched: they are the new item's words.
@@ -333,7 +367,7 @@ export function prepareStudioText(contentMd: string, kind: StudioItemKind, ctx: 
     .filter((l) => !l.embed)
     .map((l) => `[[${l.target}]]`);
   if (names.length > 0) problems.push({ kind: "links", names });
-  return { contentMd: text, quotes, links, problems, tangle: parts };
+  return { contentMd: text, quotes, links, problems, tangle: parts, linkNotes };
 }
 
 /** Lines (1-based) with a tangle span `![[+ …]]` or a placeholder `[[+ …]]`, outside code (the Studio leaves those inert too). */

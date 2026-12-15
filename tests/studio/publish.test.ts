@@ -268,7 +268,7 @@ describe("what the Studio says", () => {
     w.studio.previewProblems = [{ directive: "[[aaaaaaaaaaaaaaaaaaaaaaaaaa]]", reason: "unknown item" }];
     const out = await tapStudio(w, NOTE);
     expect(out.status).toBe("refused");
-    expect(out.notices[0]).toMatch(/the Studio's preview names a problem:\n• \[\[aaaaaaaaaaaaaaaaaaaaaaaaaa\]\]: unknown item/);
+    expect(out.notices[0]).toMatch(/the Studio's preview names a problem:\n• The quote of aaaaaaaaaaaaaaaaaaaaaaaaaa cannot be published: this Studio does not know that item/);
     expect(w.studio.writes()).toEqual([]);
     expect(w.previews).toHaveLength(0);
   });

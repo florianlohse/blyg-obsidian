@@ -1302,3 +1302,5 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-reader-surface .blyg-reader-body pre code:not([class*="language-"]) { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* #212: the full name of a set filter whose name a closed dropdown would cut (src/ui/chosenNames.ts). */
 .blyg-reader-chosen { margin-top: var(--size-4-1); font-size: var(--font-ui-small); color: var(--text-accent); overflow-wrap: anywhere; }
+/* #217: Open online / Open in Reader under a quote's preview. */
+.blyg-reply-preview-sources { display: flex; flex-wrap: wrap; gap: var(--size-4-2); margin-top: var(--size-4-1); }
