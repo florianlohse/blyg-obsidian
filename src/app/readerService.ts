@@ -138,7 +138,7 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
         else failed();
         older.noteWalk(built.studio.address.origin, { count: reading.value.posts.length, next: reading.value.next, complete: reading.value.fill.ended, stopped: reading.value.fill.reached });
         const bad = reading.value.unreadable + (mentions !== null && mentions.kind === "ok" ? mentions.value.unreadable : 0);
-        const note = [bad > 0 ? readerText.unreadable(bad) : "", mentions !== null && mentions.kind !== "ok" ? readerText.mentionsUnavailable : ""].filter(Boolean).join(" ");
+        const note = [bad > 0 ? readerText.unreadable(bad) : "", mentions !== null && mentions.kind !== "ok" ? readerText.mentionsUnavailable : "", own !== null && own.kind !== "ok" ? readerText.ownUnavailable : ""].filter(Boolean).join(" ");
         deps.rememberPosts(reading.value.posts);
         const mentionList: InboundMention[] = mentions !== null && mentions.kind === "ok" ? mentions.value.mentions : [];
         return { ok: true, fill: reading.value.fill, data: { posts: own !== null && own.kind === "ok" ? [...reading.value.posts, ...own.value.posts] : reading.value.posts, mentions: mentionList, mentionsFetched: mentions !== null && mentions.kind === "ok", note, studioOrigin: built.studio.address.origin } };
@@ -172,7 +172,7 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
         // The window is the newest posts; older ones come on demand (loadOlder), from where this walk ended.
         older.noteWalk(built.studio.address.origin, { count: reading.value.posts.length, next: reading.value.next ?? null, complete: reading.value.complete, stopped: reading.value.stopped });
         const bad = reading.value.unreadable + (mentions !== null && mentions.kind === "ok" ? mentions.value.unreadable : 0);
-        const note = [bad > 0 ? readerText.unreadable(bad) : "", mentions !== null && mentions.kind !== "ok" ? readerText.mentionsUnavailable : ""].filter(Boolean).join(" ");
+        const note = [bad > 0 ? readerText.unreadable(bad) : "", mentions !== null && mentions.kind !== "ok" ? readerText.mentionsUnavailable : "", own !== null && own.kind !== "ok" ? readerText.ownUnavailable : ""].filter(Boolean).join(" ");
         deps.rememberPosts(reading.value.posts);
         const mentionList: InboundMention[] = mentions !== null && mentions.kind === "ok" ? mentions.value.mentions : [];
         return {

@@ -40,6 +40,10 @@ export interface ReaderCacheStore {
 
 export function createReaderCacheStore(deps: ReaderCacheDeps): ReaderCacheStore {
   let timer: number | null = null;
+  const cancel = (): void => {
+    if (timer !== null) deps.clearTimer(timer);
+    timer = null;
+  };
   return {
     async read() {
       try {
@@ -54,15 +58,16 @@ export function createReaderCacheStore(deps: ReaderCacheDeps): ReaderCacheStore 
       }
     },
     write(data) {
-      if (timer !== null) deps.clearTimer(timer);
+      cancel();
+      const wrote = deps.origin(); // the connection these rows were read for
       timer = deps.setTimer(() => {
         timer = null;
         const origin = deps.origin();
-        if (origin === null) return;
+        if (origin === null || origin !== wrote) return; // the connection was switched (or lost) while the write waited: these rows are not written under another Studio (#492)
         const text = JSON.stringify(readerCacheOf(data.posts, data.mentions, origin, deps.now()));
         void deps.files.write(deps.path(), text).catch((err: unknown) => deps.warn(`reader cache not written: ${err instanceof Error ? err.message : String(err)}`));
       }, CACHE_WRITE_DELAY_MS);
     },
-    clear: () => deps.files.remove(deps.path()),
+    clear: () => (cancel(), deps.files.remove(deps.path())), // a delayed write must not bring the file back
   };
 }

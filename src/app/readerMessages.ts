@@ -15,6 +15,7 @@ export const readerText = {
   listFailed: "The Studio could not list what you read.",
   loadUnreachable: "The Studio could not be reached.",
   mentionsUnavailable: "Mentions are not available.",
+  ownUnavailable: "Your own posts could not be read.",
   unreadable: (n: number): string => `${n} could not be read.`,
 } as const;
 
