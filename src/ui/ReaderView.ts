@@ -30,6 +30,7 @@ import { bottomClearance } from "./readerBottom";
 import { hostOf, limiter, markMentionsSeen, mentionBadge, mentionsLabel, mentionsSeenAt, newMentionCount, postOfMention, type SeenStore, visibleMentions } from "./readerMentions";
 import { drawDigestChip } from "./readerDigestChip";
 import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
+import { replyPassage } from "./selectionMemory";
 import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, unfollowedReplyTitle, type FollowHost } from "./readerFollow";
 import { ShelfControl, type ShelfHost } from "./readerShelf";
 import { drawSaving } from "./savingLine";
@@ -160,7 +161,6 @@ export class BlygReaderView extends ItemView {
   private readonly fetchChecked = new Map<string, number>(); // when each was last asked about
   /** The passage selected in the open post (kept for a moment after the selection goes, since tapping a button can clear it first), and the Reply button that shows it. */
   private selected = "";
-  private selectedAt = 0;
   private replyBtn: HTMLButtonElement | null = null;
   private replyHint: HTMLElement | null = null;
   private selectionTimer = 0;
@@ -745,7 +745,6 @@ export class BlygReaderView extends ItemView {
     window.clearTimeout(this.selectionTimer);
     if (now.trim() !== "") {
       this.selected = now;
-      this.selectedAt = Date.now();
       // The label (and so the row) changes only when the selection has settled: while a handle is being dragged the text must not move under the finger.
       this.selectionTimer = window.setTimeout(() => this.showReplyLabel(), 500);
       return;
@@ -758,9 +757,7 @@ export class BlygReaderView extends ItemView {
   }
 
   private replySelection(): string {
-    const now = this.selectionInPost();
-    if (now.trim() !== "") return now;
-    return Date.now() - this.selectedAt < 1500 ? this.selected : "";
+    return replyPassage(this.selectionInPost(), this.selected); // `selected` is cleared by noteSelection's timer, 1.5 s after the selection went
   }
 
   private showReplyLabel(): void {
