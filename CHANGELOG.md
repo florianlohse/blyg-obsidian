@@ -14,6 +14,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- The AI model for the digest now defaults to the low-cost Haiku 5.5 for new setups. A model you chose before is kept.
 - Refresh no longer says "Up to date" after a read that failed; it shows the failure. A Daily fill that was cut off part-way is read again on the next Refresh instead of being counted as a whole read, and the saved coverage of the window is written only after the posts it describes.
 - Writing panel: with text selected in a note, “New fragment” and “New thread” turn to the accent colour and a line under them says what happens (“Extract selection · 42 words · replaced here by an embed”). If the selection is longer than a fragment may be, “New fragment” is greyed out with the reason and “New thread” stays available.
 - The Feed's menu says how many posts your choices leave (“12 of 87 posts”).

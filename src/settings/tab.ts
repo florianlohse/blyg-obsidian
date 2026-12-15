@@ -349,7 +349,7 @@ export class BlygSettingTab extends PluginSettingTab {
           control: { type: "toggle", key: "digest.autoWrite", defaultValue: false },
         },
         text("AI endpoint", "The provider's address. Default: the Anthropic API. Only https addresses are used.", "digest.endpoint", "https://api.anthropic.com"),
-        text("AI model", "The model that writes the digest, e.g. claude-sonnet-5-5 (others: claude-haiku-5-5 cheaper, claude-opus-5-5, claude-fable-5-2).", "digest.model", "claude-sonnet-5-5"),
+        text("AI model", "The model that writes the digest. Default: claude-haiku-5-5, the low-cost choice that is good enough for the digest (others: claude-sonnet-5-5, claude-opus-5-5, claude-fable-5-2). A model you chose before stays as it is.","digest.model", "claude-haiku-5-5"),
         {
           name: "Daily token ceiling",
           desc: "The most tokens the digest may use in one day by itself (the automatic run checks this; the “Write the digest” entry under Advanced is never blocked by it, but its tokens count). Default 2000000, plenty for many full runs a day. 0 means no ceiling. Token counts are rough.",
