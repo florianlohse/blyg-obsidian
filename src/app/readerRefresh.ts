@@ -74,9 +74,11 @@ export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: Fi
     const nothingHeld = held === null;
     const filled = await host.fill({ downTo: plan.since, maxPages: FILL_MAX_PAGES, mentions: nothingHeld || force || chooseWalk(sync, now, true, force) === "full", own: true, force }); // a tapped Refresh also reads the mentions (#422)
     if (!filled.ok) return { ok: false, message: filled.message };
-    sync.lastFullAt = now;
-    sync.readingMoved = false;
-    sync.movedWithoutNew = false;
+    if (!filled.fill.interrupted) { // #481: a walk cut off part-way is not a whole read: the next Refresh walks down again instead of trusting it
+      sync.lastFullAt = now;
+      sync.readingMoved = false;
+      sync.movedWithoutNew = false;
+    }
     const posts = held ? keepOwnPosts(held.posts, filled.data.posts) : filled.data.posts;
     const mentions = filled.data.mentionsFetched === false && held ? held.mentions : filled.data.mentions;
     return { ok: true, list: { posts, mentions }, studioOrigin: filled.data.studioOrigin ?? "", fill: filled.fill };

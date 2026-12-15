@@ -192,7 +192,7 @@ export function defaultSettings(flavour: "release" | "dev" = "release"): BlygSet
     mentions: { repoPath: "data/mentions.json" },
     webQuote: { ...DEFAULT_WEB_QUOTE },
     readerPane: { images: "click", dailyImages: "always", font: "default", contrast: "normal", shareInbox: "", autoRead: true, filter: { sort: "newest", source: null, unreadOnly: false, length: "any", repliesToMe: false } },
-    digest: { useAi: false, endpoint: "https://api.anthropic.com", model: "claude-sonnet-5-5", keySecretName: "", dailyTokenCeiling: 2000000, autoWrite: false, time: "07:00" },
+    digest: { useAi: false, endpoint: "https://api.anthropic.com", model: "claude-haiku-5-5", keySecretName: "", dailyTokenCeiling: 2000000, autoWrite: false, time: "07:00" },
     marginalia: { markers: true, bottom: true },
     tk: defaultTkSettings(),
     features: {},

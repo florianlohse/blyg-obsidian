@@ -125,3 +125,18 @@ describe("the digest's Refresh is the feed's", () => {
     // (the list read that follows worked, so the back-off the failed poll started is lifted again: as in the feed)
   });
 });
+
+describe("readListAfter: a fill that was cut off is not a whole read (#481)", () => {
+  const fillOf = (interrupted: boolean) => () => Promise.resolve({ ok: true as const, data: { posts: [post("a")], mentions: [], note: "", studioOrigin: "https://studio.example.com", mentionsFetched: true }, fill: { oldest: 1, ended: false, reached: !interrupted, capped: false, interrupted } });
+  const plan = { since: 0 } as never;
+  it("keeps the whole-read bookkeeping open after an interrupted walk, and closes it after a complete one", async () => {
+    const sync = { lastFullAt: 0, readingMoved: true, movedWithoutNew: false };
+    const host = (interrupted: boolean) => ({ load: () => Promise.reject(new Error("unused")), fill: fillOf(interrupted) }) as never;
+    const { readListAfter } = await import("../../src/app/readerRefresh");
+    const cut = await readListAfter(host(true), null, sync, true, 1000, plan);
+    expect(cut.ok).toBe(true);
+    expect(sync).toEqual({ lastFullAt: 0, readingMoved: true, movedWithoutNew: false });
+    await readListAfter(host(false), null, sync, true, 2000, plan);
+    expect(sync).toEqual({ lastFullAt: 2000, readingMoved: false, movedWithoutNew: false });
+  });
+});
