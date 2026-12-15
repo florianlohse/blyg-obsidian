@@ -57,7 +57,7 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
 
   const older = createOlderReader({ build: deps.build, rememberPosts: deps.rememberPosts, failed, worked });
 
-  return {
+  const service: ReaderService = {
     loadOlder: () => older.loadOlder(),
     state: {
       get trouble() {
@@ -186,4 +186,14 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
       }
     },
   };
+  // One refresh in flight: a second ask for the same thing (the Feed's Refresh while the Daily's runs, or a second tap) joins the one running and gets its answer, instead of asking the Studio again.
+  const inflight = new Map<string, Promise<unknown>>();
+  const once = <T,>(key: string, run: () => Promise<T>): Promise<T> => {
+    const have = inflight.get(key) as Promise<T> | undefined;
+    if (have) return have;
+    const p = run().finally(() => void inflight.delete(key));
+    inflight.set(key, p);
+    return p;
+  };
+  return { ...service, checkForNew: (force) => once("ask", () => service.checkForNew(force)), fill: (o) => once(`fill:${JSON.stringify(o)}`, () => service.fill(o)) };
 }

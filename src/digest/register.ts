@@ -139,7 +139,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
   const versionMap = new VersionMap({ read: () => readJson(normalizePath(`${base()}/digest-versions.json`)), write: (t) => adapter.write(normalizePath(`${base()}/digest-versions.json`), t) });
   // The posts of the last days this device has read (editionPosts.ts): the edition keeps its inputs when the saved list holds only the newest 200. One file per device, plugin storage only.
   const poolPath = (): string => normalizePath(`${base()}/digest-posts-${meId}.json`);
-  const pool = new PostPool({ read: () => readJson(poolPath()), write: (t) => adapter.write(poolPath(), t) });
+  const pool = new PostPool(deps.reader?.store?.pool ?? { read: () => readJson(poolPath()), write: (t) => adapter.write(poolPath(), t) }); // the one cache of the reader when the host has it (app/readerStore.ts)
   const editions = new Editions({
     read: async () => null, // the synced store replaces it; the old digest-editions.json is read once by the migration and stays where it is
     write: () => Promise.resolve(),
@@ -326,6 +326,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       offsetMinutes: -new Date().getTimezoneOffset(),
       key: keyFactsOf(sync, MAX_KEY_BYTES, rec?.id ?? null),
       adopt: rec ? sync.adoptFacts(rec.id) : null,
+      store: (await deps.reader?.store?.facts().catch(() => null)) ?? null,
       deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes(), plugin.manifest.version),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,

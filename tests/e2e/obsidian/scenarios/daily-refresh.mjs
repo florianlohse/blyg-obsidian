@@ -145,7 +145,7 @@ await runScenario({ data }, async (s) => {
   check(!paused.poll && paused.list === 1, `a second tap within the 60 s pause asks no blyg again, reads the list once, and says "Nothing new" (${JSON.stringify(paused)})`);
   // the list was kept for the next session: the feed shows the new posts too
   await wait(3600);
-  const cache = await page.evaluate(async () => JSON.parse(await window.app.vault.adapter.read(".obsidian/plugins/blyg/reader-cache.json")).posts.length);
+  const cache = await page.evaluate(async () => { const l = await window.app.vault.adapter.list(".obsidian/plugins/blyg/reader"); return JSON.parse(await window.app.vault.adapter.read(l.files.find((n) => n.endsWith(".json")))).posts.length; }); // the one cache (reader sync phase 3)
   check(cache === posts.length + 2, `the list read by the digest's Refresh is saved for the next session (${cache} posts)`);
 
   // ---- DG19, Menu 1: every row is a label at the left and a muted value right-aligned; all rows end on one right edge; a long value is cut with an ellipsis and never takes room from the label

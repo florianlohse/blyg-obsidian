@@ -179,6 +179,8 @@ export interface HostFacts {
   /** This device's key in the settings file: its size (null: none written) and the cap. */
   key: KeyFacts;
   /** What the blind-register rule did for the current edition on this device (sync/state.ts `blindFacts`). Absent: not recorded. */
+  /** The reader's one cache (app/readerStore.ts `StoreFacts`): rows, size, oldest day, files of other devices. Absent: not recorded; null: no cache on this device. */
+  store?: { rows: number; bytes: number; oldestDay: string | null; foreign: number; migrated: boolean } | null;
   adopt?: { yielded: number; blind: number; maker: boolean; devices: number } | null;
   deviceLines: readonly string[];
   settings: { useAi: boolean; autoWrite: boolean; time: string; model: string; host: string };

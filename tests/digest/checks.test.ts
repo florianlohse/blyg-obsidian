@@ -197,7 +197,7 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "I7-adopt", "I10-rules", "W-runs", "W-key"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "I7-adopt", "R-store", "I10-rules", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
   });
 
@@ -233,5 +233,15 @@ describe("I7-adopt (reader sync phase 2)", () => {
     expect(get(null, undefined)).toMatchObject({ verdict: "n/a", detail: "not recorded" });
     expect(get(null, null)).toMatchObject({ verdict: "n/a", detail: "no record" });
     expect(get(record([recStory(1)]), { yielded: 3, blind: 2, maker: false, devices: 2 })).toMatchObject({ verdict: "n/a", detail: "devices=2 maker=other own_blind=2 blind_yielded=3 texts_kept=1" });
+  });
+});
+
+describe("R-store (reader sync phase 3)", () => {
+  it("is an observation: counts only, n/a when not recorded or without a cache", () => {
+    const l = list([]);
+    const get = (s: HostFacts["store"]) => run(page([], l), null, l, host(null, s === undefined ? {} : { store: s })).get("R-store");
+    expect(get(undefined)).toMatchObject({ verdict: "n/a", detail: "not recorded" });
+    expect(get(null)).toMatchObject({ verdict: "n/a", detail: "no cache on this device" });
+    expect(get({ rows: 812, bytes: 2_097_152, oldestDay: "2030-02-01", foreign: 0, migrated: true })).toMatchObject({ verdict: "n/a", detail: "rows=812 kb=2048 oldest_day=2030-02-01 foreign_files=0 migrated=yes" });
   });
 });

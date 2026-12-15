@@ -4,7 +4,7 @@ import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
 import { drawable } from "./checkWhy";
 
 export type Verdict = "ok" | "fail" | "n/a";
-export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "I7-catchall" | "I7-adopt" | "I8-images" | "I9-photos" | "I10-rules" | "W-runs" | "W-key";
+export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "I7-catchall" | "I7-adopt" | "R-store" | "I8-images" | "I9-photos" | "I10-rules" | "W-runs" | "W-key";
 export interface CheckLine {
   id: CheckId;
   verdict: Verdict;
@@ -108,6 +108,10 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   // I7-adopt (reader sync phase 2): how the edition's grouping was decided between devices. An observation: blind registers (written before the writer had seen another device's edition) yield to informed ones and to the maker's.
   const ad = host.adopt;
   out.push(ad === undefined ? line("I7-adopt", "n/a", "not recorded") : ad === null ? line("I7-adopt", "n/a", "no record") : line("I7-adopt", "n/a", `devices=${ad.devices} maker=${ad.maker ? "this" : "other"} own_blind=${ad.blind} blind_yielded=${ad.yielded} texts_kept=${record ? record.stories.filter((s) => s.textKey).length : 0}`));
+
+  // R-store (reader sync phase 3): the reader's one cache, counts only. An observation; `foreign_files` answers whether the vault's sync copies plugin files between devices.
+  const rs = host.store;
+  out.push(rs === undefined ? line("R-store", "n/a", "not recorded") : rs === null ? line("R-store", "n/a", "no cache on this device") : line("R-store", "n/a", `rows=${rs.rows} kb=${Math.round(rs.bytes / 1024)} oldest_day=${rs.oldestDay ?? "none"} foreign_files=${rs.foreign}${rs.migrated ? " migrated=yes" : ""}`));
 
   // I10 (#364): under the v2 Story rules every story drawn has earned it by explicit links; under v1 nothing is claimed.
   const sr = page.storyRules;

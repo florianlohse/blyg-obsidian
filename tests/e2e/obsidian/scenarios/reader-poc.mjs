@@ -792,10 +792,11 @@ await runScenario({ data: fixtureData() }, async (s) => {
     await wait(3600);
     const saved = await page.evaluate(async () => {
       const b = window.app.plugins.plugins.blyg;
-      const path = `${b.manifest.dir}/reader-cache.json`;
-      if (!(await window.app.vault.adapter.exists(path))) return null;
+      const listed = await window.app.vault.adapter.list(`${b.manifest.dir}/reader`).catch(() => ({ files: [] })); // the one cache (reader sync phase 3): reader/<connection>.<device>.json
+      const path = listed.files.find((n) => n.endsWith(".json"));
+      if (!path) return null;
       const f = JSON.parse(await window.app.vault.adapter.read(path));
-      return { posts: f.posts.length, mdLeft: f.posts.filter((p) => p.contentMd !== "").length, origin: f.origin, inVaultNotes: window.app.vault.getMarkdownFiles().filter((x) => /reader-cache/.test(x.path)).length };
+      return { posts: f.posts.length, mdLeft: f.posts.filter((p) => p.contentMd !== "").length, origin: f.origin, inVaultNotes: window.app.vault.getMarkdownFiles().filter((x) => /reader\/|reader-cache/.test(x.path)).length };
     });
     check(saved !== null && saved.posts > 0 && saved.mdLeft === 0 && saved.inVaultNotes === 0, `${layout}: economy: the list is saved for the next session in the plugin's own folder, without the posts' Markdown (${JSON.stringify(saved)})`);
     await closeReader();
@@ -812,7 +813,7 @@ await runScenario({ data: fixtureData() }, async (s) => {
     await closeReader();
     await page.evaluate(() => window.app.commands.executeCommandById("blyg:clear-reader-cache"));
     await wait(500);
-    check(await page.evaluate(async () => !(await window.app.vault.adapter.exists(`${window.app.plugins.plugins.blyg.manifest.dir}/reader-cache.json`))), `${layout}: economy: "Clear the reader's saved list" removes it`);
+    check(await page.evaluate(async () => { const d = window.app.plugins.plugins.blyg.manifest.dir; return !(await window.app.vault.adapter.exists(`${d}/reader-cache.json`)) && (await window.app.vault.adapter.list(`${d}/reader`).catch(() => ({ files: [] }))).files.length === 0; }), `${layout}: economy: "Clear the reader's saved list" removes it`);
     await page.evaluate(() => { const b = window.app.plugins.plugins.blyg; if (b.__origHost) { b.readerHost = b.__origHost; delete b.__origHost; } });
   }
 
