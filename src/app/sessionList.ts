@@ -6,5 +6,6 @@ import { READER_KEEP, mergeFresh } from "../ui/readerSync";
 
 export function noteDigestRead(list: Saved): void {
   const held = heldList();
-  noteListLoaded(held ? { ...list, posts: mergeFresh(held.posts, list.posts, Math.max(READER_KEEP, list.posts.length)) } : list);
+  const sameStudio = held !== null && (held.studioOrigin === list.studioOrigin || held.studioOrigin === "" || list.studioOrigin === "");
+  noteListLoaded(held && sameStudio ? { ...list, posts: mergeFresh(held.posts, list.posts, Math.max(READER_KEEP, list.posts.length)) } : list);
 }

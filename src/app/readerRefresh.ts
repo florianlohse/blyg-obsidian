@@ -66,7 +66,7 @@ export interface ListSnapshot {
 }
 
 /** The digest's side of the read: the newest rows (or the whole window, as the feed would choose) merged into the list the digest holds. null: the Studio did not answer (`message`). */
-export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: FillFn }, held: ListSnapshot | null, sync: SyncMemory, force: boolean, now: number, plan?: FillPlan): Promise<{ ok: true; list: ListSnapshot; studioOrigin: string; fill?: FillInfo } | { ok: false; message: string }> {
+export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: FillFn }, held: ListSnapshot | null, sync: SyncMemory, force: boolean, now: number, plan?: FillPlan): Promise<{ ok: true; list: ListSnapshot; studioOrigin: string; fill?: FillInfo; note?: string } | { ok: false; message: string }> {
   if (plan && host.fill) {
     // The first fill, or a reconciliation: the list read down to the window's start (a whole read: the same bookkeeping as a full walk).
     // It asks for what the read it replaces would ask for: the mentions when that read would be a whole one; the owner's own posts every time (#424: they take part in the Daily, and a post
@@ -79,9 +79,11 @@ export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: Fi
       sync.readingMoved = false;
       sync.movedWithoutNew = false;
     }
-    const posts = held ? keepOwnPosts(held.posts, filled.data.posts) : filled.data.posts;
+    // A read that did not reach the window's start (cut off, or capped) is a partial read: it never shrinks what is known, the fresh rows win and the rest stays (#492).
+    const partial = !(filled.fill.reached || filled.fill.ended) || filled.fill.interrupted;
+    const posts = held ? (partial ? mergeFresh(held.posts, filled.data.posts, Math.max(READER_KEEP, held.posts.length)) : keepOwnPosts(held.posts, filled.data.posts)) : filled.data.posts;
     const mentions = filled.data.mentionsFetched === false && held ? held.mentions : filled.data.mentions;
-    return { ok: true, list: { posts, mentions }, studioOrigin: filled.data.studioOrigin ?? "", fill: filled.fill };
+    return { ok: true, list: { posts, mentions }, studioOrigin: filled.data.studioOrigin ?? "", fill: filled.fill, ...(filled.data.note ? { note: filled.data.note } : {}) };
   }
   const walk = chooseWalk(sync, now, held !== null, force);
   const known = walk === "incremental" && held ? knownOf(held.posts) : null;
@@ -96,7 +98,7 @@ export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: Fi
     sync.movedWithoutNew = false;
   }
   const mentions = got.data.mentionsFetched === false && held ? held.mentions : got.data.mentions;
-  return { ok: true, list: { posts, mentions }, studioOrigin: got.data.studioOrigin ?? "" };
+  return { ok: true, list: { posts, mentions }, studioOrigin: got.data.studioOrigin ?? "", ...(got.data.note ? { note: got.data.note } : {}) };
 }
 
 export type DigestReader = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "writeCache"> & { fill?: FillFn };
@@ -124,9 +126,11 @@ export function createDigestRefresh(reader: DigestReader, now: () => number = Da
     const plan = reader.fill && fillPlan ? await fillPlan(o.held).catch(() => null) : null;
     const read = await readListAfter(reader, o.held, sync, true, now(), plan && needsFill(plan, sync.readingMoved) ? plan : undefined);
     if (!read.ok) return read;
+    if (!o.alive()) return { ok: false, message: "", cancelled: true }; // a late answer is dropped: a newer Refresh (or a closed page) took over while the list was being read (#492)
     const coverage = read.fill && plan ? coverageOf(plan.since, read.fill, now()) : undefined;
+    const note = [asked.kind === "skipped" ? asked.reason ?? "" : "", read.note ?? ""].filter(Boolean).join(" "); // what the poll skipped and what the read could not get: neither is lost (#446)
     reader.writeCache(read.list);
     after(read.list, read.studioOrigin, now(), coverage);
-    return { ok: true, list: read.list, studioOrigin: read.studioOrigin, ...(coverage ? { coverage } : {}), ...(asked.kind === "skipped" && asked.reason ? { note: asked.reason } : {}) };
+    return { ok: true, list: read.list, studioOrigin: read.studioOrigin, ...(coverage ? { coverage } : {}), ...(note ? { note } : {}) };
   };
 }

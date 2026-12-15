@@ -130,8 +130,8 @@ export class PostPool {
     this.file = f;
     const text = JSON.stringify(f);
     if (text === this.last) return;
-    this.last = text;
-    await this.ports.write(text).catch(() => undefined);
+    // Persisted only after the write worked: a rejected write leaves `last` as it was, so the next identical call tries again (#492).
+    await this.ports.write(text).then(() => void (this.last = text), () => undefined);
   }
 
   /** The edition's posts for this list (see `retainPosts`); the file is updated. */

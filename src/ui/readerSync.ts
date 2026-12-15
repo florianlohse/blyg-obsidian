@@ -33,7 +33,7 @@ export function keepOlderTail(held: ReadingPost[], fresh: ReadingPost[], more: b
   if (tracked.length === 0) return fresh;
   const oldest = Math.min(...tracked.map(time));
   const have = new Set(fresh.map(keyOf));
-  const tail = held.filter((p) => p.own !== true && !have.has(keyOf(p)) && time(p) < oldest);
+  const tail = held.filter((p) => p.own !== true && !have.has(keyOf(p)) && time(p) <= oldest); // a tie at the oldest instant is kept: a page boundary can fall between rows of the same instant
   return tail.length === 0 ? fresh : [...fresh, ...tail];
 }
 /** A walk of the whole window is repeated at least this often when only read marks moved (Burrow: 60 s). */
