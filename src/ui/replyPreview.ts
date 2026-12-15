@@ -2,10 +2,11 @@
 // that is a bare id. This draws what it points at, VIEW-ONLY: nothing is written into the note or the vault, and the text of someone else's item is
 // drawn through the reader's own filter (ui/defang.ts), with its images behind a tap.
 import { sanitizeHTMLToDom } from "obsidian";
+import type { PreviewSources } from "../app/previewSources";
 import type { PreviewResult } from "../studio/previewResolver";
 import { renderForeign, type ImageMode } from "./defang";
 
-export interface PreviewDeps {
+export interface PreviewDeps extends Partial<PreviewSources> {
   /** Look the item up (the host caches it). */
   resolve(id: string, hintOrigin: string | null): Promise<PreviewResult>;
   imageMode(): ImageMode;
@@ -47,6 +48,7 @@ export function drawPreview(host: HTMLElement, deps: PreviewDeps, id: string, la
       body.removeClass("is-clamped");
       return;
     }
+    drawSources(host, deps, id);
     const drawn = renderForeign(item.html, { trustedOrigin: deps.studioOrigin(), mode: deps.imageMode(), baseUrl: null }, sanitizeHTMLToDom);
     body.appendChild(drawn.fragment);
     if (drawn.blocked > 0) {
@@ -69,6 +71,31 @@ export function drawPreview(host: HTMLElement, deps: PreviewDeps, id: string, la
         body.toggleClass("is-clamped", !clamped);
         more.setText(clamped ? "Show less" : "Show more");
       });
+    });
+  });
+}
+
+/** #217: "Open online" and "Open in Reader" under a quoted item. Always drawn when the host can open sources; a destination that is not there is shown off, with the reason as its title. */
+function drawSources(host: HTMLElement, deps: PreviewDeps, id: string): void {
+  const { sourceOf, openWeb, openInReader } = deps;
+  if (!sourceOf || !openWeb || !openInReader) return;
+  const row = host.createDiv({ cls: "blyg-reply-preview-sources" });
+  const online = row.createEl("button", { cls: "blyg-reply-preview-more", text: "Open online", attr: { type: "button" } });
+  const reader = row.createEl("button", { cls: "blyg-reply-preview-more", text: "Open in Reader", attr: { type: "button" } });
+  for (const b of [online, reader]) b.disabled = true;
+  void sourceOf(id).then((found) => {
+    if (!row.isConnected) return;
+    online.disabled = found.url === null;
+    online.title = found.url === null ? "This post has no page of its own to open." : "Open the post's page in your browser";
+    reader.disabled = !found.inReader;
+    reader.title = found.inReader ? "Open the post in the Reader" : "The Reader does not hold this post. Refresh the Feed, or follow the blyg.";
+    online.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (found.url !== null) openWeb(found.url);
+    });
+    reader.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void openInReader(id);
     });
   });
 }

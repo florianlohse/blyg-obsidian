@@ -151,7 +151,7 @@ describe("threads are not fragments", () => {
     w.studio.previewProblems = [{ directive: `![[${REMOTE} | Somebody]]`, reason: "unknown item" }];
     const out = await tapStudio(w, THREAD);
     expect(out.status).toBe("refused");
-    expect(out.notices[0]).toContain(`![[${REMOTE} | Somebody]]: unknown item`);
+    expect(out.notices[0]).toContain("The quote of “Somebody” cannot be published: this Studio does not know that item");
     expect(w.studio.writes()).toEqual([]);
     expect(w.studio.items.size).toBe(0);
   });

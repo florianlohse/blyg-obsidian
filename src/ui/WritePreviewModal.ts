@@ -253,6 +253,13 @@ export class WritePreviewModal extends Modal {
       this.renderDiff(body);
     }
 
+    // #216: the hoppers this note names, and a way to change them without leaving the window. The picker writes the note's property only; this window then opens again.
+    if (p.studio?.hoppers && p.action !== "withdraw") {
+      new Setting(body)
+        .setName("Hoppers")
+        .setDesc(p.studio.hoppers.names.length > 0 ? `${p.studio.hoppers.names.join(", ")}. Choosing changes this note only; this window opens again, and nothing is sent until you confirm.` : "None. Choosing changes this note only; this window opens again, and nothing is sent until you confirm.")
+        .addButton((b) => b.setButtonText("Choose hoppers…").onClick(() => this.finish({ note: this.note, hoppers: true })));
+    }
     const footer = contentEl.createDiv({ cls: "blyg-footer" });
     new Setting(footer)
       .addButton((b) => ((this.safe = b), b.setButtonText("Cancel").onClick(() => this.finish(false))))
@@ -380,7 +387,7 @@ export class WritePreviewModal extends Modal {
     }
   }
 
-  private finish(answer: boolean | { note: string; pull?: boolean; appendIds?: boolean }): void {
+  private finish(answer: boolean | { note: string; pull?: boolean; appendIds?: boolean; hoppers?: boolean }): void {
     if (this.decided) return;
     this.decided = true;
     this.resolve(typeof answer === "object" ? answer : answer && this.preview.studio?.askNote ? { note: this.note } : answer);
