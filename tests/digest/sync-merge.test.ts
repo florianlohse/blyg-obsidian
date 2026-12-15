@@ -1,7 +1,7 @@
 // The join of the Daily's per-device states (DG16, src/digest/sync/state.ts): whatever the order, the duplicates, the stale copies, the conflict copies or the partial files, every
 // device that has seen the same facts shows the same edition. Property-style: many random histories, many random orders.
 import { describe, expect, it } from "vitest";
-import { applyChange, emptyState, joinAll, joinStates, parseState, projectEdition, setReg, storyIdFor, type EdState } from "../../src/digest/sync/state";
+import { BLIND_RULE, applyChange, blindFacts, emptyState, joinAll, joinStates, parseState, projectEdition, setReg, storyIdFor, type EdState } from "../../src/digest/sync/state";
 import type { EditionRec } from "../../src/digest/edition";
 
 function rng(seed: number): () => number {
@@ -162,5 +162,40 @@ describe("the join of device states", () => {
   it("story ids come from content: the same oldest post gives the same id, and they differ between posts", () => {
     expect(storyIdFor("p1")).toBe(storyIdFor("p1"));
     expect(new Set(POSTS.map(storyIdFor)).size).toBe(POSTS.length);
+  });
+});
+
+describe("the blind-register rule (reader sync D2, phase 2)", () => {
+  const mk = (device: string, at: number, regs: Record<string, { c: number; v: unknown; b?: 1 }>, created?: { at: number; d: string }): EdState => ({
+    v: 2, id: 1, device, label: "", at, ...(created ? { created } : {}), posts: { p1: 1, p2: 2 }, clock: 9,
+    regs: Object.fromEntries(Object.entries(regs).map(([k, r]) => [k, { c: r.c, d: device, v: r.v, ...(r.b ? { b: 1 as const } : {}) }])),
+  });
+  const A = mk("devA", 10, { "place/p1": { c: 1, v: "sA", b: 1 }, "story/sA": { c: 1, v: 1, b: 1 } }, { at: 10, d: "devA" });
+  const B = mk("devB", 20, { "place/p1": { c: 5, v: "sB", b: 1 }, "story/sB": { c: 5, v: 1, b: 1 } }, { at: 20, d: "devB" });
+  const Bi = mk("devB", 30, { "place/p1": { c: 7, v: "sC" } });
+  const perms = <T,>(x: T[]): T[][] => (x.length ? x.flatMap((v, i) => perms(x.filter((_, k) => k !== i)).map((a) => [v, ...a])) : [[]]);
+  const place = (j: EdState | undefined): unknown => j?.regs["place/p1"]?.v;
+  it("among blind registers the maker's wins, whatever the stamps and the order of arrival", () => {
+    for (const o of perms([A, B])) expect(place(joinAll(o).get(1))).toBe("sA");
+  });
+  it("an informed register beats a blind one, including the maker's; the result does not depend on order", () => {
+    for (const o of perms([A, B, Bi])) expect(place(joinAll(o).get(1))).toBe("sC");
+  });
+  it("without a blind flag the old stamp order decides (a device alone is never blind); the switch restores the old join", () => {
+    const a = { ...A, regs: { "place/p1": { ...A.regs["place/p1"]!, b: undefined } } } as EdState;
+    delete (a.regs["place/p1"] as { b?: 1 }).b;
+    expect(place(joinAll([a, B]).get(1))).toBe("sA"); // B's register is blind, A's informed: informed wins, though B's stamp is higher
+    BLIND_RULE.on = false;
+    try {
+      expect(place(joinAll([A, B]).get(1))).toBe("sB"); // stamp order (5 > 1)
+    } finally {
+      BLIND_RULE.on = true;
+    }
+  });
+  it("the flag survives a write and a read of the file, and counts are reported", () => {
+    const back = parseState(JSON.stringify(B));
+    expect(back?.regs["place/p1"]?.b).toBe(1);
+    expect(blindFacts([A, B], "devB")).toEqual({ yielded: 1, blind: 2, maker: false });
+    expect(blindFacts([A, B], "devA").maker).toBe(true);
   });
 });

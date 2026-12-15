@@ -6,7 +6,7 @@ import { hashText, parseStore, type LlmStore } from "../llm";
 import { localDay } from "../budget";
 import { MAX_KEY_BYTES, boundCost, buildPayload, keyOf, readKeys, type CostRegister, type TrimStep } from "./dataKey";
 import type { DataPort } from "./dataPort";
-import { FILE_RE, LOCK_TTL_MS, applyChange, emptyState, fileName, joinAll, lockOf, parseState, projectEdition, projectHistory, setReg, storyIdFor, usageByDevice, usedOnDay, type EdState, type Lock } from "./state";
+import { FILE_RE, LOCK_TTL_MS, applyChange, blindFacts, emptyState, fileName, joinAll, lockOf, parseState, projectEdition, projectHistory, setReg, storyIdFor, usageByDevice, usedOnDay, type EdState, type Lock } from "./state";
 
 export interface SyncFs {
   /** The file paths in the folder (not recursive); [] when it does not exist. */
@@ -251,6 +251,12 @@ export class SyncedDigest {
   hasKeyTransport(): boolean {
     return this.data !== null && this.data !== undefined;
   }
+  /** What the blind-register rule did for edition `id` on this device (report line `I7-adopt`); null: no state for it. */
+  adoptFacts(id: number): { yielded: number; blind: number; maker: boolean; devices: number } | null {
+    const states = [...this.parsedStates(), ...this.own.values()].filter((s) => s.id === id);
+    if (states.length === 0) return null;
+    return { ...blindFacts(states, this.me.id), devices: new Set(states.map((s) => s.device)).size };
+  }
   /** True when this device holds states of its own for the edition (so its key has something to carry). */
   ownHolds(id: number): boolean {
     return this.own.has(id);
@@ -333,7 +339,8 @@ export class SyncedDigest {
     const touched: EdState[] = [];
     for (const e of next.editions) {
       const s = this.stateFor(e.id);
-      if (applyChange(s, base.get(e.id) ?? null, e, counter, localDay(this.now()), coverage)) touched.push(s);
+      const blind = ![...this.snapshot.devices].some(([d, v]) => d !== this.me.id && v.ids.has(e.id)); // no foreign state for this edition has been seen: what is written is blind (D2)
+      if (applyChange(s, base.get(e.id) ?? null, e, counter, localDay(this.now()), coverage, blind)) touched.push(s);
     }
     for (const s of touched) await this.persist(s);
     this.snap = this.build([...this.parsedStates()]);
