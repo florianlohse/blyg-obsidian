@@ -40,14 +40,14 @@ export function registerPassages(plugin: Plugin, deps: PassageDeps): void {
   const docs = new WeakSet<Document>();
 
   const send = (post: ReadingPost, selection: string): void => void sendPassage(app, plugin, deps, post, selection);
-  setWholePostSender((post) => send(post, "")); // the reader's quiet "send to note" button (#316)
+  setWholePostSender((post, selection) => send(post, selection ?? "")); // the reader's grey "Send to note" link (#316, #503): the selection when there is one
   plugin.register(() => setWholePostSender(null));
 
   const ensure = (): void => {
     for (const leaf of app.workspace.getLeavesOfType(BLYG_READER_VIEW)) {
       const view = leaf.view;
       if (!(view instanceof BlygReaderView)) continue;
-      if (!docks.has(view)) docks.set(view, new PassageDock(view.contentEl, { post: () => view.currentPost(), blocked: passageBlocked, send, seen: (post, text) => void (seen = { post, text, at: Date.now() }) }));
+      if (!docks.has(view)) docks.set(view, new PassageDock(view.contentEl, { post: () => view.currentPost(), seen: (post, text) => void (seen = { post, text, at: Date.now() }) }));
       const doc = view.contentEl.ownerDocument;
       if (!docs.has(doc)) {
         docs.add(doc);

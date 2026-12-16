@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PassageDock } from "../src/ui/passageDock";
+import { liftAboveNavbar } from "../src/ui/navbarLift";
 
 type Rect = { top: number; bottom: number; width: number; height: number };
 
@@ -20,8 +20,7 @@ function dockWith(bar: { rect: Rect; shown: boolean } | null) {
       querySelector: () => (bar ? { offsetParent: bar.shown ? {} : null, getBoundingClientRect: () => bar.rect } : null),
     },
   } as unknown as HTMLElement;
-  const dock = new PassageDock(root, {} as never);
-  return (el: HTMLElement) => (dock as unknown as { clearNavbar(e: HTMLElement): void }).clearNavbar(el);
+  return (el: HTMLElement) => liftAboveNavbar(root, el);
 }
 
 const navbar: Rect = { top: 700, bottom: 780, width: 390, height: 80 };

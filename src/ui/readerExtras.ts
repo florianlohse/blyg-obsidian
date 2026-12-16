@@ -4,6 +4,7 @@ import type { ReadingPost } from "../studio/reading";
 import { passageBlocked } from "../app/passageScope";
 import { wholePostSender } from "../app/passageBridge";
 import type { ButtonOpts } from "./readerButton";
+import { PM } from "../app/passageMessages";
 
 /** Where Back goes after the trail of posts is used up, when the reader was opened from somewhere other than its own list (the digest). One use, then it is gone. */
 export class ReturnPoint {
@@ -34,8 +35,11 @@ export function whenIdle(fn: () => void): void {
   else win.setTimeout(fn, 1500);
 }
 
-/** #316: the quiet "send this post to a note" button in the post bar (an icon; Reply stays the one prominent button). Drawn only while the passages feature is on and the post can be quoted. */
-export function drawSendToNote(row: HTMLElement, post: ReadingPost, button: (parent: HTMLElement, text: string, run: () => void, opts?: ButtonOpts) => HTMLButtonElement): void {
+/**
+ * #316, #503: "Send to note" as one small grey text link in the post bar (Reply stays the primary action). With a passage selected it reads "Send quote" and
+ * sends that passage (`syncReplyUi` changes the words). Drawn only while the passages feature is on and the post can be quoted.
+ */
+export function drawSendToNote(row: HTMLElement, post: ReadingPost, button: (parent: HTMLElement, text: string, run: () => void, opts?: ButtonOpts) => HTMLButtonElement, selection: () => string): void {
   const send = wholePostSender();
-  if (send && passageBlocked(post) === null) button(row, "", () => send(post), { icon: "file-input", label: "Send this post to a note", title: "Send the whole post to a note", cls: "blyg-reader-sendnote" });
+  if (send && passageBlocked(post) === null) button(row, PM.dockSend, () => { const sel = selection(); send(post, sel.trim() === "" ? undefined : sel); }, { title: "Send the whole post to a note, or the passage you selected", cls: "blyg-reader-sendnote" });
 }
