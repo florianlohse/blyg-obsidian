@@ -82,9 +82,11 @@ export interface StudioClient {
   /** The ids of the owner's own items in one hopper (rows of `GET /hoppers/{id}/memberships` under `~own`); `complete` is false when the walk stopped at its page cap with more to read. Needs `owner:read`. */
   hopperMembers(hopperId: string): Promise<StudioResult<{ ids: string[]; complete: boolean }>>;
   /** Put one of the owner's items into a hopper; doing it twice changes nothing. Needs `owner:manage`. */
-  addToHopper(hopperId: string, itemId: string): Promise<StudioResult<null>>;
+  addToHopper(hopperId: string, itemId: string, subscriptionId?: string): Promise<StudioResult<null>>;
+  /** #264: whether a hopper holds one item of a blyg the owner reads (`GET /hoppers/{id}/memberships`, walked); `complete` is false when the walk stopped at its page cap, so a "no" is not certain. Needs `owner:read`. */
+  hopperHolds(hopperId: string, subscriptionId: string, remoteId: string): Promise<StudioResult<{ held: boolean; complete: boolean }>>;
   /** Take one of the owner's items out of a hopper; doing it twice changes nothing. Needs `owner:manage`. */
-  removeFromHopper(hopperId: string, itemId: string): Promise<StudioResult<null>>;
+  removeFromHopper(hopperId: string, itemId: string, subscriptionId?: string): Promise<StudioResult<null>>;
   /** The quote picker's list: this Studio's items and the ones imported from blygs the owner reads. An empty `q` lists the newest. */
   search(input: { q?: string; source?: "all" | "mine" | "imported"; limit?: number }): Promise<StudioResult<{ items: StudioHit[] }>>;
   /**
@@ -609,13 +611,19 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { ids: walked.value.rows, complete: walked.value.complete } };
     },
 
-    addToHopper: async (hopperId: string, itemId: string): Promise<StudioResult<null>> => {
-      const res = await http.send(token, { method: "PUT", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(OWN)}/${encodeURIComponent(itemId)}` });
+    hopperHolds: async (hopperId: string, subscriptionId: string, remoteId: string): Promise<StudioResult<{ held: boolean; complete: boolean }>> => {
+      const walked = await walk(`/hoppers/${encodeURIComponent(hopperId)}/memberships`, {}, HOPPER_PAGE, HOPPER_PAGES, (row): boolean | null => (isRecord(row) && typeof row.subscriptionId === "string" && typeof row.remoteId === "string" ? row.subscriptionId === subscriptionId && row.remoteId === remoteId : null));
+      if (walked.kind !== "ok") return walked;
+      return { kind: "ok", value: { held: walked.value.rows.some((r) => r), complete: walked.value.complete } };
+    },
+
+    addToHopper: async (hopperId: string, itemId: string, subscriptionId: string = OWN): Promise<StudioResult<null>> => {
+      const res = await http.send(token, { method: "PUT", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(itemId)}` });
       return res.status === 200 ? { kind: "ok", value: null } : failure(res);
     },
 
-    removeFromHopper: async (hopperId: string, itemId: string): Promise<StudioResult<null>> => {
-      const res = await http.send(token, { method: "DELETE", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(OWN)}/${encodeURIComponent(itemId)}` });
+    removeFromHopper: async (hopperId: string, itemId: string, subscriptionId: string = OWN): Promise<StudioResult<null>> => {
+      const res = await http.send(token, { method: "DELETE", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(itemId)}` });
       return res.status === 200 ? { kind: "ok", value: null } : failure(res);
     },
 
@@ -664,6 +672,7 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     deleteSubscription: guard(inner.deleteSubscription),
     listHoppers: guard(inner.listHoppers),
     hopperMembers: guard(inner.hopperMembers),
+    hopperHolds: guard(inner.hopperHolds),
     addToHopper: guard(inner.addToHopper),
     removeFromHopper: guard(inner.removeFromHopper),
     search: guard(inner.search),

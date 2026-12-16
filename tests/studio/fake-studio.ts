@@ -444,7 +444,8 @@ export class FakeStudio {
     if (mem && req.method === "GET") {
       const hopper = this.hoppers.find((h) => h.id === mem[1]);
       if (!hopper) return this.fail(404, "not-found", "hopper not found");
-      return this.page(url, [...hopper.members].map((id) => ({ hopperId: hopper.id, subscriptionId: "~own", remoteId: id, addedAt: this.now, item: null })));
+      // An imported post is kept as "subscription/remoteId" (an own item's id has no slash).
+      return this.page(url, [...hopper.members].map((id) => ({ hopperId: hopper.id, subscriptionId: id.includes("/") ? id.split("/")[0] : "~own", remoteId: id.includes("/") ? id.split("/").slice(1).join("/") : id, addedAt: this.now, item: null })));
     }
     const hm = /^\/api\/hoppers\/([^/]+)(?:\/items\/([^/]+)\/([^/]+))?$/.exec(path);
     if (hm) {
@@ -456,6 +457,15 @@ export class FakeStudio {
           if (!this.items.has(hm[3] ?? "")) return this.fail(404, "not-found", "item not found");
           hopper.members.add(hm[3] ?? "");
         } else hopper.members.delete(hm[3] ?? "");
+        return this.json(200, { ok: true });
+      }
+      if (hm[2] !== undefined && hm[2] !== "~own" && (req.method === "PUT" || req.method === "DELETE")) {
+        if (!this.manage) return this.fail(403, "forbidden", "insufficient_scope");
+        const key = `${hm[2]}/${hm[3] ?? ""}`;
+        if (req.method === "PUT") {
+          if (!this.imports.some((i) => i.subscription_id === hm[2] && i.remote_id === hm[3])) return this.fail(404, "not-found", "item not found");
+          hopper.members.add(key);
+        } else hopper.members.delete(key);
         return this.json(200, { ok: true });
       }
     }

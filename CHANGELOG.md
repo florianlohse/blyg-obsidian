@@ -14,6 +14,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- You can put a post of a blyg you follow into one of your hoppers: press and hold the post in the Feed and choose **Add to hopper…**, or tap the folder button in an open post. Switches show the hoppers that already hold it and change the Studio at once.
 - A plain link to one of your items is now said as "linked to you" in Mentions, instead of the vague "mentioned you", so it is told apart from a reply, a quote, a fork and a citation.
 - A formula (MathML) in a post you read now shows as its text form in code style (its own TeX or text when the post carries one) instead of vanishing.
 - The Feed menu has **Search posts**: type two letters or more and the Studio's search lists the posts of the blygs you follow, also older ones the Reader has not loaded; tap one to open it.
