@@ -353,6 +353,14 @@ describe("cursor walks", () => {
     expect(studio.seen.at(-1)?.path).toBe("/api/mentions?direction=inbound&targetItemId=A&limit=100");
   });
 
+  it("#265: reads which quotes of a thread have a newer version, dropping rows it does not know", async () => {
+    const { client, studio } = setup();
+    studio.freshness.set("T", { id: "T", version: 2, dirty: false, stale: 1, blocking: 0, behind: 1, quotes: [{ id: "a", origin: "https://x.example", baked: 1, held: 2, live: 2, partial: false, status: "refreshable" }, { id: "b", baked: 1, held: 1, live: 1, partial: false, status: "current" }, { id: "c", status: "from-the-future" }] });
+    expect(await client.itemFreshness("T")).toEqual({ kind: "ok", value: { stale: 1, quotes: [{ id: "a", origin: "https://x.example", status: "refreshable" }, { id: "b", origin: null, status: "current" }] } });
+    expect(studio.seen.at(-1)?.path).toBe("/api/items/T/freshness");
+    expect((await client.itemFreshness("none")).kind).toBe("not-found");
+  });
+
   it("lists the owner's members of a hopper from the memberships route", async () => {
     const { client, studio } = setup();
     const a = studio.seed({ content_md: "a" });
