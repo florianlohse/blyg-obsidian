@@ -8,6 +8,9 @@ import type { StubTarget } from "./stub";
 export type StudioItemKind = "fragment" | "thread";
 
 /** `GET /api/items/{id}` and the answers of create and update, reduced to what the plugin reads. */
+/** `default`: the Studio's own setting decides; `show` or `hide`: this item overrides it. */
+export type StudioResponsesMode = "default" | "show" | "hide";
+
 export interface StudioItem {
   id: string;
   /** Changes with every write to the item; every command (edit, publish, withdraw, delete) must say which revision it acts on. */
@@ -26,6 +29,8 @@ export interface StudioItem {
   /** When the item was made and last changed (ISO text from the Studio); null when the answer did not carry them. */
   created?: string | null;
   updated?: string | null;
+  /** Who sees the list of responses (verified mentions) on the item's public page: the Studio's default, or a choice made for this item. Absent when the Studio does not say. */
+  responses?: StudioResponsesMode;
   /** The newest published version's document, when there is one (present on GET only). */
   published: { version: number; contentMd: string; contentHtml: string; contentHash: string; note: string | null } | null;
 }

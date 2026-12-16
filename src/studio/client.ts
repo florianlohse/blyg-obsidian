@@ -5,12 +5,13 @@
 import { redact } from "../platform/redact";
 import { readWireStub, stubForWire, type StubTarget } from "./stub";
 import type { StudioHttp, StudioResponse } from "./http";
-import type { StudioCapabilities, StudioCommandDone, StudioFailure, StudioHit, StudioImported, StudioHopper, StudioItem, StudioItemKind, StudioListedItem, StudioManifest, StudioMediaDone, StudioPeek, StudioPreview, StudioProblem, StudioResolvedQuote, StudioResult, StudioSubscription } from "./types";
+import type { StudioCapabilities, StudioCommandDone, StudioFailure, StudioHit, StudioImported, StudioHopper, StudioItem, StudioItemKind, StudioListedItem, StudioManifest, StudioMediaDone, StudioPeek, StudioPreview, StudioProblem, StudioResolvedQuote, StudioResponsesMode, StudioResult, StudioSubscription } from "./types";
 import { contractVerdict, incompatibleMessage, type ContractVerdict } from "./version";
 import { OPERATION, TANGLE_CONTRACT, contractAtLeast, offers } from "./capabilities";
 import { readShelf, readShelvedRow, SHELF_OPERATIONS, type Shelf, type ShelfEntry, type ShelfPutResult } from "./shelf";
 import { readFollowed, readProposal, type StudioFollowAnswer, type StudioFollowed } from "./subscriptions";
 import type { StudioUpdateState } from "./updateState";
+import { readContact, type StudioContact } from "./contacts";
 import { readQuoteFreshness, type QuoteFreshnessReport } from "./quoteFreshness";
 import { readInboundMention, readOwnReadingEntry, readReadingPost, type InboundMention, type ReadingPost } from "./reading";
 
@@ -137,6 +138,12 @@ export interface StudioClient {
   /** S15: the Studio's change counters (`GET /changes`, `owner:read`): cheap, to see whether the reading list moved without walking it. */
   /** `GET /changes`. `ok` with null: this Studio does not list that operation (contract 6 removed it), so nothing was asked. */
   changes(): Promise<StudioResult<{ epoch: string; domains: Record<string, number> } | null>>;
+  /** The address book (#275). Null value: this Studio has no address book. `create` needs `owner:manage`; `resolve` asks the Studio to read the person's blyg and bind its identifiers (best effort). */
+  contacts(): Promise<StudioResult<StudioContact[] | null>>;
+  createContact(input: { handle: string; name: string; url: string }): Promise<StudioResult<StudioContact>>;
+  resolveContact(id: string): Promise<StudioResult<null>>;
+  /** #272: set who sees the item's list of responses (`PATCH /items/{id}`, `owner:draft`; no new version, nothing else changes). `expectedRevision` is the revision the caller read; a `conflict` means the item changed since. */
+  setResponses(id: string, responses: StudioResponsesMode, expectedRevision: number): Promise<StudioResult<StudioItem>>;
   /** `GET /update-state`: the newest Studio release the Studio itself has seen. Null value: this Studio does not offer it (nothing is shown then). */
   updateState(): Promise<StudioResult<StudioUpdateState | null>>;
 }
@@ -211,7 +218,8 @@ export function readItem(json: unknown): StudioItem | null {
       published = { version: p.version, contentMd: p.contentMd, contentHtml: str(p.contentHtml) ?? "", contentHash: p.contentHash, note: str(p.note) };
     }
   }
-  return { id, revision, kind, status, version, contentMd, dirty, created: str(json.created), updated: str(json.updated), stubOf: readWireStub(json.stubOf), published };
+  const responses = json.responses === "default" || json.responses === "show" || json.responses === "hide" ? json.responses : null;
+  return { id, revision, kind, status, version, contentMd, dirty, created: str(json.created), updated: str(json.updated), stubOf: readWireStub(json.stubOf), ...(responses ? { responses } : {}), published };
 }
 
 /** A row of the owner's item list: an item plus its creation time; null when it is not in the expected form. */
@@ -566,6 +574,30 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { epoch: j.epoch, domains } } as const;
     },
 
+    setResponses: async (id: string, responses: StudioResponsesMode, expectedRevision: number) => {
+      return itemResult(await http.send(token, { method: "PATCH", area: "api", path: `/items/${encodeURIComponent(id)}`, body: { responses, expectedRevision } }), [200]);
+    },
+
+    contacts: async (): Promise<StudioResult<StudioContact[] | null>> => {
+      if (!offers(gateCache.get(), OPERATION.listContacts)) return { kind: "ok", value: null } as const;
+      const res = await http.send(token, { area: "api", path: "/contacts" });
+      if (res.status !== 200) return failure(res);
+      if (!isRecord(res.json) || !Array.isArray(res.json.contacts)) return unreadable(res);
+      return { kind: "ok", value: (res.json.contacts as unknown[]).flatMap((row) => readContact(row) ?? []) } as const;
+    },
+
+    createContact: async (input: { handle: string; name: string; url: string }): Promise<StudioResult<StudioContact>> => {
+      const res = await http.send(token, { method: "POST", area: "api", path: "/contacts", body: input });
+      if (res.status !== 201 && res.status !== 200) return failure(res);
+      const contact = readContact(res.json);
+      return contact ? { kind: "ok", value: contact } : unreadable(res);
+    },
+
+    resolveContact: async (id: string): Promise<StudioResult<null>> => {
+      const res = await http.send(token, { method: "POST", area: "api", path: `/contacts/${encodeURIComponent(id)}/resolve` });
+      return res.status === 200 ? { kind: "ok", value: null } : failure(res);
+    },
+
     updateState: async (): Promise<StudioResult<StudioUpdateState | null>> => {
       if (!offers(gateCache.get(), OPERATION.updateState)) return { kind: "ok", value: null } as const;
       const res = await http.send(token, { area: "api", path: "/update-state" });
@@ -713,6 +745,10 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     listOwnReading: guard(inner.listOwnReading),
     changes: guard(inner.changes),
     updateState: guard(inner.updateState),
+    setResponses: guard(inner.setResponses),
+    contacts: guard(inner.contacts),
+    createContact: guard(inner.createContact),
+    resolveContact: guard(inner.resolveContact),
     getShelf: guard(inner.getShelf),
     putShelf: async (entries: ShelfEntry[], expectedRevision: number): Promise<ShelfPutResult> => (await refusal()) ?? inner.putShelf(entries, expectedRevision),
     listShelved: guard(inner.listShelved),

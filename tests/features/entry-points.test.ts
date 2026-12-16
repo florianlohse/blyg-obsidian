@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { CORE_ENTRIES, FEATURES, createFeatures } from "../../src/features/registry";
 
-vi.mock("obsidian", () => ({ FuzzySuggestModal: class { setPlaceholder() {} }, SuggestModal: class { setPlaceholder() {} }, Modal: class {}, Notice: class {}, setIcon: () => {}, ItemView: class {}, TFile: class {}, MarkdownView: class {}, moment: () => ({ format: () => "" }), parseYaml: () => ({}), stringifyYaml: () => "", normalizePath: (p: string) => p }));
+vi.mock("obsidian", () => ({ EditorSuggest: class {}, FuzzySuggestModal: class { setPlaceholder() {} }, SuggestModal: class { setPlaceholder() {} }, Modal: class {}, Notice: class {}, setIcon: () => {}, ItemView: class {}, TFile: class {}, MarkdownView: class {}, moment: () => ({ format: () => "" }), parseYaml: () => ({}), stringifyYaml: () => "", normalizePath: (p: string) => p }));
 import { registerFeatureEntries } from "../../src/features/register";
 
-const CALLS = ["addCommand", "addRibbonIcon", "registerView", "registerEditorExtension", "registerObsidianProtocolHandler"];
+const CALLS = ["addCommand", "addRibbonIcon", "registerView", "registerEditorExtension", "registerEditorSuggest", "registerObsidianProtocolHandler"];
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : n.endsWith(".ts") ? [join(dir, n)] : []));
 const strip = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s\/\/ .*$/gm, "");
 
@@ -43,6 +43,7 @@ const fakePlugin = (id: string) => {
     addRibbonIcon: (_i: string, t: string) => calls.push(`ribbon:${t}`),
     registerView: (t: string) => calls.push(`view:${t}`),
     registerEditorExtension: () => calls.push("editor-extension"),
+    registerEditorSuggest: () => calls.push("editor-suggest"),
     registerMarkdownPostProcessor: () => calls.push("post-processor"),
     registerEvent: () => {},
     register: () => {},
@@ -54,7 +55,7 @@ const deps = { digest: { font: () => "default" as const, time: () => "07:00", re
 
 describe("registerFeatureEntries", () => {
   const DAILY = ["cmd:open-daily", "ribbon:Open Blyg Daily", "cmd:show-digest-sent"];
-  const DAILY_ALL = [...DAILY, "cmd:clear-digest-requests", "cmd:refresh-daily", "cmd:write-digest", "cmd:resort-digest", "view:blyg-daily", "cmd:restore-version"];
+  const DAILY_ALL = [...DAILY, "cmd:clear-digest-requests", "cmd:refresh-daily", "cmd:write-digest", "cmd:resort-digest", "view:blyg-daily", "cmd:restore-version", "editor-suggest"];
   it("release 1.1.0: the release build registers the promoted Daily (with its AI layer) and nothing experimental or dev by default", () => {
     const { calls, p } = fakePlugin("blyg");
     registerFeatureEntries(p, createFeatures(() => ({}), "blyg"), deps);

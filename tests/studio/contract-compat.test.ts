@@ -27,7 +27,7 @@ const CALLED: Array<[string, string]> = [
 const REMOVED_IN_6: Array<[string, string]> = [["get", "/changes"]];
 
 /** SH1: operations only a newer Studio has (the shelf, Studio 0.61 and later). The client calls them only when the Studio's own `GET /capabilities` lists them (`getShelf`, `putShelf`), so a Studio without them is never asked. */
-const GATED: Array<[string, string]> = [["get", "/shelf"], ["put", "/shelf"]];
+const GATED: Array<[string, string]> = [["get", "/shelf"], ["put", "/shelf"], ["get", "/contacts"], ["post", "/contacts"], ["post", "/contacts/{}/resolve"]];
 
 const norm = (path: string): string => path.replace(/\{[^}]+\}/g, "{}");
 const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);

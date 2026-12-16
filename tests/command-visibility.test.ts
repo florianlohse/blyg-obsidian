@@ -13,6 +13,7 @@ vi.mock("obsidian", () => {
     addSettingTab() {}
     registerView() {}
     registerEditorExtension() {}
+    registerEditorSuggest() {}
     registerMarkdownPostProcessor() {}
     addRibbonIcon() {}
     registerEvent() {}
@@ -32,7 +33,7 @@ vi.mock("obsidian", () => {
   return {
     Plugin,
     PluginSettingTab: class { update() {} hide() {} refreshDomState() {} },
-    SecretComponent: Blank, FuzzySuggestModal: Blank, ItemView: Blank, MarkdownView: Blank, Modal: Blank, Notice: Blank, Setting: Blank, SuggestModal: Blank, TFile: Blank, TAbstractFile: Blank, WorkspaceLeaf: Blank,
+    SecretComponent: Blank, EditorSuggest: Blank, FuzzySuggestModal: Blank, ItemView: Blank, MarkdownView: Blank, Modal: Blank, Notice: Blank, Setting: Blank, SuggestModal: Blank, TFile: Blank, TAbstractFile: Blank, WorkspaceLeaf: Blank,
     editorInfoField: {}, editorLivePreviewField: {}, debounce: <T>(f: T) => f, moment: fn, normalizePath: (p: string) => p, parseYaml: fn, requestUrl: fn, sanitizeHTMLToDom: fn, stringifyYaml: () => "",
   };
 });

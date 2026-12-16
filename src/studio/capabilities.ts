@@ -8,6 +8,9 @@ export const OPERATION = {
   changes: "getChanges",
   /** `GET /update-state`: the newest Studio release the Studio has seen (#277). */
   updateState: "getUpdateState",
+  /** The address book (#275): `GET /contacts`, `POST /contacts`, `POST /contacts/{id}/resolve`; Studio 0.55 and later (contract 5.2 has no contacts). */
+  listContacts: "listContacts",
+  createContact: "createContact",
 } as const;
 
 /**

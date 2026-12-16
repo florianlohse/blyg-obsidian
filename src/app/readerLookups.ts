@@ -10,6 +10,7 @@ import type { ReaderStudio } from "./readerService";
 import { createPostSearch } from "./readerSearchLookup";
 import { createPostHoppers } from "./postHoppers";
 import { createPostVersions } from "./postVersions";
+import { createContactBook } from "./contactBook";
 
 export interface ReaderLookupDeps {
   /** A fresh Studio client for the settings as they are now, or why there is none. */
@@ -19,7 +20,7 @@ export interface ReaderLookupDeps {
   openWeb: (url: string) => void;
 }
 
-export type ReaderLookups = Pick<ReaderHost, "searchPosts" | "postOfHit" | "postHoppers" | "postVersions" | "isImported" | "resyncBlyg" | "mentionPost" | "myItems" | "openQuotedItem" | "ownPost" | "ownExcerpt">;
+export type ReaderLookups = Pick<ReaderHost, "searchPosts" | "postOfHit" | "postHoppers" | "postVersions" | "contactBook" | "isImported" | "resyncBlyg" | "mentionPost" | "myItems" | "openQuotedItem" | "ownPost" | "ownExcerpt">;
 
 const PLAIN = (md: string): string => `<p>${md.replace(/[<>&]/g, " ")}</p>`;
 
@@ -30,6 +31,7 @@ export function createReaderLookups(deps: ReaderLookupDeps): ReaderLookups {
     ...createPostSearch(deps),
     ...createPostHoppers(deps),
     ...createPostVersions(deps),
+    ...createContactBook(deps),
     isImported: async (post: ReadingPost) => {
       if (post.subscriptionId === "") return false;
       const built = deps.build();
