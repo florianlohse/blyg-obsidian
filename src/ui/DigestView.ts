@@ -433,6 +433,19 @@ export class BlygDailyView extends ItemView {
     el.empty();
     el.createSpan({ text });
   }
+  /** #242: the menu offers "Refresh and re-sort this edition" only for today's edition (not a past one), with the AI layer on and the Story rules the Daily writes for. */
+  private canRefreshEdition(model: DailyModel | null = this.modelNow): boolean {
+    return model !== null && this.viewing === null && this.host.ai?.enabled() === true && this.host.menu?.storyRules?.() !== "v2";
+  }
+  /**
+   * #242: refresh the current edition. The same edition (its id is its cutoff, nothing is started): the Refresh icon's own read (`auto`: no automatic write follows it), then a full re-sort through the
+   * manual write, which is the only AI write here: it shows its estimate and waits for Send, it never takes the edition's one automatic attempt, and a failed or refused write leaves the page as it was.
+   */
+  async refreshEdition(): Promise<void> {
+    if (this.working || this.busy || !this.canRefreshEdition()) return;
+    await this.refreshNow(true);
+    await this.writeFromCommand(true);
+  }
   /** The command palette's "Write the digest" and "Re-sort digest sections" (the header has one update action, the refresh icon). The AI layer's consent and ceiling rules apply as before. */
   async writeFromCommand(resort: boolean): Promise<void> {
     const model = this.modelNow;
@@ -665,7 +678,7 @@ export class BlygDailyView extends ItemView {
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
     const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined, this.written.some((w) => w !== null)), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts(), links: () => this.linksPage() });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts(), links: () => this.linksPage(), ...(this.canRefreshEdition(model) ? { refreshEdition: () => void this.refreshEdition() } : {}) });
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));

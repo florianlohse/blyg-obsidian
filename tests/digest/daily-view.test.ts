@@ -270,6 +270,39 @@ describe("the Daily view with sections that hold single posts", () => {
   });
 });
 
+describe("#242: refresh the current edition", () => {
+  const labels = (root: El): string[] => root.all().filter((e) => (e as unknown as { cls: Set<string> }).cls.has("blyg-menurow-label")).map((e) => e.text);
+  const written = (i: number): Written => ({ headline: `Story ${i}`, summary: `Summary ${i}.`, model: "m", posts: 2 });
+  const list = { posts: ["Cy", "Di", "Ed", "Fy"].map((who, i) => p({ remoteId: `q${i}`.padEnd(26, "x"), contentHtml: `<p>Distinct subject number ${i} is described here at some length.</p>`, authorName: who })), mentions: [], savedAt: NOW };
+  const mkAi = (calls: Array<{ resort?: boolean; auto?: boolean } | undefined>, on = true): NonNullable<DigestHost["ai"]> => ({
+    enabled: () => on,
+    cached: async (c) => c.map((_, i) => written(i)),
+    cachedSections: async () => [{ name: "Garden", ids: [0, 1, 2, 3] }],
+    write: async (c, _s, opts) => (calls.push(opts), { written: c.map((_, i) => written(i)), sections: [{ name: "Garden", ids: [0, 1, 2, 3] }], status: "ok" }),
+  });
+  const menu = { time: () => "07:00", pickTime: () => undefined };
+  it("reads the Studio once, then asks for one full manual sort of the same edition: never an automatic write", async () => {
+    const calls: Array<{ resort?: boolean; auto?: boolean } | undefined> = [];
+    const reads: string[] = [];
+    const refresh: DigestHost["refresh"] = () => (reads.push("read"), Promise.resolve({ ok: true, list: { posts: list.posts, mentions: [] } }));
+    const { view, root } = await mount(list, mkAi(calls), { menu, refresh });
+    expect(labels(root)).toContain("Refresh and re-sort this edition");
+    await view.refreshEdition();
+    expect(reads).toEqual(["read"]);
+    expect(calls).toEqual([{ resort: true }]); // a full sort, not flagged automatic: the manual path shows its estimate first
+  });
+  it("is not offered with the AI layer off, and does nothing there", async () => {
+    const calls: Array<{ resort?: boolean; auto?: boolean } | undefined> = [];
+    const reads: string[] = [];
+    const refresh: DigestHost["refresh"] = () => (reads.push("read"), Promise.resolve({ ok: true, list: { posts: list.posts, mentions: [] } }));
+    const { view, root } = await mount(list, mkAi(calls, false), { menu, refresh });
+    expect(labels(root)).not.toContain("Refresh and re-sort this edition");
+    await view.refreshEdition();
+    expect(reads).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("the Daily view with a same-author group in a section (layout C)", () => {
   const cls = (e: unknown): Set<string> => (e as { cls: Set<string> }).cls;
   const has = (e: unknown, c: string): boolean => cls(e).has(c);

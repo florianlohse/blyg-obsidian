@@ -109,6 +109,19 @@ describe("the Daily menu", () => {
     rowsOf(none).find((r) => labelOf(r) === "Save headlines and links to a note")!.click();
     expect(saved).toHaveLength(1); // a page with nothing to save saves nothing
   });
+  it("#242: the row that refreshes the edition is there only when the page offers it, folds the menu and runs once", () => {
+    const { menu } = full();
+    const plain = new El();
+    drawDigestMenu(plain as unknown as HTMLElement, menu, { fold: () => undefined, repaint: () => undefined });
+    expect(rowsOf(plain).map(labelOf)).not.toContain("Refresh and re-sort this edition");
+    const seen: string[] = [];
+    const shown = new El();
+    drawDigestMenu(shown as unknown as HTMLElement, menu, { fold: () => seen.push("fold"), repaint: () => undefined, refreshEdition: () => seen.push("refresh") });
+    const rows = rowsOf(shown);
+    expect(rows.map(labelOf).slice(0, 2)).toEqual(["Digest time", "Refresh and re-sort this edition"]);
+    rows.find((r) => labelOf(r) === "Refresh and re-sort this edition")!.click();
+    expect(seen).toEqual(["fold", "refresh"]);
+  });
   it("without the AI layer: Digest time and Settings only (no switch, no billing, no sent log)", () => {
     const panel = new El();
     const { menu } = full();
