@@ -732,7 +732,7 @@ await runScenario({ data }, async (s) => {
   await freshFeed();
   await touch(".blyg-reader-card");
   // Since 1.1.0 the shelf is stable, so the release flavour's menu also offers "Save for later"; the other rows are what this scenario is about.
-  const noSave = (m) => m.filter((t) => t !== "Save for later" && t !== "Add to hopper…" && t !== "Link in a new post" && t !== "Versions…" && t !== "Related notes…");
+  const noSave = (m) => m.filter((t) => t !== "Save for later" && t !== "Add to hopper…" && t !== "Link in a new post" && t !== "Versions…" && t !== "Related notes…" && t !== "Add author to address book…");
   const feedMenu = await menu();
   check(JSON.stringify(noSave(feedMenu)) === JSON.stringify(["Open", "Reply", "Mark read"]) && !(await opened()), `a long press on a feed card opens the menu (${JSON.stringify(feedMenu)}) and the release did not open the post`);
   check(feedMenu.includes("Save for later"), "the shelf is stable since 1.1.0: the long-press menu offers Save for later without any switch");
