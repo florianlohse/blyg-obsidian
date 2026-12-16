@@ -71,10 +71,8 @@ export interface StudioClient {
   /** #266: the Markdown of one earlier version of an imported item (`GET /api/imports/{sub}/{id}/versions/{v}`, `owner:read`). */
   importedVersion(subscriptionId: string, id: string, version: number): Promise<StudioResult<{ version: number; contentMd: string; note: string | null }>>;
   importedNotes(subscriptionId: string, id: string): Promise<StudioResult<{ notes: Array<{ version: number; note: string }> }>>;
-  /** #266: the versions of an imported item with their dates and change notes (`GET /api/imports/{sub}/{id}/history`, `owner:read`). */
-  importedHistory(subscriptionId: string, id: string): Promise<StudioResult<{ current: number; withdrawn: boolean; entries: Array<{ version: number; at: string; note: string | null; generated: boolean }> }>>;
-  /** #266: the Markdown of one version of an imported item (`GET /api/imports/{sub}/{id}/versions/{v}`, `owner:read`). */
-  importedVersion(subscriptionId: string, id: string, version: number): Promise<StudioResult<{ version: number; contentMd: string; note: string | null }>>;
+  /** #268: the published versions of one of the owner's own items, newest first, with their text (`GET /api/items/{id}/versions`, `owner:read`); `complete` is false when the walk stopped at its page cap. */
+  listItemVersions(id: string): Promise<StudioResult<{ versions: Array<{ version: number; publishedAt: string; note: string | null; contentMd: string; withdrawn: boolean }>; complete: boolean }>>;
   /** A subscription (whose blyg it is, and its title). Needs `owner:read`. */
   getSubscription(id: string): Promise<StudioResult<StudioSubscription>>;
   /** Every blyg the Studio follows (`GET /subscriptions`, `owner:read`); `complete` is false when the walk stopped at its page cap with more to read. */
@@ -430,6 +428,14 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { version: j.version, contentMd: j.contentMd, note: typeof j.note === "string" && j.note.trim() !== "" ? j.note.trim() : null } } as const;
     },
 
+    listItemVersions: async (id: string) => {
+      const walked = await walk(`/items/${encodeURIComponent(id)}/versions`, {}, 50, 6, (row) =>
+        isRecord(row) && typeof row.version === "number" && typeof row.contentMd === "string" ? { version: row.version, publishedAt: typeof row.publishedAt === "string" ? row.publishedAt : "", note: typeof row.note === "string" && row.note.trim() !== "" ? row.note.trim() : null, contentMd: row.contentMd, withdrawn: row.kind === "withdrawn" } : null,
+      );
+      if (walked.kind !== "ok") return walked;
+      return { kind: "ok", value: { versions: [...walked.value.rows].sort((a, b) => b.version - a.version), complete: walked.value.complete } } as const;
+    },
+
     countMentions: async (itemId: string): Promise<StudioResult<{ count: number; complete: boolean }>> => {
       const walked = await walk("/mentions", { direction: "inbound", targetItemId: itemId }, MENTION_PAGE, MENTION_PAGES, (row) => (isRecord(row) ? row : null));
       if (walked.kind !== "ok") return walked;
@@ -692,6 +698,7 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     importedNotes: guard(inner.importedNotes),
     importedHistory: guard(inner.importedHistory),
     importedVersion: guard(inner.importedVersion),
+    listItemVersions: guard(inner.listItemVersions),
     getSubscription: guard(inner.getSubscription),
     listSubscriptions: guard(inner.listSubscriptions),
     createSubscription: guard(inner.createSubscription),
