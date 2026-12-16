@@ -71,7 +71,7 @@ export class Editions {
       const byCreated = r.edition.win === WINDOW_BY_CREATED;
       const live = livePosts(posts, win.since, win.until, byCreated);
       const assigned = assignPosts(r.edition, live, now);
-      const next = this.ports.sync ? withSubs(assigned, posts) : assigned; // the subscription table only travels through the synced store
+      const next = this.ports.sync && (r.created || assigned !== r.edition) ? withSubs(assigned, posts) : assigned; // the subscription table only travels through the synced store, and only with a write that happens anyway: a device that merely adopts an edition writes nothing
       const held = new Set(posts.map((p) => p.remoteId));
       // A story with saved text stays a story whatever its members' dates (I1): under the creation-date rule its members may lie outside the window, so they are resolved from every post held;
       // only the posts of the window can be single posts.
