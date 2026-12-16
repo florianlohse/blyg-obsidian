@@ -4,7 +4,7 @@ import type { HostFacts, ListFacts, PageFacts, RecordFacts } from "./report";
 import { drawable } from "./checkWhy";
 
 export type Verdict = "ok" | "fail" | "n/a";
-export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "I7-catchall" | "I7-adopt" | "R-store" | "I8-images" | "I9-photos" | "I10-rules" | "W-runs" | "W-key";
+export type CheckId = "I1-held" | "I1-cap" | "I1-lines" | "I2-writers" | "I4-vocab" | "I3-groups" | "I5-inputs" | "I6-sync" | "I7-catchall" | "I7-adopt" | "R-store" | "R-missing" | "I8-images" | "I9-photos" | "I10-rules" | "W-runs" | "W-key";
 export interface CheckLine {
   id: CheckId;
   verdict: Verdict;
@@ -112,6 +112,9 @@ export function digestChecks(page: PageFacts, record: RecordFacts | null, list: 
   // R-store (reader sync phase 3): the reader's one cache, counts only. An observation; `foreign_files` answers whether the vault's sync copies plugin files between devices.
   const rs = host.store;
   out.push(rs === undefined ? line("R-store", "n/a", "not recorded") : rs === null ? line("R-store", "n/a", "no cache on this device") : line("R-store", "n/a", `rows=${rs.rows} kb=${Math.round(rs.bytes / 1024)} oldest_day=${rs.oldestDay ?? "none"} foreign_files=${rs.foreign}${rs.migrated ? " migrated=yes" : ""}`));
+  // R-missing (reader sync phase 4): posts the edition named that this device did not hold, at the last open: named, fetched by id, unresolved (and why). An observation: the number to watch is `unresolved`.
+  const rm = host.missing;
+  out.push(rm === undefined ? line("R-missing", "n/a", "not recorded") : rm === null ? line("R-missing", "n/a", "nothing named this session") : line("R-missing", "n/a", `named=${rm.named} fetched=${rm.fetched} unresolved=${rm.unresolved}${Object.entries(rm.why).map(([w, n]) => ` ${w}=${n}`).join("")} requests=${rm.requests}`));
 
   // I10 (#364): under the v2 Story rules every story drawn has earned it by explicit links; under v1 nothing is claimed.
   const sr = page.storyRules;

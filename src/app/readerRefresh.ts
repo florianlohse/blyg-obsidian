@@ -8,6 +8,7 @@ import { coverageOf, needsFill, type Coverage, type FillPlan } from "../digest/e
 import { FILL_MAX_PAGES, type FillInfo } from "./readerFill";
 import type { FillFn } from "./readerService";
 import type { ReaderStore } from "./readerStore";
+import type { MissingFetcher } from "./readerMissing";
 
 export type RefreshPorts = Pick<ReaderHost, "checkForNew" | "changeMarks">;
 
@@ -102,7 +103,7 @@ export async function readListAfter(host: Pick<ReaderHost, "load"> & { fill?: Fi
   return { ok: true, list: { posts, mentions }, studioOrigin: got.data.studioOrigin ?? "", ...(got.data.note ? { note: got.data.note } : {}) };
 }
 
-export type DigestReader = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "writeCache"> & { fill?: FillFn; /** The one cache the Feed and the Daily share (app/readerStore.ts). Absent: the Daily keeps its own pool file, as before. */ store?: ReaderStore };
+export type DigestReader = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "writeCache"> & { fill?: FillFn; /** Posts the edition names that this device does not hold, fetched by id (readerMissing.ts); absent: the Daily only re-reads the list. */ fetchMissing?: MissingFetcher["fetch"]; missingFacts?: MissingFetcher["facts"]; /** The one cache the Feed and the Daily share (app/readerStore.ts). Absent: the Daily keeps its own pool file, as before. */ store?: ReaderStore };
 
 export type DigestRefreshResult = { ok: true; list: ListSnapshot; studioOrigin: string; note?: string; coverage?: Coverage } | { ok: false; message: string; cancelled?: true };
 

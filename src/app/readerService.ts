@@ -8,6 +8,7 @@ import { backoffDelay, READER_PAGE, READER_PAGES, reachedKnown } from "../ui/rea
 import { createOlderReader } from "./readerOlder";
 import { readerBuildMessage, readerText } from "./readerMessages";
 import { createPolledFreshness } from "./readerFreshness";
+import { createMissingFetcher, type MissingFetcher } from "./readerMissing";
 
 /** What the service needs of the Studio build: the client, and the origin its answers came from. */
 export type ReaderStudio = { ok: true; studio: { client: StudioClient; address: { origin: string } } } | { ok: false; message: string };
@@ -30,7 +31,7 @@ export interface ReaderServiceState {
 /** The digest's first fill (src/app/readerFill.ts): the list read down to the start of its window, with how the walk ended. */
 export type FillFn = (o: { downTo: number; maxPages?: number; mentions: boolean; own: boolean; force?: boolean }) => Promise<{ ok: true; data: ReaderData; fill: FillInfo } | { ok: false; message: string }>;
 
-export type ReaderService = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "loadOlder"> & { state: ReaderServiceState; fill: FillFn };
+export type ReaderService = Pick<ReaderHost, "checkForNew" | "changeMarks" | "load" | "loadOlder"> & { state: ReaderServiceState; fill: FillFn } & { /** Posts the Daily's edition names and this device does not hold, fetched from the Studio by id (readerMissing.ts). */ fetchMissing: MissingFetcher["fetch"]; missingFacts: MissingFetcher["facts"] };
 
 /** A pause between checks: every check makes the Studio fetch every blyg it reads, so opening the reader again and again must not hammer them. */
 export const CHECK_PAUSE_MS = 60_000;
@@ -55,9 +56,10 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
     trouble = { failures: 0, until: 0 };
   };
 
+  const missing = createMissingFetcher({ build: deps.build, now: deps.now });
   const older = createOlderReader({ build: deps.build, rememberPosts: deps.rememberPosts, failed, worked });
 
-  const service: ReaderService = {
+  const service: Omit<ReaderService, "fetchMissing" | "missingFacts"> = {
     loadOlder: () => older.loadOlder(),
     state: {
       get trouble() {
@@ -195,5 +197,5 @@ export function createReaderService(deps: ReaderServiceDeps): ReaderService {
     inflight.set(key, p);
     return p;
   };
-  return { ...service, checkForNew: (force) => once("ask", () => service.checkForNew(force)), fill: (o) => once(`fill:${JSON.stringify(o)}`, () => service.fill(o)) };
+  return { ...service, fetchMissing: (refs) => missing.fetch(refs), missingFacts: () => missing.facts(), checkForNew: (force) => once("ask", () => service.checkForNew(force)), fill: (o) => once(`fill:${JSON.stringify(o)}`, () => service.fill(o)) };
 }

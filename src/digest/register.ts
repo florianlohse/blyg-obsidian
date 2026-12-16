@@ -260,6 +260,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
     edition: (posts) => editions.open(posts),
     versions: (posts) => versionMap.note(posts),
     retain: (posts) => pool.retain(posts),
+    ...(deps.reader?.fetchMissing ? { fetchMissing: async (refs) => { const got = await deps.reader?.fetchMissing?.(refs); if (got?.posts.length) await pool.retain(got.posts).catch(() => undefined); return got ?? null; } } : {}), // phase 4: by id from the Studio; what arrives is kept in the reader's cache like any row
     coverage: () => pool.coverage(),
     font: () => deps.font(),
     ...(deps.photos ? { photos: deps.photos } : {}),
@@ -327,6 +328,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       key: keyFactsOf(sync, MAX_KEY_BYTES, rec?.id ?? null),
       adopt: rec ? sync.adoptFacts(rec.id) : null,
       store: (await deps.reader?.store?.facts().catch(() => null)) ?? null,
+      missing: deps.reader?.missingFacts?.() ?? null,
       deviceLines: checkLines(await sync.devicesSeen().catch(() => []), sync.ownKeyBytes(), plugin.manifest.version),
       settings: { useAi: s.useAi, autoWrite: s.autoWrite, time: s.time, model: s.model, host: normaliseEndpoint(s.endpoint)?.host ?? "" },
       consentAt: st.consent?.at ?? null,
