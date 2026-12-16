@@ -14,6 +14,10 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- An open post that was revised shows its newest change note as a quiet line (**Changed in version 3: …**) with **All versions** opening the full history. A revised post with no note says **Revised in version N**.
+- **TL;DR** for an open post (only with the AI layer on, and only for posts of some length): one tap writes a short summary, labelled as written by the model, not the author. The post is not changed or marked read, and nothing is kept after the session. It uses the same model, key, agreement and token count as the Daily, and shows in "Show what the digest sent".
+- Settings show a quiet **A newer Studio is available** line when your Studio itself has seen a newer release; nothing is shown when it cannot say.
+- The hopper picker has a **Manage hoppers in Studio** link, and the Sources window links to the list of blygs on blygger.com. Nothing is read from that site by the plugin.
 - In the Daily, a reply to a post from before the edition shows that post as a quiet **Earlier, from …** line under the reply. It opens the older post and is not counted as part of the edition.
 - **Related notes** for an open post: a button finds notes that share words with it, only in the folders you list under Settings, Related notes. The matching runs on this device, nothing is sent, and notes outside those folders are never read.
 - **Studio: restore an earlier version into this note** (a command, for the note of one of your items): pick a published version, see what the note's text would become, and replace it. Properties stay, nothing is sent, and a change you make while the window is open is never overwritten.

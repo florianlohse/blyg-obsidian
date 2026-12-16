@@ -1,3 +1,4 @@
+import { studioUpdateHint } from "../app/studioUpdateHint";
 import { importFolderChoices } from "../studio/import";
 import { DEV_STUDIO_RULE, isDevStudioLock } from "../studio/devLock";
 import {
@@ -221,7 +222,11 @@ export class BlygSettingTab extends PluginSettingTab {
             });
           },
         },
-        this.checkConnectionItem("Tests the address, the Studio's version, the token, its permissions and how long it still lasts. Changes nothing.", () => this.plugin.runStudioConnectionCheck(), "Check connection"),
+        this.checkConnectionItem("Tests the address, the Studio's version, the token, its permissions and how long it still lasts. Changes nothing.", () => this.plugin.runStudioConnectionCheck(), "Check connection", (info) => {
+          // #277: one muted line, only when the Studio itself says a newer release exists; nothing when it cannot say.
+          const line = info.createDiv({ cls: "blyg-note" });
+          void studioUpdateHint(this.app, this.plugin.settings.studio).then((text) => void (text === null ? line.remove() : line.setText(text)), () => line.remove());
+        }),
       ],
     });
 
@@ -617,13 +622,14 @@ export class BlygSettingTab extends PluginSettingTab {
    * A “Check connection” row: runs `run`, shows its lines under the button and keeps them. The result belongs to the settings it was made with (the
    * Studio's address, mount and keychain entry, or the GitHub ones): change one and the old result is taken away instead of standing for something else.
    */
-  private checkConnectionItem(desc: string, run: () => Promise<{ lines: { level: string; text: string }[] }>, name = "Check connection"): SettingGroupItem {
+  private checkConnectionItem(desc: string, run: () => Promise<{ lines: { level: string; text: string }[] }>, name = "Check connection", extra?: (info: HTMLElement) => void): SettingGroupItem {
     return {
       name,
       desc,
       aliases: ["test", "token", "permissions"],
       render: (setting) => {
         const resultEl = setting.infoEl.createDiv({ cls: "blyg-check-result" });
+        extra?.(setting.infoEl);
         const key = (): string => connectionCheckKey(this.plugin.settings, name);
         const paint = (): void => {
           resultEl.empty();

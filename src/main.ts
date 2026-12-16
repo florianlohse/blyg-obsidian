@@ -518,7 +518,7 @@ export default class BlygPlugin extends Plugin {
       inStudioRoute: (file) => routeFor(this.settings.routes, file.path)?.mode === "studio",
       list: () => runStudioHoppers(this.env()),
       current: (file) => vault.frontmatterValue(noteRefOf(file), HOPPERS_KEY),
-      choose: (hoppers, current, unknown) => chooseHoppers(this.app, hoppers, current, unknown),
+      choose: (hoppers, current, unknown) => chooseHoppers(this.app, hoppers, current, unknown, studioAddress(this.settings.studio)?.origin ?? null),
       write: (file, names) => vault.updateFrontmatter(noteRefOf(file), (fm) => { fm[HOPPERS_KEY] = names; }),
       show: (outcome) => this.show(outcome),
       warn: (line) => this.logger().warn(line),

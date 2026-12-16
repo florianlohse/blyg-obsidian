@@ -7,6 +7,7 @@ import type { StudioClient } from "../studio/client";
 import type { StudioFollowed, StudioFollowProposal } from "../studio/subscriptions";
 import { confirmFollow, followedName, followText, hostOf, fetchPending, proposeFollow, renameFollowed, statusLine, unfollow, unfollowQuestion, type Step } from "../app/followFlow";
 import { FollowedList, type FollowedStore } from "../app/followedList";
+import { BLYGGER_DIRECTORY_URL } from "../app/studioLinks";
 import { relativeTime } from "./readerFeed";
 
 export interface SubscriptionsDeps {
@@ -121,6 +122,10 @@ class SubscriptionsModal extends Modal {
         t.inputEl.setAttr("aria-label", "Address of the blyg to follow");
       })
       .addButton((b) => b.setButtonText("Follow").setDisabled(this.busy).onClick(() => void this.propose()));
+    const find = el.createDiv({ cls: "blyg-note blyg-follow-directory" });
+    find.appendText("Looking for blygs to follow? ");
+    find.createEl("a", { text: "See the list on blygger.com", href: BLYGGER_DIRECTORY_URL, attr: { target: "_blank", rel: "noopener" } });
+    find.appendText(". Copy an address from there; nothing is sent to that site from here.");
     this.freshEl = el.createDiv({ cls: "blyg-follow-fresh" });
     this.rowsEl = el.createDiv({ cls: "blyg-follow-rows" });
     this.drawFresh();

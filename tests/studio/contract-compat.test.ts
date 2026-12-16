@@ -21,7 +21,7 @@ const CALLED: Array<[string, string]> = [
   ["get", "/imports/{}/{}"], ["get", "/reading"], ["get", "/reading/imported"], ["put", "/reading/{}/{}/read"], ["delete", "/reading/{}/{}/read"],
   ["get", "/mentions"], ["patch", "/mentions/{}"], ["post", "/subscriptions/poll"], ["post", "/subscriptions/{}/resync"], ["get", "/changes"],
   ["post", "/peek/links"], ["get", "/peek"], ["get", "/subscriptions"], ["post", "/subscriptions"], ["get", "/subscriptions/{}"], ["patch", "/subscriptions/{}"],
-  ["delete", "/subscriptions/{}"], ["get", "/hoppers"], ["get", "/hoppers/{}/memberships"], ["put", "/hoppers/{}/items/{}/{}"], ["delete", "/hoppers/{}/items/{}/{}"],
+  ["delete", "/subscriptions/{}"], ["get", "/hoppers"], ["get", "/hoppers/{}/memberships"], ["put", "/hoppers/{}/items/{}/{}"], ["delete", "/hoppers/{}/items/{}/{}"], ["get", "/update-state"],
 ];
 /** Contract 6.0.0 (Studio 0.67.0) removed exactly this, and said so. */
 const REMOVED_IN_6: Array<[string, string]> = [["get", "/changes"]];

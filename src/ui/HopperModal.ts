@@ -14,6 +14,8 @@ class HopperModal extends Modal {
     /** Names in the note that match no hopper: kept off, and said so. */
     private readonly unknown: string[],
     private readonly resolve: (names: string[] | null) => void,
+    /** The Studio's front page, for "Manage hoppers in Studio" (#276); none: no link. */
+    private readonly studioUrl: string | null = null,
   ) {
     super(app);
     const lower = current.map((n) => n.toLowerCase());
@@ -39,6 +41,11 @@ class HopperModal extends Modal {
     if (this.unknown.length > 0) {
       contentEl.createDiv({ cls: "blyg-note", text: `Not in the Studio, so left out when you save: ${this.unknown.map((n) => `“${n}”`).join(", ")}.` });
     }
+    if (this.studioUrl !== null) {
+      const row = contentEl.createDiv({ cls: "blyg-note blyg-manage-in-studio" });
+      row.createEl("a", { text: "Manage hoppers in Studio", href: this.studioUrl, attr: { target: "_blank", rel: "noopener" } });
+      row.appendText(" (create, rename or delete a hopper there).");
+    }
     contentEl.createDiv({ cls: "blyg-note", text: "Saving changes this note only. Your Studio updates next time you send or publish." });
     new Setting(contentEl)
       .addButton((b) => b.setButtonText("Save to note").setCta().onClick(() => this.finish(this.hoppers.filter((h) => this.on.has(h.id)).map((h) => h.name))))
@@ -61,6 +68,6 @@ class HopperModal extends Modal {
   }
 }
 
-export function chooseHoppers(app: App, hoppers: StudioHopper[], current: string[], unknown: string[]): Promise<string[] | null> {
-  return new Promise((resolve) => new HopperModal(app, hoppers, current, unknown, resolve).open());
+export function chooseHoppers(app: App, hoppers: StudioHopper[], current: string[], unknown: string[], studioUrl: string | null = null): Promise<string[] | null> {
+  return new Promise((resolve) => new HopperModal(app, hoppers, current, unknown, resolve, studioUrl).open());
 }
