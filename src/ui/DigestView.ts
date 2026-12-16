@@ -1,7 +1,7 @@
 // The Daily: today's digest, drawn as a newspaper. Drawing only; what goes where is decided in src/digest.
 // Posts are other people's words: everything is put on the page with createEl({ text }) (textContent), never as HTML, and nothing is written to the vault.
 import { ItemView, type WorkspaceLeaf } from "obsidian";
-import type { Cluster } from "../digest/cluster";
+import { postTime, type Cluster } from "../digest/cluster";
 import type { Outcome, Written } from "../digest/llm";
 import { leadCount, OTHER_NAME, type Section } from "../digest/sections";
 import { buildDaily, type Correction, type DailyModel } from "../digest/daily";
@@ -16,6 +16,8 @@ import { earned, explicitGroups, projectPast } from "../digest/storyRules";
 import { isReplyToMine } from "./readerFeed";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import { earlierParent } from "../digest/earlierContext";
+import { returningStories, type ReturningStory } from "../digest/returning";
+import { applySourceFilter, hiddenSources, setHiddenSources, sourceKey, sourcesOf, type SourceCount } from "../digest/sourceFilter";
 import type { SeenVersion } from "../digest/versionMap";
 import { coverageNote, type Coverage } from "../digest/editionPosts";
 import { inputReadDue, newEditionReadDue } from "../digest/inputRead";
@@ -170,6 +172,10 @@ export class BlygDailyView extends ItemView {
   /** The meta line under the date, and what it says: the edition's count (`idle`), a message after it (`note`), or, while a Refresh runs and after it, the Refresh's own state (`line`; `busy`: a spinner). */
   private idle = "";
   private modelNow: DailyModel | null = null;
+  /** #195: the edition's model before the source filter, its sources, and how many posts the filter took off the page. */
+  private fullModel: DailyModel | null = null;
+  private sourceList: SourceCount[] = [];
+  private filteredOut = 0;
   private line: { text: string; busy: boolean } | null = null;
   /** The sticky bar's menu: folded until the person opens it (kept over redraws). */
   private bar: { open: boolean; editionsOpen?: boolean } = { open: false };
@@ -561,8 +567,14 @@ export class BlygDailyView extends ItemView {
     if (this.host.coverage && this.coverageFresh === null) this.coverage = await this.host.coverage().catch(() => null);
     const aiOn = this.host.ai?.enabled() === true;
     this.windowRule = win.win ?? null;
-    const model = buildDaily(posts, list.mentions, win.since, win.until, win.grouped && !aiOn ? plainGrouped(win.grouped) : win.grouped, win.id, { ...(win.win === WINDOW_BY_CREATED ? { created: true } : {}), ...(aiOn ? { keepText: true } : {}), ...(this.host.menu?.storyRules?.() === "v2" ? { storyRules: "v2" as const } : {}), ...(seen ? { versions: seen } : {}) });
+    const full = buildDaily(posts, list.mentions, win.since, win.until, win.grouped && !aiOn ? plainGrouped(win.grouped) : win.grouped, win.id, { ...(win.win === WINDOW_BY_CREATED ? { created: true } : {}), ...(aiOn ? { keepText: true } : {}), ...(this.host.menu?.storyRules?.() === "v2" ? { storyRules: "v2" as const } : {}), ...(seen ? { versions: seen } : {}) });
+    this.fullModel = full;
+    this.sourceList = sourcesOf(full);
+    const filtered = applySourceFilter(full, hiddenSources(full.edition));
+    const model = filtered.model;
+    this.filteredOut = filtered.hiddenPosts;
     this.readOf.set(model, readFrom);
+    this.readOf.set(full, readFrom);
     this.checking = win.checking === true;
     this.missingInputs = win.missing ?? 0;
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
@@ -678,12 +690,13 @@ export class BlygDailyView extends ItemView {
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
     const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined, this.written.some((w) => w !== null)), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts(), links: () => this.linksPage(), ...(this.canRefreshEdition(model) ? { refreshEdition: () => void this.refreshEdition() } : {}) });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts(), links: () => this.linksPage(), ...(this.viewing === null && this.sourceList.length > 1 ? { sources: () => this.openSources(model) } : {}), ...(this.canRefreshEdition(model) ? { refreshEdition: () => void this.refreshEdition() } : {}) });
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));
     }
     if (this.syncText.length > 0) for (const t of this.syncText) root.createDiv({ cls: "blyg-daily-meta blyg-daily-sync", text: t });
+    this.drawHiddenBanner(root, model, pastRec !== undefined);
     if (pastRec) {
       this.markStatus = null;
       if (this.pastCapped) root.createDiv({ cls: "blyg-daily-meta", text: CAPPED_NOTE });
@@ -702,6 +715,37 @@ export class BlygDailyView extends ItemView {
     this.draw(root, model);
     this.savedSlot = root.createDiv({ cls: "blyg-daily-saved" }); // #477: the Saved list, last on today's page
     void this.paintSaved();
+  }
+
+  /** #195: the Sources sheet. The choice is for this edition and this page only; the model is filtered again from the unfiltered one, so nothing is fetched and the AI is not asked. */
+  private openSources(model: DailyModel | null): void {
+    const full = this.fullModel;
+    if (!full) return;
+    void import("./DigestModals").then(({ DigestSourcesModal }) => new DigestSourcesModal(this.app, this.sourceList, hiddenSources(full.edition), (hidden) => void this.setHidden(model, hidden)).open()); // loaded when asked: the sheet is rarely opened
+  }
+
+  private async setHidden(model: DailyModel | null, hidden: ReadonlySet<string>): Promise<void> {
+    const full = this.fullModel;
+    if (!full) return;
+    setHiddenSources(full.edition, hidden);
+    const f = applySourceFilter(full, hiddenSources(full.edition));
+    this.readOf.set(f.model, this.readOf.get(model ?? full) ?? this.tick());
+    this.filteredOut = f.hiddenPosts;
+    await this.pageOf(f.model);
+    this.render(f.model);
+  }
+
+  /** "2 sources hidden · Show all", under the masthead, whenever a filter is on (#195). */
+  private drawHiddenBanner(root: HTMLElement, model: DailyModel | null, past: boolean): void {
+    const full = this.fullModel;
+    if (!full || past || !model) return;
+    const hidden = hiddenSources(full.edition);
+    const n = this.sourceList.filter((s) => hidden.has(s.key)).length;
+    if (n === 0) return;
+    const bar = root.createDiv({ cls: "blyg-daily-meta blyg-daily-hidden" });
+    bar.createSpan({ text: `${plural(n, "source", "sources")} hidden${this.filteredOut > 0 ? `, ${plural(this.filteredOut, "post", "posts")} off this page` : ""} · ` });
+    const all = bar.createEl("button", { cls: "blyg-daily-link", text: "Show all" });
+    all.addEventListener("click", () => void this.setHidden(model, new Set()));
   }
 
   private draw(root: HTMLElement, m: DailyModel): void {
@@ -924,7 +968,7 @@ export class BlygDailyView extends ItemView {
     const m = this.modelNow;
     const parent = m && this.viewing === null ? earlierParent(p, this.merged, m.since, this.windowRule === WINDOW_BY_CREATED) : null;
     if (parent === null) return;
-    const line = main.createEl("button", { cls: "blyg-daily-earlier blyg-reader-quiet", text: `Earlier, from ${parent.authorName ?? parent.subscriptionTitle}: ${previewOf(parent, 90) || "(no text)"}`, attr: { title: "Open the post this answers (it is from before this edition)" } });
+    const line = main.createEl("button", { cls: "blyg-daily-earlier blyg-reader-quiet", text: `In reply to ${parent.authorName ?? parent.subscriptionTitle}: ${previewOf(parent, 90) || "(no text)"}`, attr: { title: "Open the post this answers (it is from before this edition)" } });
     line.addEventListener("click", (e) => (e?.stopPropagation?.(), this.openEntry(parent)));
   }
 
@@ -942,7 +986,15 @@ export class BlygDailyView extends ItemView {
     const shelf = host.shelf;
     // The shelf is read once per opening of the Daily (the first menu that needs it); Save and Remove are one write each, said in the line under the masthead.
     const shelfMenu = shelf?.on() ? { shelf: { state: () => (shelf.ready() || shelf.lost?.() === true || shelf.settling?.() === true ? { saved: shelf.has(p), full: shelf.full() } : null), toggle: () => (this.saving++, this.paintStatus(), void shelf.toggle(p).catch((): ShelfResult => ({ ok: false, message: "Could not save, no connection. Tap Save to try again." })).finally(() => this.saving--).then((r) => (this.say(r.ok ? (r.saved ? "Saved for later." : "Removed from saved.") : r.message), this.savedPainters.forEach((f) => f()), void this.paintSaved()))) } } : {};
-    quickPost(el, () => p, { open: () => this.openEntry(p), ...(host.replyTo ? { reply: () => void host.replyTo?.(p) } : {}), ...(q ? { mark: (read: boolean) => void (read ? q.enqueue([p]) : q.enqueueUnread([p])) } : {}), ...shelfMenu }, this.contentEl);
+    quickPost(el, () => p, { open: () => this.openEntry(p), ...(host.replyTo ? { reply: () => void host.replyTo?.(p) } : {}), ...(q ? { mark: (read: boolean) => void (read ? q.enqueue([p]) : q.enqueueUnread([p])) } : {}), ...shelfMenu, ...this.hideEntry(p) }, this.contentEl);
+  }
+
+  /** #195: "Hide posts from <source> today" in a post's menu: today's page only, and only while there is more than one source to show. */
+  private hideEntry(p: ReadingPost): { hideSource?: { name: string; hide(): void } } {
+    const full = this.fullModel;
+    const key = sourceKey(p);
+    if (!full || this.viewing !== null || key === "" || this.sourceList.length < 2) return {};
+    return { hideSource: { name: p.subscriptionTitle || p.origin || "this source", hide: () => void this.setHidden(this.modelNow, new Set([...hiddenSources(full.edition), key])) } };
   }
 
   /** The "read" look of a post's row and its read symbol (a circle to mark read, a check to mark unread again), now and after every change of a mark. `slot` holds the symbol. (A story's own mark is digestStory.ts.) */
@@ -1008,12 +1060,14 @@ export class BlygDailyView extends ItemView {
     const held = new Set(recorded.flatMap((x) => x.posts ?? []));
     const sections = mergeCatchAll(recorded, m.mixed.filter((q) => !held.has(q.remoteId)).map((q) => q.remoteId));
     const drawn: Drawn[] = drawnSections(sections, shown, byId, (i) => i < lead);
+    const updates = this.takeUpdates(m, drawn, shown); // #404: replies to an older story come back as "Update" rows in that story's section
     // Where each post is drawn, for the reader's "In the digest" chip: the lead block is "Top stories" (its stories are not drawn again in their sections).
     const where = new Map<string, string>();
     for (let i = 0; i < lead; i++) for (const q of shown[i]?.posts ?? []) where.set(q.remoteId, TOP_STORIES);
     for (const d of drawn) {
       for (const i of d.stories) for (const q of shown[i]?.posts ?? []) where.set(q.remoteId, sectionLabel(d.name));
       for (const q of d.singles) where.set(q.remoteId, sectionLabel(d.name));
+      for (const u of updates.get(d) ?? []) for (const q of u.replies) where.set(q.remoteId, sectionLabel(d.name));
     }
     publishPlacement(m.edition, where);
     // The lead block, then the sections; the page order is the rule in digest/order.ts. The contents (draw()) are made from the headings as they are drawn.
@@ -1024,12 +1078,14 @@ export class BlygDailyView extends ItemView {
       if (c) this.drawCluster(front, c, this.written[i] ?? null);
     }
     for (const sec of drawn) {
-      const box = this.section(root, sectionLabel(sec.name), sec.stories.reduce((k, i) => k + (shown[i]?.posts.length ?? 0), 0) + sec.singles.length, sec.about, [...sec.stories.flatMap((i) => shown[i]?.posts ?? []), ...sec.singles]);
+      const back = (updates.get(sec) ?? []).flatMap((u) => u.replies);
+      const box = this.section(root, sectionLabel(sec.name), sec.stories.reduce((k, i) => k + (shown[i]?.posts.length ?? 0), 0) + sec.singles.length + back.length, sec.about, [...sec.stories.flatMap((i) => shown[i]?.posts ?? []), ...back, ...sec.singles]);
       box.addClass("blyg-sections-section");
       for (const i of sec.stories) {
         const c = shown[i];
         if (c) this.drawCluster(box, c, this.written[i] ?? null);
       }
+      for (const u of updates.get(sec) ?? []) this.drawUpdate(box, u);
       const lines = sections.find((x) => x.name === sec.name)?.lines ?? {};
       // Stories first (above), then the groups, then the single posts: the same order in every section (#363). Each tier keeps its own order (a group stands where its first member stood).
       const grouped = new Set<string>();
@@ -1051,6 +1107,57 @@ export class BlygDailyView extends ItemView {
     if (made.length > 0) tail.createDiv({ cls: "blyg-daily-meta blyg-story-credit", text: `Written by ${made[0]?.model ?? ""} from ${plural(made.reduce((k, w) => k + w.posts, 0), "post", "posts")}.` });
     this.drawRest(tail, m);
     this.drawChanges(root, m);
+  }
+
+  /**
+   * #404: find the single posts that reply to a story of an earlier edition and take them out of their sections' single posts, to be drawn as that story's "Update" row in the story's
+   * original section (made again, last, when today's page has no section of that name). Replies inside a same-author group stay in it. Nothing when the reader holds no history.
+   */
+  private takeUpdates(m: DailyModel, drawn: Drawn[], shown: readonly Cluster[]): Map<Drawn, ReturningStory[]> {
+    const out = new Map<Drawn, ReturningStory[]>();
+    if (m.edition == null || this.past.length === 0) return out;
+    const grouped = new Set(drawn.flatMap((d) => d.groups.flatMap((g) => g.posts.map((q) => q.remoteId))));
+    const cands = drawn.flatMap((d) => d.singles).filter((q) => !grouped.has(q.remoteId));
+    const inEdition = new Set([...shown.flatMap((c) => c.posts.map((q) => q.remoteId)), ...m.mixed.map((q) => q.remoteId)]);
+    for (const r of returningStories(cands, this.past, m.edition, inEdition)) {
+      const name = r.section;
+      if (name === null) continue; // the plain front page: no section to stand in
+      let into = drawn.find((d) => sectionLabel(d.name) === sectionLabel(name));
+      if (!into) {
+        into = { name, stories: [], singles: [], groups: [], newest: 0 };
+        drawn.push(into);
+      }
+      const gone = new Set(r.replies.map((q) => q.remoteId));
+      for (const d of drawn) d.singles = d.singles.filter((q) => !gone.has(q.remoteId));
+      into.newest = Math.max(into.newest, ...r.replies.map((q) => postTime(q)));
+      out.set(into, [...(out.get(into) ?? []), r]);
+    }
+    return out;
+  }
+
+  /** #404: the "Update" row: the saved headline of the older story, smaller than a new story's, a small "Update" tag and a line saying where it is from. Folded until tapped; unfolded: the saved summary line (the old description) and the new replies. No new text. */
+  private drawUpdate(into: HTMLElement, r: ReturningStory): void {
+    const card = into.createDiv({ cls: "blyg-daily-update" });
+    for (const p of r.replies) this.seen(p); // folded or not, the replies are on the page in this order
+    const head = card.createEl("button", { cls: "blyg-daily-link blyg-daily-update-headline", text: r.headline });
+    head.createSpan({ cls: "blyg-story-updated blyg-story-newtag", text: "Update" });
+    const unread = r.replies.filter((p) => this.added.has(p.remoteId)).length;
+    card.createDiv({ cls: "blyg-daily-meta", text: [`Earlier story, ${editionLabel(r.edition)}`, plural(r.replies.length, "new reply", "new replies"), unread > 0 ? `${unread} new` : ""].filter(Boolean).join(" · ") });
+    const list = card.createDiv({ cls: "blyg-daily-members" });
+    const key = scrollKey(this.viewing ?? this.edition);
+    const id = `update:${r.sid}`;
+    let open = storyUnfolded(key, id);
+    const paint = (): void => {
+      list.empty();
+      head.setAttr("aria-expanded", String(open));
+      if (!open) return;
+      if (r.summary) list.createDiv({ cls: "blyg-daily-meta blyg-daily-update-old", text: r.summary });
+      for (const p of r.replies) this.drawMember(list, p, this.added.has(p.remoteId));
+    };
+    paint();
+    const flip = (): void => ((open = !open), setStoryUnfolded(key, id, open), paint());
+    head.addEventListener("click", flip);
+    card.addEventListener("click", (e) => (e?.target === card ? flip() : undefined));
   }
 
   /** What is not on the front page, told as it is, with one collapsed list; then the grouping rules in plain words. */
@@ -1097,6 +1204,12 @@ export class BlygDailyView extends ItemView {
     (this.sectionEls.get(name) ?? this.sectionEls.get(sectionLabel(name)))?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }
 
+  /** #195: posts of hidden sources that stay inside a story with other sources (the story's text was written from all of them). */
+  private hiddenIn(c: Cluster): number {
+    const h = this.fullModel ? hiddenSources(this.fullModel.edition) : null;
+    return h && h.size > 0 ? c.posts.filter((p) => h.has(sourceKey(p))).length : 0;
+  }
+
   private drawCluster(into: HTMLElement, c: Cluster, ai: Written | null): void {
     const card = into.createDiv({ cls: "blyg-daily-cluster blyg-story" });
     const blygs = new Set(c.posts.map((p) => p.subscriptionTitle || p.origin || "")).size;
@@ -1110,7 +1223,7 @@ export class BlygDailyView extends ItemView {
     const names = c.posts.map(authorOf);
     const meta = card.createDiv({
       cls: "blyg-daily-meta",
-      text: [`${plural(c.posts.length, "post", "posts")} in ${plural(blygs, "blyg", "blygs")}`, authorsLine(c.posts), ai ? "" : keywordsOf(c.terms, names).join(" · ")].filter(Boolean).join(" · "),
+      text: [`${plural(c.posts.length, "post", "posts")} in ${plural(blygs, "blyg", "blygs")}`, authorsLine(c.posts), ai ? "" : keywordsOf(c.terms, names).join(" · ")].filter(Boolean).join(" · ") + (this.hiddenIn(c) > 0 ? ` · +${this.hiddenIn(c)} hidden` : ""),
     });
     // A story with saved text measures "new" against the text (the record's `fresh`); one without it, against what this page's Refresh added. The row highlight keeps both.
     const added = c.posts.map((p) => p.remoteId).filter((id) => this.added.has(id));

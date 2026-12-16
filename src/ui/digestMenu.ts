@@ -36,12 +36,16 @@ export const money = (n: number): string => `$${n.toFixed(2)}`;
 const BILLING = "Digest billing this month";
 
 /** The rows, in `panel`. `fold`: close the menu (a row that opens something); `repaint`: draw the rows again. */
-export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; page?: () => PageFacts; links?: () => LinksPage | null; refreshEdition?: () => void }): void {
+export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; page?: () => PageFacts; links?: () => LinksPage | null; refreshEdition?: () => void; sources?: () => void }): void {
   drawMenuRow(panel, { label: "Digest time", value: m.time(), opens: true, cls: "blyg-menu-time", title: "When a new edition of the Daily starts", run: () => m.pickTime(o.repaint) });
   if (o.refreshEdition) {
     // #242: today's edition again, never a second one: fetch what is new, then sort it again. The page offers it only for today's edition with the AI layer on; the write asks first (estimate, Send).
     const again = o.refreshEdition;
     drawMenuRow(panel, { label: "Refresh and re-sort this edition", opens: true, cls: "blyg-menu-refresh-edition", title: "Fetch new posts, then sort today's edition into sections again. Same edition, no second one. The AI write shows its estimate first and waits for Send", run: () => (o.fold(), again()) });
+  }
+  if (o.sources) {
+    const open = o.sources;
+    drawMenuRow(panel, { label: "Sources", opens: true, cls: "blyg-menu-sources", title: "Choose which sources this edition shows. Nobody is unfollowed", run: () => (o.fold(), open()) });
   }
   if (m.showSent) {
     const show = m.showSent;

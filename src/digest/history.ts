@@ -21,6 +21,8 @@ export interface PastStory {
   summary: string;
   /** Post ids (remote ids). */
   posts: string[];
+  /** The story's identity (#404): its edition record's story id, which comes from the story's oldest post, so the same story keeps it from one edition to the next. Absent in older records. */
+  sid?: string;
   /** When the story's newest post came (ms), for the order of stories within a section; absent in older records. */
   newest?: number;
 }
@@ -70,7 +72,7 @@ export function buildPast(id: number, clusters: readonly Cluster[], o: Pick<Outc
     const w = o.written[i];
     const posts = c.posts.slice(0, MAX_POSTS_PER_STORY);
     for (const p of posts) who[p.remoteId] = authorOf(p).slice(0, MAX_NAME);
-    return { headline: str(w?.headline ?? c.headline, MAX_TEXT), summary: str(w?.summary ?? "", MAX_TEXT), posts: posts.map((p) => p.remoteId), newest: c.newest };
+    return { headline: str(w?.headline ?? c.headline, MAX_TEXT), summary: str(w?.summary ?? "", MAX_TEXT), posts: posts.map((p) => p.remoteId), ...(c.id ? { sid: str(c.id, 24) } : {}), newest: c.newest };
   });
   const kept = singles.slice(0, MAX_SINGLES);
   for (const p of kept) who[p.remoteId] = authorOf(p).slice(0, MAX_NAME);
@@ -92,7 +94,7 @@ export function parseHistory(raw: unknown): HistoryStore {
     if (!o || typeof o.id !== "number" || !Number.isFinite(o.id) || typeof o.at !== "number") continue;
     const stories = (Array.isArray(o.stories) ? (o.stories as unknown[]) : []).slice(0, MAX_STORIES).map((s): PastStory => {
       const x = s as Record<string, unknown> | null;
-      return { headline: str(x?.headline, MAX_TEXT), summary: str(x?.summary, MAX_TEXT), posts: strs(x?.posts, MAX_POSTS_PER_STORY), ...(typeof x?.newest === "number" && Number.isFinite(x.newest) ? { newest: x.newest } : {}) };
+      return { headline: str(x?.headline, MAX_TEXT), summary: str(x?.summary, MAX_TEXT), posts: strs(x?.posts, MAX_POSTS_PER_STORY), ...(str(x?.sid, 24) ? { sid: str(x?.sid, 24) } : {}), ...(typeof x?.newest === "number" && Number.isFinite(x.newest) ? { newest: x.newest } : {}) };
     });
     const sections = Array.isArray(o.sections)
       ? (o.sections as unknown[]).map((s): PastSection => {
