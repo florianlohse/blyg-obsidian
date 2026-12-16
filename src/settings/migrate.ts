@@ -67,6 +67,7 @@ export function migrateSettings(raw: unknown, flavour: "release" | "dev" = "rele
   const dv = isPlain(raw.dev) ? raw.dev : {};
   const mg = isPlain(raw.marginalia) ? raw.marginalia : {};
   const ps = isPlain(raw.passages) ? raw.passages : {};
+  const rel = isPlain(raw.related) ? raw.related : {};
 
   const settings: BlygSettings = {
     schemaVersion: SCHEMA_VERSION,
@@ -121,6 +122,7 @@ export function migrateSettings(raw: unknown, flavour: "release" | "dev" = "rele
     // On unless the person switched it off with a literal false.
     marginalia: { markers: mg.markers !== false, bottom: mg.bottom !== false },
     passages: { folders: typeof ps.folders === "string" ? ps.folders.replace(/\r\n?/g, "\n").trim() : d.passages.folders },
+    related: { folders: typeof rel.folders === "string" ? rel.folders.replace(/\r\n?/g, "\n").trim() : d.related.folders },
     tk: cleanTkSettings(raw.tk),
     features: cleanFeatureFlags(raw.features),
     // Only a literal true lifts the lock: anything else, or a missing key, keeps the dev build on test Studios.

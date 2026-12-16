@@ -1325,10 +1325,14 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
   height: 0.8em;
 }
 
-<<<<<<< HEAD
-=======
 /* #266: Versions of this post (src/ui/PostVersionsModal.ts). New class names only. */
 .blyg-version-row { margin: 0.4em 0; }
 .blyg-version-head { display: block; width: 100%; text-align: left; white-space: normal; height: auto; padding: 0.5em 0.7em; }
 .blyg-version-body { margin: 0.3em 0 0.6em 0.7em; white-space: pre-wrap; overflow-wrap: anywhere; }
->>>>>>> 14b7c0e (Reader: browse the versions of a post and what each changed (hub #266))
+
+/* #250: Related notes (src/ui/RelatedNotesModal.ts). New class names only. */
+.blyg-related-row { display: block; width: 100%; text-align: left; white-space: normal; height: auto; margin: 0.3em 0; padding: 0.5em 0.7em; }
+.blyg-related-row small { display: block; opacity: 0.7; }
+
+/* #245: "Earlier" context under a reply in the Daily (src/ui/DigestView.ts). New class name only. */
+.blyg-daily-earlier { display: block; max-width: 100%; text-align: left; white-space: normal; height: auto; padding: 0.2em 0; opacity: 0.75; font-size: 0.9em; }

@@ -387,6 +387,14 @@ describe("cursor walks", () => {
     expect((await client.importedVersion("s1", "r1", 9)).kind).toBe("not-found");
   });
 
+  it("#268: lists the published versions of an own item with their text, newest first", async () => {
+    const { client, studio } = setup();
+    const item = studio.seed({ content_md: "v2 text", version: 2, status: "public", versions: [{ version: 1, content_md: "v1 text", content_html: "<p>v1 text</p>", content_hash: "h1", published_at: "2026-12-01T10:00:00Z", note: "first" }, { version: 2, content_md: "v2 text", content_html: "<p>v2 text</p>", content_hash: "h2", published_at: "2026-12-02T10:00:00Z", note: null }] });
+    const got = await client.listItemVersions(item.id);
+    expect(got).toEqual({ kind: "ok", value: { complete: true, versions: [{ version: 2, publishedAt: "2026-12-02T10:00:00Z", note: null, contentMd: "v2 text", withdrawn: false }, { version: 1, publishedAt: "2026-12-01T10:00:00Z", note: "first", contentMd: "v1 text", withdrawn: false }] } });
+    expect((await client.listItemVersions("nope")).kind).toBe("not-found");
+  });
+
   it("says when the membership walk was cut off at its page cap, instead of passing a partial list off as the whole (review P6)", async () => {
     const { client, studio } = setup();
     const hopper = studio.addHopper("Big");

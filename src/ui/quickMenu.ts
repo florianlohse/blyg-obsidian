@@ -79,13 +79,15 @@ export interface PostActions {
   link?(): void;
   /** #266: show the versions of this post. Absent: no such entry. */
   versions?(): void;
+  /** #250: find notes in the chosen folders that share words with this post. Absent: no such entry. */
+  related?(): void;
 }
 
 /** A long press or right click on a post's card or row: Open, Reply, Mark read / unread, Save for later. `post` is read when the menu opens, so the label follows the live read state. */
 export function quickPost(el: HTMLElement, post: () => ReadingPost, a: PostActions, scroller?: HTMLElement | null): void {
   attachQuick(el, (x, y) => {
-    const entries = postEntries(post(), { fetched: a.fetched?.() ?? true, canMark: a.mark !== undefined, canReply: a.reply !== undefined, hopper: a.hopper !== undefined, link: a.link !== undefined, versions: a.versions !== undefined, ...((s) => (s ? { shelf: s } : {}))(a.shelf?.state() ?? null) });
-    showQuickMenu(entries, { x, y }, (id) => (id === "open" ? a.open() : id === "reply" ? a.reply?.() : id === "save" || id === "unsave" ? a.shelf?.toggle() : id === "hopper" ? a.hopper?.() : id === "link" ? a.link?.() : id === "versions" ? a.versions?.() : a.mark?.(id === "read")));
+    const entries = postEntries(post(), { fetched: a.fetched?.() ?? true, canMark: a.mark !== undefined, canReply: a.reply !== undefined, hopper: a.hopper !== undefined, link: a.link !== undefined, versions: a.versions !== undefined, related: a.related !== undefined, ...((s) => (s ? { shelf: s } : {}))(a.shelf?.state() ?? null) });
+    showQuickMenu(entries, { x, y }, (id) => (id === "open" ? a.open() : id === "reply" ? a.reply?.() : id === "save" || id === "unsave" ? a.shelf?.toggle() : id === "hopper" ? a.hopper?.() : id === "link" ? a.link?.() : id === "versions" ? a.versions?.() : id === "related" ? a.related?.() : a.mark?.(id === "read")));
   }, scroller);
 }
 

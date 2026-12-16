@@ -5,6 +5,7 @@ import { registerDigest, type DigestDeps } from "../digest/register";
 import { registerShareEntry, type ShareEntryDeps } from "../app/shareEntry";
 import { registerPassages } from "../app/passageEntry";
 import { registerTk } from "../app/tkEntry";
+import { registerRestoreVersion } from "../app/restoreVersionEntry";
 import { registerPassageDraft } from "../app/passageDraftEntry";
 import { registerDevCommands } from "../dev/drawBench";
 import type { ReaderContrast } from "../ui/readerLook";
@@ -27,6 +28,7 @@ export function registerFeatureEntries(plugin: Plugin, features: Features, deps:
     registerPassages(plugin, { settings: deps.share.settings, build: deps.share.build });
     registerPassageDraft(plugin, { settings: deps.share.settings });
   }
+  if (features.enabled("restore-version")) registerRestoreVersion(plugin, { build: deps.share.build });
   if (features.enabled("tk")) {
     const settings = deps.share.settings;
     registerTk(plugin, {

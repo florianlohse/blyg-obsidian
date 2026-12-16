@@ -15,6 +15,7 @@ import { kickerOf } from "../digest/kicker";
 import { earned, explicitGroups, projectPast } from "../digest/storyRules";
 import { isReplyToMine } from "./readerFeed";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
+import { earlierParent } from "../digest/earlierContext";
 import type { SeenVersion } from "../digest/versionMap";
 import { coverageNote, type Coverage } from "../digest/editionPosts";
 import { inputReadDue, newEditionReadDue } from "../digest/inputRead";
@@ -39,7 +40,8 @@ import { isUnread, type InboundMention, type ReadingPost } from "../studio/readi
 import type { PastEdition } from "../digest/history";
 import { CAPPED_NOTE } from "../digest/history";
 import { drawPast, type EditionEntry } from "./DigestPast";
-import { drawDigestMenu, type DigestMenu } from "./digestMenu";
+import { drawDigestMenu, type DigestMenu, type LinksPage } from "./digestMenu";
+import type { NotePost } from "../digest/linksNote";
 import type { PageFacts } from "../digest/report";
 import { listFactsOf, postFactsOf } from "../digest/reportFacts";
 import { drawStoryMark, keepSavedMark, storyReadLook } from "./digestStory";
@@ -383,6 +385,13 @@ export class BlygDailyView extends ItemView {
     this.lastTick = Math.max(Date.now(), this.lastTick + 1);
     return this.lastTick;
   }
+  /** #254: what the page shows as headlines and links, for "Save headlines and links to a note": today's edition only (an earlier one is not drawn from today's data). */
+  private linksPage(): LinksPage | null {
+    const m = this.modelNow;
+    if (m === null || this.viewing !== null) return null;
+    const post = (p: ReadingPost): NotePost => ({ title: previewOf(p, 140), url: p.sourceUrl, blyg: p.own === true ? "You" : p.subscriptionTitle, author: p.authorName });
+    return { day: m.edition ?? m.until, stories: storiesOf(m).map((c, i) => ({ headline: this.written[i]?.headline ?? previewOf(c.posts[0] as ReadingPost, 100), posts: c.posts.map(post) })), singles: m.mixed.map(post) };
+  }
   /** What this page holds and drew, for the report (src/digest/report.ts): counts and ids, the model's headlines, never a post's text. */
   private pageFacts(): PageFacts {
     const m = this.modelNow;
@@ -656,7 +665,7 @@ export class BlygDailyView extends ItemView {
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
     const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined, this.written.some((w) => w !== null)), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts() });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts(), links: () => this.linksPage() });
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));
@@ -889,11 +898,21 @@ export class BlygDailyView extends ItemView {
     const preview = saved !== "" ? saved : previewOf(p) || (isImageOnly(p) ? IMAGE_POST : ""); // a post of pictures only is called what it is
     this.toYou(row, p, main);
     const previewEl = preview ? main.createDiv({ cls: "blyg-daily-preview", text: preview }) : null;
+    this.earlier(main, p);
     keepSavedMark(who, p, this.host.shelf, this.savedPainters);
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
     drawImageMark(previewEl ?? main, this.imageCount(p)); // no thumbnail in a group's list either: a small mark
     this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]);
+  }
+
+  /** #245: a reply to a post from before this edition shows that parent as quiet "Earlier" context. It opens the parent but is not part of the page: not counted, not in the order Next walks. */
+  private earlier(main: HTMLElement, p: ReadingPost): void {
+    const m = this.modelNow;
+    const parent = m && this.viewing === null ? earlierParent(p, this.merged, m.since, this.windowRule === WINDOW_BY_CREATED) : null;
+    if (parent === null) return;
+    const line = main.createEl("button", { cls: "blyg-daily-earlier blyg-reader-quiet", text: `Earlier, from ${parent.authorName ?? parent.subscriptionTitle}: ${previewOf(parent, 90) || "(no text)"}`, attr: { title: "Open the post this answers (it is from before this edition)" } });
+    line.addEventListener("click", (e) => (e?.stopPropagation?.(), this.openEntry(parent)));
   }
 
   /** A post that answers one of the owner's own items looks as it does in the Feed: a green edge and the "reply to you" tag (#423). `tag`: where the tag goes (rows that have a body line). */

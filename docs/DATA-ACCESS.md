@@ -18,6 +18,7 @@ Obsidian has no index from a front-matter value to a note, and no case-insensiti
 | `src/app/shareEntry.ts` `openOwn` | Same, for an address that came from outside | front matter `blyg_id` only | nothing |
 | `src/platform/obsidianVault.ts` `notesWithBlygId` | Which note carries this item id (bringing a Studio's copy in, withdrawal, ids)? | front matter `blyg_id` only | nothing; a note's text goes to the Studio only on your tap on Publish, and only if it is under a route |
 | `src/app/passageEntry.ts` destination notes | Which note do you want to send a selected passage to (the picker)? | you choose; the list shows names and paths | nothing; the passage is written into the note you pick |
+| `src/platform/obsidianNotes.ts` related notes | Which of my notes share words with the post I am reading (the button "Related notes", #250)? | only the folders you list under Settings, Related notes; with none listed nothing is read; a note outside them is never read; at most 1500 notes and the first 20,000 characters of each | nothing; the matching runs on the device and the window shows note names and the matched words |
 
 A note outside every route folder is never published: "a path that matches no route is refused".
 

@@ -490,6 +490,12 @@ export class FakeStudio {
       const item = this.seed({ kind, content_md: typeof body.contentMd === "string" ? body.contentMd : "", ...(body.stubOf != null ? { stub_of: body.stubOf } : {}) });
       return this.json(201, this.view(item, false));
     }
+    const itemVersions = /^\/api\/items\/([^/]+)\/versions$/.exec(path);
+    if (itemVersions && req.method === "GET") {
+      const item = this.items.get(itemVersions[1] ?? "");
+      if (!item) return this.fail(404, "not-found", "item not found");
+      return this.page(url, [...item.versions].reverse().map((x) => ({ kind: item.kind, itemId: item.id, version: x.version, contentMd: x.content_md, contentHtml: x.content_html, contentHash: x.content_hash, publishedAt: x.published_at, note: x.note ?? null, transclusions: [], pinned: false, pinnedAt: null, stubOf: null, stubCite: null, noteGenerated: false, generated: [] })));
+    }
     const impHist = /^\/api\/imports\/([^/]+)\/([^/]+)\/(history|versions\/(\d+))$/.exec(path);
     if (impHist && req.method === "GET") {
       const held = this.imports.find((i) => i.subscription_id === impHist[1] && i.remote_id === impHist[2]);
