@@ -1,3 +1,4 @@
+import { studioUpdateHint } from "../app/studioUpdateHint";
 import { importFolderChoices } from "../studio/import";
 import { DEV_STUDIO_RULE, isDevStudioLock } from "../studio/devLock";
 import {
@@ -222,6 +223,20 @@ export class BlygSettingTab extends PluginSettingTab {
           },
         },
         this.checkConnectionItem("Tests the address, the Studio's version, the token, its permissions and how long it still lasts. Changes nothing.", () => this.plugin.runStudioConnectionCheck(), "Check connection"),
+        {
+          name: "Studio update",
+          desc: "",
+          searchable: false,
+          // Hidden until the Studio itself says that a newer release exists (#277); nothing is shown when it cannot say.
+          render: (setting) => {
+            setting.settingEl.hide();
+            void studioUpdateHint(this.app, this.plugin.settings.studio).then((line) => {
+              if (line === null) return;
+              setting.setName("A newer Studio is available").setDesc(line);
+              setting.settingEl.show();
+            });
+          },
+        },
       ],
     });
 

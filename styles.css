@@ -669,6 +669,11 @@
 /* #414: the quiet line above a reply's body */
 .blyg-reader-inresponse { display: block; background: none; border: 0; box-shadow: none; padding: 0; margin: 0 0 var(--size-4-2); color: var(--text-muted); font-size: var(--font-ui-smaller); text-align: left; cursor: pointer; }
 .blyg-reader-inresponse:hover { color: var(--text-normal); }
+.blyg-reader-changenote { margin: 0 0 var(--size-4-2); color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.blyg-reader-tldr { margin: 0 0 var(--size-4-2); }
+.blyg-reader-tldr-box { margin-top: var(--size-4-1); padding: var(--size-4-2) var(--size-4-3); border-left: 3px solid var(--background-modifier-border); color: var(--text-normal); }
+.blyg-reader-tldr-label { color: var(--text-muted); font-size: var(--font-ui-smaller); margin-bottom: var(--size-4-1); }
+.blyg-follow-directory, .blyg-manage-in-studio { margin: var(--size-4-2) 0; }
 .blyg-reader-bar-main { margin-bottom: var(--size-4-1); padding-bottom: var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); }
 .blyg-reader-bar-main { --blyg-btn-h: 44px; }
 .blyg-reader-bar-main .blyg-reader-btn { font-size: var(--font-ui-medium); }

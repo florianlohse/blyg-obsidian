@@ -26,6 +26,8 @@ import { cachedSections as cachedSectionsOf, clearBodies, normaliseEndpoint } fr
 import { TextModal } from "../ui/TextModal";
 import { emptyStore, parseStore, type LlmDeps, type LlmStore } from "./llm";
 import { History } from "./history";
+import { setTldrProvider } from "./tldrPort";
+import { tldrOf } from "./tldr";
 import { ChangeNotes, type NoteDeps } from "./changeNotes";
 import { autoDue, keyUsable } from "./autoWrite";
 import { createDigestRefresh, type DigestReader } from "../app/readerRefresh";
@@ -174,6 +176,8 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
         now: () => Date.now(),
       }
     : null;
+  // #412: the open post's "TL;DR" in the reader asks here: same settings, consent, tally and trail as the Daily; one post, on a tap, nothing kept.
+  setTldrProvider(llm ? { enabled: () => ai?.settings().useAi === true, summarise: (post) => tldrOf(llm, post) } : null);
   // The settings toggle "Use an AI model" asks here before it turns on; the agreement is recorded for the endpoint's host (a different host asks again at the next run).
   setConsentGate(async () => {
     if (!llm) return false;

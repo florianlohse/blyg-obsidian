@@ -10,6 +10,7 @@ import { contractVerdict, incompatibleMessage, type ContractVerdict } from "./ve
 import { OPERATION, TANGLE_CONTRACT, contractAtLeast, offers } from "./capabilities";
 import { readShelf, readShelvedRow, SHELF_OPERATIONS, type Shelf, type ShelfEntry, type ShelfPutResult } from "./shelf";
 import { readFollowed, readProposal, type StudioFollowAnswer, type StudioFollowed } from "./subscriptions";
+import type { StudioUpdateState } from "./updateState";
 import { readQuoteFreshness, type QuoteFreshnessReport } from "./quoteFreshness";
 import { readInboundMention, readOwnReadingEntry, readReadingPost, type InboundMention, type ReadingPost } from "./reading";
 
@@ -136,6 +137,8 @@ export interface StudioClient {
   /** S15: the Studio's change counters (`GET /changes`, `owner:read`): cheap, to see whether the reading list moved without walking it. */
   /** `GET /changes`. `ok` with null: this Studio does not list that operation (contract 6 removed it), so nothing was asked. */
   changes(): Promise<StudioResult<{ epoch: string; domains: Record<string, number> } | null>>;
+  /** `GET /update-state`: the newest Studio release the Studio itself has seen. Null value: this Studio does not offer it (nothing is shown then). */
+  updateState(): Promise<StudioResult<StudioUpdateState | null>>;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -563,6 +566,15 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { epoch: j.epoch, domains } } as const;
     },
 
+    updateState: async (): Promise<StudioResult<StudioUpdateState | null>> => {
+      if (!offers(gateCache.get(), OPERATION.updateState)) return { kind: "ok", value: null } as const;
+      const res = await http.send(token, { area: "api", path: "/update-state" });
+      if (res.status === 404) return { kind: "ok", value: null } as const;
+      if (res.status !== 200) return failure(res);
+      if (!isRecord(res.json)) return unreadable(res);
+      return { kind: "ok", value: { latestSeen: str(res.json.updateLatestSeen), checkedAt: str(res.json.updateCheckedAt) } } as const;
+    },
+
     listItems: async (): Promise<StudioResult<{ items: StudioListedItem[]; complete: boolean; unreadable: number }>> => {
       const walked = await walk("/items", {}, ITEM_PAGE, ITEM_PAGES, readListedItem);
       if (walked.kind !== "ok") return walked;
@@ -700,6 +712,7 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     resyncSubscription: guard(inner.resyncSubscription),
     listOwnReading: guard(inner.listOwnReading),
     changes: guard(inner.changes),
+    updateState: guard(inner.updateState),
     getShelf: guard(inner.getShelf),
     putShelf: async (entries: ShelfEntry[], expectedRevision: number): Promise<ShelfPutResult> => (await refusal()) ?? inner.putShelf(entries, expectedRevision),
     listShelved: guard(inner.listShelved),

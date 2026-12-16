@@ -6,6 +6,8 @@ import type { ContractVerdict } from "./version";
 export const OPERATION = {
   /** `GET /changes`, the change counters: contract 5 has it, contract 6.0.0 removed it (Studio 0.67.0). */
   changes: "getChanges",
+  /** `GET /update-state`: the newest Studio release the Studio has seen (#277). */
+  updateState: "getUpdateState",
 } as const;
 
 /**

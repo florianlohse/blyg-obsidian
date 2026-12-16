@@ -6,7 +6,7 @@
 // body that scrolls by itself. Read state changes at once, in place, and is put back if the Studio refuses.
 import { drawChosenNames } from "./chosenNames";
 import { styleButton, type ButtonOpts } from "./readerButton";
-import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu"; import { drawDismissed, type DismissedHost } from "./readerDismissed"; import { drawInResponseTo } from "./readerInResponse";
+import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu"; import { drawDismissed, type DismissedHost } from "./readerDismissed"; import { drawInResponseTo } from "./readerInResponse"; import { drawChangeNote } from "./readerChangeNote"; import { drawTldr } from "./readerTldr";
 import { ItemView, sanitizeHTMLToDom, setIcon, type WorkspaceLeaf } from "obsidian";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import { quickPost } from "./quickMenu";
@@ -1161,7 +1161,7 @@ export class BlygReaderView extends ItemView {
   /** The post as text: images and markup decided before the sanitiser builds an element (see defang.ts). */
   private drawText(into: HTMLElement, p: ReadingPost): void {
     const guard = renderForeign(p.contentHtml, { trustedOrigin: this.data?.studioOrigin ?? null, mode: this.host.imageMode(), baseUrl: p.sourceUrl ?? p.origin }, sanitizeHTMLToDom);
-    drawInResponseTo(into, p, this.data?.posts ?? [], (q) => this.openPost(q), (url) => this.host.openWeb(url)); if (guard.blocked > 0) this.button(into, `Load images (${guard.blocked})`, () => guard.loadAll(), { cls: "blyg-reader-loadall" });
+    drawInResponseTo(into, p, this.data?.posts ?? [], (q) => this.openPost(q), (url) => this.host.openWeb(url)); drawChangeNote(into, p, this.host.postVersions(), () => { const api = this.host.postVersions(); if (api) openPostVersions(this.app, api, this.live(p)); }, isFetched(this.notFetched.has(keyOf(p)), this.inFeed(p))); drawTldr(into, p, () => this.shown !== null && keyOf(this.shown) === keyOf(p)); if (guard.blocked > 0) this.button(into, `Load images (${guard.blocked})`, () => guard.loadAll(), { cls: "blyg-reader-loadall" });
     const body = into.createDiv({ cls: "blyg-reader-body" });
     body.appendChild(guard.fragment); this.nameQuoteSources(body, p);
     routeOwnLinks(body, (id) => this.host.openOwnItem(id), (url) => this.host.openWeb(url)); // a link to one of my own items opens its note, not the web viewer
