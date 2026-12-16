@@ -6,6 +6,7 @@ import { isUnfollowedPost, unfollowedReplyTitle } from "./readerFollow";
 import { SHELF_MAX } from "../studio/shelf";
 import { hopperable } from "../app/postHoppers";
 import { linkable } from "../app/readerLink";
+import { hasVersions } from "../app/postVersions";
 
 /** How long a finger must stay down, and how far it may drift (in pixels) before the press is a scroll, not a press. */
 export const LONG_PRESS_MS = 450;
@@ -57,7 +58,7 @@ export class LongPress {
   }
 }
 
-export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link";
+export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions";
 export interface QuickEntry {
   id: QuickId;
   title: string;
@@ -81,6 +82,8 @@ export interface PostOpts {
   hopper?: boolean;
   /** #270: this surface can start a new post that links to the post: the menu holds "Link in a new post". */
   link?: boolean;
+  /** #266: this surface can show the versions of the post: the menu holds "Versions…" for a post that has an earlier one. */
+  versions?: boolean;
 }
 
 /** The menu of one post (a feed card, a post row of the digest). Reply follows the open post's own Reply button: disabled for a withdrawn or own post, plain (no quote) for a blyg you do not follow. */
@@ -102,6 +105,7 @@ export function postEntries(p: ReadingPost, o: PostOpts = {}): QuickEntry[] {
   }
   if (o.hopper === true && hopperable(p, fetched)) out.push({ id: "hopper", title: "Add to hopper…", icon: "folder-plus" });
   if (o.link === true && linkable(p) && fetched) out.push({ id: "link", title: "Link in a new post", icon: "link" });
+  if (o.versions === true && hasVersions(p) && fetched) out.push({ id: "versions", title: "Versions…", icon: "history" });
   return out;
 }
 

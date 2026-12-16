@@ -64,6 +64,8 @@ export interface Imported {
   version: number;
   content_md: string;
   origin: string;
+  /** The earlier versions the history route lists (version, text, note); the current one is `version` / `content_md`. */
+  history?: Array<{ version: number; content_md: string; note?: string | null }>;
 }
 
 export interface Seen {
@@ -487,6 +489,15 @@ export class FakeStudio {
       if (body.stubOf != null && !this.stubShape(body.stubOf)) return this.fail(400, "invalid-input", "stubOf: Invalid");
       const item = this.seed({ kind, content_md: typeof body.contentMd === "string" ? body.contentMd : "", ...(body.stubOf != null ? { stub_of: body.stubOf } : {}) });
       return this.json(201, this.view(item, false));
+    }
+    const impHist = /^\/api\/imports\/([^/]+)\/([^/]+)\/(history|versions\/(\d+))$/.exec(path);
+    if (impHist && req.method === "GET") {
+      const held = this.imports.find((i) => i.subscription_id === impHist[1] && i.remote_id === impHist[2]);
+      if (!held) return this.fail(404, "not-found", "import not found");
+      const all = [...(held.history ?? []), { version: held.version, content_md: held.content_md, note: null }];
+      if (impHist[3] === "history") return this.json(200, { current: held.version, withdrawn: held.state === "tombstone", changelog: all.map((v) => ({ version: v.version, at: this.now, note: v.note ?? null, pinned: false, generated: false })) });
+      const v = all.find((x) => x.version === Number(impHist[4]));
+      return v ? this.json(200, { version: v.version, contentMd: v.content_md, note: v.note ?? null, pinned: false }) : this.fail(404, "not-found", "version not found");
     }
     if (path === "/api/peek/links" && req.method === "POST") {
       const urls = Array.isArray(body.urls) ? (body.urls as string[]) : [];

@@ -12,7 +12,7 @@ import { isUnread, type InboundMention, type ReadingPost } from "../studio/readi
 import { quickPost } from "./quickMenu";
 import { renderForeign, type ImageMode } from "./defang"; import { excerptOf, ownReplyExcerptOf, replyExcerptOf } from "./readerExcerpt";
 export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
-import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { shownMarker } from "./readerMarkShown"; import { openPostSearch } from "./readerSearchModal"; import type { PostSearchHost } from "../app/readerSearchLookup"; import type { PostHopperHost } from "../app/postHoppers"; import type { ReaderLinkHost } from "../app/readerLink"; import { drawHopperButton, drawLinkButton, openPostHoppers } from "./PostHopperModal"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
+import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { shownMarker } from "./readerMarkShown"; import { openPostSearch } from "./readerSearchModal"; import type { PostSearchHost } from "../app/readerSearchLookup"; import type { PostHopperHost } from "../app/postHoppers"; import type { ReaderLinkHost } from "../app/readerLink"; import type { PostVersionsHost } from "../app/postVersions"; import { drawVersionsButton, openPostVersions } from "./PostVersionsModal"; import { drawHopperButton, drawLinkButton, openPostHoppers } from "./PostHopperModal"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
 import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras"; import { ReplyDock } from "./replyDock"; import { replyOffReason, replyTitleOf, syncReplyUi } from "./readerReplyUi";
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
@@ -66,7 +66,7 @@ export interface ChangeMarks {
   subscriptions: number;
 }
 
-export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost, PostSearchHost, PostHopperHost, ReaderLinkHost {
+export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost, PostSearchHost, PostHopperHost, ReaderLinkHost, PostVersionsHost {
   /** The plugin's own version, shown at the foot of the feed so you can tell which build a device runs. */
   version: string; mentionsSeen?: SeenStore; skipRead?: SkipStore; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
   /** Load the stream and the mentions, or say in words why not. */
@@ -992,7 +992,7 @@ export class BlygReaderView extends ItemView {
         this.cardEls.set(keyOf(p), card);
         this.fillCard(card, p);
         card.addEventListener("click", () => (activeWindow.getSelection()?.toString() ?? "") === "" && this.openPost(p)); // a press that selected some text is a selection, not a tap
-        quickPost(card, () => this.live(p), { open: () => this.openPost(p), link: () => void this.host.linkPost(this.live(p)), hopper: () => { const api = this.host.postHoppers(); if (api) openPostHoppers(this.app, api, this.live(p)); }, reply: () => void this.host.replyTo(p), mark: (read) => void this.setRead(p, read), fetched: () => isFetched(this.notFetched.has(keyOf(p)), this.inFeed(p)), shelf: this.shelfUi.actions(p) }, this.scrollEl);
+        quickPost(card, () => this.live(p), { open: () => this.openPost(p), versions: () => { const api = this.host.postVersions(); if (api) openPostVersions(this.app, api, this.live(p)); }, link: () => void this.host.linkPost(this.live(p)), hopper: () => { const api = this.host.postHoppers(); if (api) openPostHoppers(this.app, api, this.live(p)); }, reply: () => void this.host.replyTo(p), mark: (read) => void this.setRead(p, read), fetched: () => isFetched(this.notFetched.has(keyOf(p)), this.inFeed(p)), shelf: this.shelfUi.actions(p) }, this.scrollEl);
         return card;
       },
       dropped: (key) => this.cardEls.delete(key),

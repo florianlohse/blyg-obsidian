@@ -14,6 +14,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- **Versions** of a post you follow: press and hold a post that has been edited (or tap the history button in the open post) to see every version with its date and change note, and, for each, the words it added and took out.
 - **Link in a new post**: press and hold a post in the Feed, or tap the link button in an open post, to start a new fragment whose first line is a link to that post. It is a normal draft note; edit or delete it as you like.
 - You can put a post of a blyg you follow into one of your hoppers: press and hold the post in the Feed and choose **Add to hopper…**, or tap the folder button in an open post. Switches show the hoppers that already hold it and change the Studio at once.
 - A plain link to one of your items is now said as "linked to you" in Mentions, instead of the vague "mentioned you", so it is told apart from a reply, a quote, a fork and a citation.

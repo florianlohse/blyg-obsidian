@@ -66,7 +66,15 @@ export interface StudioClient {
   /** One item of any blyg, read from its own site without subscribing. Needs `owner:read`. */
   peekItem(origin: string, id: string): Promise<StudioResult<StudioPeek>>;
   /** The change notes of an imported item: `GET /api/imports/{sub}/{id}/history` (read only, `owner:read`), one `{version, note}` per changelog entry that has a note. */
+  /** #266: the versions of an imported item with their dates and change notes (`GET /api/imports/{sub}/{id}/history`, `owner:read`), newest first. */
+  importedHistory(subscriptionId: string, id: string): Promise<StudioResult<{ current: number; withdrawn: boolean; entries: Array<{ version: number; at: string; note: string | null; generated: boolean }> }>>;
+  /** #266: the Markdown of one earlier version of an imported item (`GET /api/imports/{sub}/{id}/versions/{v}`, `owner:read`). */
+  importedVersion(subscriptionId: string, id: string, version: number): Promise<StudioResult<{ version: number; contentMd: string; note: string | null }>>;
   importedNotes(subscriptionId: string, id: string): Promise<StudioResult<{ notes: Array<{ version: number; note: string }> }>>;
+  /** #266: the versions of an imported item with their dates and change notes (`GET /api/imports/{sub}/{id}/history`, `owner:read`). */
+  importedHistory(subscriptionId: string, id: string): Promise<StudioResult<{ current: number; withdrawn: boolean; entries: Array<{ version: number; at: string; note: string | null; generated: boolean }> }>>;
+  /** #266: the Markdown of one version of an imported item (`GET /api/imports/{sub}/{id}/versions/{v}`, `owner:read`). */
+  importedVersion(subscriptionId: string, id: string, version: number): Promise<StudioResult<{ version: number; contentMd: string; note: string | null }>>;
   /** A subscription (whose blyg it is, and its title). Needs `owner:read`. */
   getSubscription(id: string): Promise<StudioResult<StudioSubscription>>;
   /** Every blyg the Studio follows (`GET /subscriptions`, `owner:read`); `complete` is false when the walk stopped at its page cap with more to read. */
@@ -405,6 +413,23 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { notes } };
     },
 
+    importedHistory: async (subscriptionId: string, id: string) => {
+      const res = await http.send(token, { area: "api", path: `/imports/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(id)}/history` });
+      if (res.status !== 200) return failure(res);
+      const j = res.json;
+      if (!isRecord(j) || typeof j.current !== "number" || !Array.isArray(j.changelog)) return unreadable(res);
+      const entries = (j.changelog as unknown[]).flatMap((e) => (isRecord(e) && typeof e.version === "number" && typeof e.at === "string" ? [{ version: e.version, at: e.at, note: typeof e.note === "string" && e.note.trim() !== "" ? e.note.trim() : null, generated: e.generated === true }] : []));
+      return { kind: "ok", value: { current: j.current, withdrawn: j.withdrawn === true, entries: entries.sort((a, b) => b.version - a.version) } } as const;
+    },
+
+    importedVersion: async (subscriptionId: string, id: string, version: number) => {
+      const res = await http.send(token, { area: "api", path: `/imports/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(id)}/versions/${version}` });
+      if (res.status !== 200) return failure(res);
+      const j = res.json;
+      if (!isRecord(j) || typeof j.version !== "number" || typeof j.contentMd !== "string") return unreadable(res);
+      return { kind: "ok", value: { version: j.version, contentMd: j.contentMd, note: typeof j.note === "string" && j.note.trim() !== "" ? j.note.trim() : null } } as const;
+    },
+
     countMentions: async (itemId: string): Promise<StudioResult<{ count: number; complete: boolean }>> => {
       const walked = await walk("/mentions", { direction: "inbound", targetItemId: itemId }, MENTION_PAGE, MENTION_PAGES, (row) => (isRecord(row) ? row : null));
       if (walked.kind !== "ok") return walked;
@@ -665,6 +690,8 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     classifyLinks: guard(inner.classifyLinks),
     peekItem: guard(inner.peekItem),
     importedNotes: guard(inner.importedNotes),
+    importedHistory: guard(inner.importedHistory),
+    importedVersion: guard(inner.importedVersion),
     getSubscription: guard(inner.getSubscription),
     listSubscriptions: guard(inner.listSubscriptions),
     createSubscription: guard(inner.createSubscription),
