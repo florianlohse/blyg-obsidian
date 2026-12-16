@@ -7,6 +7,7 @@ import { excerptOf } from "../ui/readerExcerpt";
 import { postFromPeek, postOfMention } from "../ui/readerMentions";
 import { ownPostOfItem } from "../ui/readerOwnPost";
 import type { ReaderStudio } from "./readerService";
+import { createPostSearch } from "./readerSearchLookup";
 
 export interface ReaderLookupDeps {
   /** A fresh Studio client for the settings as they are now, or why there is none. */
@@ -16,7 +17,7 @@ export interface ReaderLookupDeps {
   openWeb: (url: string) => void;
 }
 
-export type ReaderLookups = Pick<ReaderHost, "isImported" | "resyncBlyg" | "mentionPost" | "myItems" | "openQuotedItem" | "ownPost" | "ownExcerpt">;
+export type ReaderLookups = Pick<ReaderHost, "searchPosts" | "postOfHit" | "isImported" | "resyncBlyg" | "mentionPost" | "myItems" | "openQuotedItem" | "ownPost" | "ownExcerpt">;
 
 const PLAIN = (md: string): string => `<p>${md.replace(/[<>&]/g, " ")}</p>`;
 
@@ -24,6 +25,7 @@ export function createReaderLookups(deps: ReaderLookupDeps): ReaderLookups {
   /** The owner's items, kept for the session: only Refresh reads them again. */
   let mine: { at: number; items: StudioListedItem[] } | null = null;
   return {
+    ...createPostSearch(deps),
     isImported: async (post: ReadingPost) => {
       if (post.subscriptionId === "") return false;
       const built = deps.build();
