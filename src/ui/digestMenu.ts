@@ -2,6 +2,14 @@
 // Advanced reader settings open something (Write automatically and the rest live in the plugin's settings); "Digest billing this month" only tells. Drawing only; what each row does is handed in. Text only.
 import type { PageFacts } from "../digest/report";
 import { drawMenuRow, fillMenuRow } from "./menuRow";
+import type { NotePost, NoteStory } from "../digest/linksNote";
+
+/** What the page shows that can be saved as links: the edition's day, its stories with their headlines, and the single posts. */
+export interface LinksPage {
+  day: number;
+  stories: NoteStory[];
+  singles: NotePost[];
+}
 
 export interface DigestMenu {
   /** The edition start time, "HH:MM". */
@@ -14,6 +22,8 @@ export interface DigestMenu {
   showSent?: () => void;
   /** Absent: no "Copy a report" row. Given what the page holds; the host adds what only it knows and shows the text to copy. */
   report?: (page: PageFacts) => void;
+  /** #254: Absent: no "Save headlines and links to a note" row. Given what the page shows (today's edition only); the host makes the note. */
+  saveLinks?: (page: LinksPage) => void;
   /** Absent: no Settings row. */
   settings?: () => void;
   /** The estimated cost of the AI writes this month, all devices (dollars); null: unreadable. Absent: no billing row. */
@@ -26,7 +36,7 @@ export const money = (n: number): string => `$${n.toFixed(2)}`;
 const BILLING = "Digest billing this month";
 
 /** The rows, in `panel`. `fold`: close the menu (a row that opens something); `repaint`: draw the rows again. */
-export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; page?: () => PageFacts }): void {
+export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () => void; repaint: () => void; page?: () => PageFacts; links?: () => LinksPage | null }): void {
   drawMenuRow(panel, { label: "Digest time", value: m.time(), opens: true, cls: "blyg-menu-time", title: "When a new edition of the Daily starts", run: () => m.pickTime(o.repaint) });
   if (m.showSent) {
     const show = m.showSent;
@@ -39,6 +49,15 @@ export function drawDigestMenu(panel: HTMLElement, m: DigestMenu, o: { fold: () 
       const facts = page(); // read before the menu folds: folding repaints the page, which must not hide an unpainted change from the report
       o.fold();
       report(facts);
+    } });
+  }
+  if (m.saveLinks && o.links) {
+    const save = m.saveLinks;
+    const links = o.links;
+    drawMenuRow(panel, { label: "Save headlines and links to a note", opens: true, cls: "blyg-menu-savelinks", title: "Make a note with today's headlines and a link to each post (not their texts). Nothing is saved until you tap this", run: () => {
+      const page = links();
+      o.fold();
+      if (page) save(page);
     } });
   }
   if (m.settings) {
