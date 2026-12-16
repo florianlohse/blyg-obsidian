@@ -70,7 +70,7 @@ import { createFollowHost } from "./app/followHost";
 import type { ReadingPost } from "./studio/reading";
 import { confirmWithModal } from "./ui/WritePreviewModal";
 import { chooseImports } from "./ui/ImportModal";
-import { chooseHoppers } from "./ui/HopperModal";
+import { chooseHoppers } from "./ui/HopperModal"; import { setActiveResponses } from "./app/audienceEntry";
 import { STUB_KEY, looksLikeAddress, stubProperty, type StubTarget } from "./studio/stub";
 import { readStudioRecord } from "./studio/record";
 import { HOPPERS_KEY } from "./studio/hoppers";
@@ -645,7 +645,7 @@ export default class BlygPlugin extends Plugin {
       recheckDeploy: () => this.showDeployStatus(),
       newThread: () => this.newItem("thread"), newNote: () => this.newItem("fragment"), selection: () => readPanelSelection(this.newItemDeps()),
       importFromStudio: () => this.importFromStudio(),
-      chooseHoppers: () => this.chooseHoppersForActiveNote(),
+      chooseHoppers: () => this.chooseHoppersForActiveNote(), setResponses: (to) => setActiveResponses({ app: this.app, build: () => buildStudio(this.env()), done: () => { this.studioFacts.invalidate(); this.refreshPanels(); } }, to),
       replyToItem: () => this.replyToItem(),
       makeReply: () => this.makeActiveThreadAReply(),
       takeHoppers: () => this.write(runTakeHoppers),

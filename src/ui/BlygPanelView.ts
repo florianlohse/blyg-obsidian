@@ -5,6 +5,8 @@ import { deployLine, type PanelDeploy, type PanelState } from "../app/panelState
 import { selectionLook, type PanelSelection } from "../app/panelSelection";
 import type { ReceptionPanel } from "../marginalia/wire";
 import { drawReceptionRow } from "./receptionView";
+import { RESPONSES_CHOICES, responsesLine, visibilityLine } from "../app/audience";
+import type { StudioResponsesMode } from "../studio/types";
 
 export const BLYG_PANEL_VIEW = "blyg-panel";
 
@@ -41,6 +43,8 @@ export interface PanelHost {
   makeReply(): Promise<void>;
   /** "Studio: choose hoppers for this note" (roadmap S13). */
   chooseHoppers(): Promise<void>;
+  /** #272: change who sees the item's list of responses (asks first, with a consequence sheet). */
+  setResponses(to: StudioResponsesMode): Promise<void>;
   /** "Studio: use the Studio's hoppers for this note" (roadmap S13). */
   takeHoppers(): Promise<void>;
   makeThread(): Promise<void>;
@@ -149,6 +153,7 @@ export class BlygPanelView extends ItemView {
     this.drawStudioWarnings(root, state);
     this.drawStartWriting(root, state);
     this.drawWorkOnNote(root, state);
+    this.drawAudience(root, state);
     this.drawDetails(root, state);
     if (reception) this.drawReception(root, reception);
 
@@ -248,6 +253,23 @@ export class BlygPanelView extends ItemView {
     if (w.canMakeReply) this.button(row, "Mark as reply to…", true, () => this.host.makeReply());
     if (state.hoppers && state.status !== "studio-missing") this.button(row, "Hoppers…", true, () => this.host.chooseHoppers());
     if (state.breaks && state.status !== "studio-missing") this.button(row, state.breaks === "join" ? "Keep line breaks" : "Join line breaks", true, () => this.host.toggleBreaks());
+  }
+
+  /** #220/#272: the Audience block of a Studio item: who can see it, and who sees the list of responses on its page. Folded. A change goes through the consequence sheet; nothing is sent from here. */
+  private drawAudience(root: HTMLElement, state: PanelState): void {
+    const a = state.studio?.audience;
+    if (!a) return;
+    const box = this.section(root, "audience", "Audience");
+    box.createDiv({ cls: "blyg-pane-audience-label", text: "Visibility" });
+    box.createDiv({ cls: "blyg-note", text: visibilityLine(a) });
+    box.createDiv({ cls: "blyg-pane-audience-label", text: "Public responses" });
+    box.createDiv({ cls: "blyg-note", text: responsesLine(a.responses) });
+    if (a.responses === null) return;
+    const row = box.createDiv({ cls: "blyg-pane-buttons" });
+    for (const choice of RESPONSES_CHOICES) {
+      const el = this.button(row, choice.label, choice.value !== a.responses, () => this.host.setResponses(choice.value));
+      if (choice.value === a.responses) el.addClass("mod-cta");
+    }
   }
 
   /** Reception: who quoted this note's item, and what. Folded; a lookup that failed says so, it never reads as "nobody". */

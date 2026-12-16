@@ -23,6 +23,7 @@ import type { BlygSettings, RouteMode } from "../settings/schema";
 import { studioAddress, studioItemUrl } from "../studio/address";
 import { sameOrigin, ORIGIN_KEY, SENT_KEY, URL_KEY } from "../studio/record";
 import { editedInStudio, type StudioFacts } from "../studio/live";
+import type { Audience } from "./audience";
 import { quoteFreshnessLine } from "../studio/quoteFreshness";
 import { localStudioHash, resolveImages, type DigestCache } from "../studio/media";
 import { BREAKS_KEY, joinLinesOf, panelLines, prepareStudioText } from "../studio/text";
@@ -233,7 +234,7 @@ export interface PanelState {
   /** The main button is the call to action (there is something to send); false when it would only say "No changes". */
   emphasizePublish: boolean;
   /** Studio notes: what the Studio itself reported (mentions, warnings, whether it could be reached). Absent for other routes. */
-  studio?: { mentions?: { count: number; complete: boolean }; /** #265: one sentence when quotes have a newer version at their source (read only). */ staleQuotes?: string; warnings: string[]; /** Muted transparency lines (a newer minor contract): not warnings, not counted. */ notes?: string[]; unreachable?: boolean };
+  studio?: { mentions?: { count: number; complete: boolean }; /** #265: one sentence when quotes have a newer version at their source (read only). */ staleQuotes?: string; warnings: string[]; /** Muted transparency lines (a newer minor contract): not warnings, not counted. */ notes?: string[]; unreachable?: boolean; /** #220/#272: the item's audience as the Studio last said it (absent while unknown). */ audience?: Audience };
   /** Studio notes that are replies (roadmap S10): what they answer, and what is wrong with it, if anything. */
   stub?: { label: string; problem: string | null };
   /**
@@ -389,14 +390,23 @@ function hopperInfo(input: PanelInput): NonNullable<PanelState["hoppers"]> {
   return { note, studio, differ, canTake: studio !== null };
 }
 
+/** What the Audience block needs, from what the Studio last said about the item; undefined when it said nothing usable. */
+function audienceOf(facts: StudioFacts | undefined): Audience | undefined {
+  const item = facts?.item;
+  if (!item || typeof item === "string" || item.revision === undefined) return undefined;
+  return { visibility: item.status, responses: item.responses ?? null, revision: item.revision };
+}
+
 function studioInfo(studio: NonNullable<PanelInput["studio"]>): NonNullable<PanelState["studio"]> {
   const facts = studio.facts;
+  const audience = audienceOf(facts);
   return {
     warnings: studio.warnings,
     ...(studio.notes && studio.notes.length > 0 ? { notes: studio.notes } : {}),
     ...(facts?.mentions ? { mentions: facts.mentions } : {}),
     ...(quoteFreshnessLine(facts?.quotes ?? null) !== "" ? { staleQuotes: quoteFreshnessLine(facts?.quotes ?? null) } : {}),
     ...(facts?.item === "unreachable" ? { unreachable: true } : {}),
+    ...(audience ? { audience } : {}),
   };
 }
 

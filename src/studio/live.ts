@@ -5,6 +5,7 @@
 import { studioTextHash } from "./media";
 import type { Clock } from "../platform/ports";
 import type { StudioClient } from "./client";
+import type { StudioResponsesMode } from "./types";
 import type { QuoteFreshnessReport } from "./quoteFreshness";
 import { expiryVerdict } from "./jwt";
 import { contractVerdict, newerMinorNote, incompatibleMessage, studioVersionVerdict } from "./version";
@@ -12,7 +13,7 @@ import { contractVerdict, newerMinorNote, incompatibleMessage, studioVersionVerd
 /** What the Studio holds for one item, at one moment. */
 export interface StudioFacts {
   /** `missing`: the Studio has no such item. `unreachable`: the question could not be asked or answered. */
-  item: { status: "draft" | "public" | "withdrawn"; version: number; workingHash: string; created?: string | null; updated?: string | null } | "missing" | "unreachable";
+  item: { status: "draft" | "public" | "withdrawn"; version: number; workingHash: string; created?: string | null; updated?: string | null; /** #272: the revision read and who sees the responses list (absent: the Studio did not say). */ revision?: number; responses?: StudioResponsesMode } | "missing" | "unreachable";
   mentions: { count: number; complete: boolean } | null;
   /** The names of the hoppers the item is in (roadmap S13); null when they could not be read. */
   hoppers?: string[] | null;
@@ -27,7 +28,7 @@ export async function loadStudioFacts(client: StudioClient, id: string, clock: C
     const got = await client.getItem(id);
     if (got.kind === "not-found") return { item: "missing", mentions: null, at };
     if (got.kind !== "ok") return { item: "unreachable", mentions: null, at };
-    const item = { status: got.value.status, version: got.value.version, workingHash: await studioTextHash(got.value.contentMd), created: got.value.created ?? null, updated: got.value.updated ?? null };
+    const item = { status: got.value.status, version: got.value.version, workingHash: await studioTextHash(got.value.contentMd), created: got.value.created ?? null, updated: got.value.updated ?? null, revision: got.value.revision, ...(got.value.responses ? { responses: got.value.responses } : {}) };
     let mentions: StudioFacts["mentions"] = null;
     try {
       const counted = await client.countMentions(id);

@@ -33,7 +33,7 @@ describe("facts about one item", () => {
     const item = studio.seed({ content_md: "Hello.", status: "public", version: 2 });
     studio.mentions.push(mention(item.id), mention(item.id, { relation: null }), mention(item.id, { status: "pending" }), mention(item.id, { hidden: true }), mention(idOf(99)));
     const facts = await loadStudioFacts(client, item.id, clock);
-    expect(facts).toEqual({ item: { status: "public", version: 2, workingHash: await contentHash("Hello."), created: item.created, updated: item.updated }, mentions: { count: 2, complete: true }, hoppers: [], at: NOW.getTime() });
+    expect(facts).toEqual({ item: { status: "public", version: 2, workingHash: await contentHash("Hello."), created: item.created, updated: item.updated, revision: expect.any(Number) as number, responses: "default" }, mentions: { count: 2, complete: true }, hoppers: [], at: NOW.getTime() });
   });
 
   it("#265: a published thread reports its quotes that have a newer version; a fragment, a draft or an unreadable answer reports none", async () => {
