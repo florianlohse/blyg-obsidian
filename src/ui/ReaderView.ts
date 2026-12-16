@@ -14,7 +14,7 @@ import { renderForeign, type ImageMode } from "./defang"; import { excerptOf, ow
 export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
 import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
-import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras";
+import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras"; import { ReplyDock } from "./replyDock"; import { replyOffReason, replyTitleOf, syncReplyUi } from "./readerReplyUi";
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart"; import { connectFor } from "./readerConnect";
@@ -31,7 +31,7 @@ import { hostOf, limiter, markMentionsSeen, mentionBadge, mentionsLabel, mention
 import { drawDigestChip } from "./readerDigestChip";
 import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
 import { replyPassage } from "./selectionMemory";
-import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, unfollowedReplyTitle, type FollowHost } from "./readerFollow";
+import { drawFollowedButton, drawFollowNote, isUnfollowedPost, selectionNotQuoted, type FollowHost } from "./readerFollow";
 import { ShelfControl, type ShelfHost } from "./readerShelf";
 import { drawSaving } from "./savingLine";
 import { drawHeaderSlots, fetchPending } from "./readerHeaderSlots";
@@ -163,6 +163,7 @@ export class BlygReaderView extends ItemView {
   private selected = "";
   private replyBtn: HTMLButtonElement | null = null;
   private replyHint: HTMLElement | null = null;
+  private readonly replyDock = new ReplyDock(this.contentEl, { disabled: (p) => this.replyOff(p), title: (p, q) => this.replyTitle(p, q), reply: (p) => this.doReply(p) });
   private selectionTimer = 0;
   private refreshEl: HTMLButtonElement | null = null;
   private scrollEl: HTMLElement | null = null;
@@ -523,7 +524,7 @@ export class BlygReaderView extends ItemView {
     h.toggleClass("is-busy", this.busyCount > 0);
     this.statusEl = null;
     if (this.shown) this.drawPostHeader(h, this.shown);
-    else this.drawFeedHeader(h);
+    else { this.replyDock.hide(); this.drawFeedHeader(h); }
     // The feed's header draws its own status line, joined with the Refresh button; an open post has the plain line below its buttons.
     if (!this.statusEl) this.statusEl = h.createDiv({ cls: "blyg-reader-status", text: this.status });
     this.statusEl.toggleClass("is-busy", this.busyCount > 0);
@@ -760,6 +761,9 @@ export class BlygReaderView extends ItemView {
     return replyPassage(this.selectionInPost(), this.selected); // `selected` is cleared by noteSelection's timer, 1.5 s after the selection went
   }
 
+  private replyOff = (p: ReadingPost): string | null => replyOffReason(p, isFetched(this.notFetched.has(keyOf(p)), this.inFeed(p))); private replyTitle = replyTitleOf;
+  private doReply(p: ReadingPost): void { const sel = this.replySelection(); void this.host.replyTo(p, sel.trim() !== "" ? sel : undefined); }
+
   private showReplyLabel(): void {
     const n = this.selected.trim().length;
     const hint = this.replyHint;
@@ -767,8 +771,10 @@ export class BlygReaderView extends ItemView {
       hint.setText(n > 0 ? (this.shown && isUnfollowedPost(this.shown) ? selectionNotQuoted : `Reply quotes the ${n} selected character${n === 1 ? "" : "s"}.`) : "");
       hint.toggleClass("is-shown", n > 0);
     }
-    const b = this.replyBtn;
-    if (b?.isConnected) b.setAttr("title", this.shown && isUnfollowedPost(this.shown) ? unfollowedReplyTitle : n > 0 ? "Reply in Obsidian: a new thread that quotes exactly the passage you selected" : "Reply in Obsidian: a new thread that answers this post");
+    const b = this.replyBtn, quote = n > 0 && !(this.shown && isUnfollowedPost(this.shown));
+    if (b?.isConnected && this.shown) b.setAttr("title", this.replyOff(this.shown) ?? this.replyTitle(this.shown, quote));
+    syncReplyUi(this.contentEl, { quote, send: n > 0, addIcon: (el, icon) => this.addIcon(el, icon) });
+    if (this.shown) this.replyDock.show(this.shown, quote); else this.replyDock.hide();
   }
 
   private drawFeedHeader(h: HTMLElement): void {
@@ -890,12 +896,9 @@ export class BlygReaderView extends ItemView {
       // The read mark is the feed card's own: a ring while unread, a green check once read. Save (a bookmark) follows it, then Reply and the steps at the other end.
       this.readCheck(row, p, unread, { disabled: p.withdrawn || !held });
     }
-    this.shelfUi.button(row, p, (...a) => this.button(...a)); drawSendToNote(row, p, (...a) => this.button(...a)); if (where) skipToggle(row, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); // #443: the unread switch ends the left group of the thumb row (the read mark and Save keep their places)
+    this.shelfUi.button(row, p, (...a) => this.button(...a)); drawSendToNote(row, p, (...a) => this.button(...a), () => this.replySelection()); if (where) skipToggle(row, where, this.walk.skipRead, { button: (...a) => this.button(...a) }, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); // #443: the unread switch ends the left group of the thumb row (the read mark and Save keep their places)
     row.createDiv({ cls: "blyg-reader-spacer" });
-    this.replyBtn = this.button(row, "Reply", () => {
-      const sel = this.replySelection();
-      void this.host.replyTo(p, sel.trim() !== "" ? sel : undefined);
-    }, { disabled: p.withdrawn || !(held || isUnfollowedPost(p)), cls: "blyg-reader-replybtn", title: p.own === true ? "Your own post: write the follow-up in your vault" : isUnfollowedPost(p) ? unfollowedReplyTitle : held ? "Reply in Obsidian: a new thread that answers this post" : fetched ? "Subscribe to this blyg in your Studio to reply to its posts from here." : "Your Studio has not fetched this post yet." });
+    this.replyBtn = this.button(row, "Reply", () => this.doReply(p), { disabled: this.replyOff(p) !== null, cls: "blyg-reader-replybtn", title: this.replyOff(p) ?? this.replyTitle(p, false) });
     if (where) {
       row.createDiv({ cls: "blyg-reader-spacer" });
       drawSteps(row, where, { button: (...a) => this.button(...a), addIcon: (el, i) => this.addIcon(el, i), step: (d, m) => this.stepTo(p, d, m) });

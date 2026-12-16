@@ -902,8 +902,6 @@ button.blyg-modebtn.is-active { background: var(--background-modifier-hover); co
 .blyg-reader-stepnum { flex: none; white-space: pre; }
 .blyg-reader-bar-thumb .blyg-reader-check, .blyg-reader-bar-thumb .blyg-reader-replybtn, .blyg-reader-bar-thumb .blyg-reader-steps { flex: none; }
 /* #316: the quiet button; Reply stays the one accent button. */
-.blyg-reader-bar-thumb .blyg-reader-sendnote { flex: none; }
-.blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { background: transparent; box-shadow: none; color: var(--text-muted); }
 .blyg-reader-bar-thumb .blyg-reader-replybtn ~ .blyg-reader-spacer { flex: 0 0 var(--size-4-2); }
 .blyg-reader-surface .blyg-reader-body { min-width: 0; overflow-wrap: anywhere; }
 .blyg-reader-surface .blyg-reader-body blockquote, .blyg-reader-surface .blyg-reader-body pre, .blyg-reader-surface .blyg-reader-body img, .blyg-reader-surface .blyg-reader-body table { max-width: 100%; box-sizing: border-box; }
@@ -1153,9 +1151,13 @@ body button.blyg-menurow[disabled] { opacity: 0.6; cursor: default; }
 .blyg-passage-chip { height: 32px; border-radius: 16px; padding: 0 var(--size-4-3); }
 .blyg-passage-chip.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
 .blyg-passage-list { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
-.blyg-passage-group { padding: var(--size-4-2) 0 var(--size-2-1); color: var(--text-faint); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; font-weight: var(--font-bold); }
+.blyg-passage-group { flex: none; padding: var(--size-4-2) 0 var(--size-2-1); color: var(--text-muted); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; font-weight: var(--font-bold); }
 .blyg-passage-row { display: flex; flex-direction: column; align-items: flex-start; gap: 0; height: auto; min-height: 52px; padding: var(--size-4-1) var(--size-4-2); text-align: left; background: transparent; border: 0; border-top: 1px solid var(--background-modifier-border); border-radius: 0; box-shadow: none; }
 .blyg-passage-row { min-width: 0; width: 100%; white-space: normal; text-align: left; } /* #204 */
+/* #502: a theme may give every button a fixed height, a line height or hidden overflow (Cupertino does on iOS). A row sizes itself to its wrapped title and path and never shrinks below
+   them in the list's column, so two rows can never overlap; the group headings use the muted text colour, not the faint one. */
+.blyg-passage-row { flex: none; box-sizing: border-box; height: auto; max-height: none; overflow: visible; line-height: 1.35; }
+.blyg-passage-row .blyg-passage-name, .blyg-passage-row .blyg-passage-where { display: block; max-width: 100%; line-height: 1.35; white-space: normal; }
 .blyg-passage-row.is-selected { background: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-primary)); }
 .blyg-passage-name { color: var(--text-normal); overflow-wrap: anywhere; }
 .blyg-passage-where { color: var(--text-muted); font-size: var(--font-ui-smaller); max-width: 100%; overflow-wrap: anywhere; word-break: break-word; } /* #204: a long nested folder path wraps, never sideways */
@@ -1270,6 +1272,17 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 }
 .blyg-reader .blyg-reader-bar .blyg-reader-skipread.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
 
+/* #503: Reply is the primary action: one large button at the foot of the open post, always there (the selection changes its words, not its place). */
+.blyg-reader .blyg-reply-dock { flex: none; display: flex; padding: var(--size-4-2) var(--size-4-3); border-top: 1px solid var(--background-modifier-border); background: var(--background-primary); margin-bottom: var(--blyg-dock-lift, 0px); }
+.blyg-reply-dock-btn { flex: 1 1 auto; min-height: 44px; min-width: 44px; font-weight: var(--font-semibold); -webkit-user-select: none; user-select: none; }
+.blyg-reply-dock-btn:disabled { opacity: 0.45; }
+.is-mobile .blyg-reply-dock { padding-bottom: calc(var(--size-4-2) + env(safe-area-inset-bottom, 0px)); }
+body:not(.is-mobile) .blyg-reply-dock { justify-content: center; }
+body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc(var(--blyg-btn-h, 30px) * 1.2); }
+/* "Send to note": one small grey text link in the thumb row (it was an icon), never wider than what is left of the row. */
+.blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { background: transparent; box-shadow: none; border: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; }
+.blyg-reader-replybtn .blyg-reply-quote-icon { margin-inline-end: var(--size-2-1); }
+
 /* Stable post header: the open post's header keeps every row that is filled in later from the first paint (src/ui/readerHeaderSlots.ts), in em and line-height units, so the small print, the Studio's
    answer and the status line arriving late do not move the text or the Previous / Next row. The name and the small print are one line each (they give way at their end), so their height is one line. */
 .blyg-reader-postmeta > .blyg-reader-postblyg, .blyg-reader-postmeta > .blyg-reader-postrest { height: 1.35em; }
@@ -1311,3 +1324,4 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
   width: 0.8em;
   height: 0.8em;
 }
+

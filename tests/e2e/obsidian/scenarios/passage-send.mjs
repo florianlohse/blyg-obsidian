@@ -1,5 +1,5 @@
 // P12 / P1, "Send passage to note" (feature `passages`), in real Obsidian in the phone layout (Chromium emulation of Obsidian's mobile UI with touch events, NOT iOS) against a
-// stand-in Studio: a passage is selected in the open post of a blyg you read, the dock appears under the post, one tap on "Send to note" opens the picker (it offers only the notes of the
+// stand-in Studio: a passage is selected in the open post of a blyg you read, the foot's Reply says "Reply with quote" and the header link "Send quote", one tap on that link opens the picker (it offers only the notes of the
 // two chosen folders), a note and then a heading are chosen, and the one confirming tap writes the native quote (directive line, attached blockquote, blank line) at the end of that
 // heading's section. The reader keeps its scroll position and its post; "Open note" lands on the empty line under the quote; a reaction typed there is the writer's own words. Also:
 // recent destinations first, nothing offered while no folder is chosen (fail closed), and an unpublished fragment destination is asked about before anything is written.
@@ -76,6 +76,9 @@ await runScenario({ data }, async (s) => {
   }, words);
   const scrollTop = () => pg.evaluate(() => document.querySelector(".blyg-reader-scroll")?.scrollTop ?? -1);
   const noteText = (path) => pg.evaluate((p) => window.app.vault.adapter.read(p), path);
+  const SEND = ".blyg-reader-header .blyg-reader-sendnote"; // #503: the one grey link in the post header (the dock's own Send button is gone)
+  const tapSend = async () => { await s.clearNotices(); await pg.evaluate(() => activeDocument.querySelectorAll(".notice").forEach((n) => n.remove())); return tap(SEND); }; // a toast of the previous step can sit over the header link (the old foot button was never under one)
+  const REPLYDOCK = ".blyg-reply-dock .blyg-reply-dock-btn";
   const SENT = "The point of copying a passage out by hand was never the copy. It was the minute spent deciding.";
 
   await s.createNote("Reading/Commonplace book.md", HABIT);
@@ -91,22 +94,22 @@ await runScenario({ data }, async (s) => {
   await pg.evaluate(() => document.querySelector(".blyg-reader-card")?.click());
   await pg.waitForSelector(".blyg-reader-surface .blyg-reader-body", { timeout: 15000 });
   check((await s.commandIds("blyg:send-passage")).length === 1, "the feature is on: the command “Send selected passage to a note” exists");
-  check((await pg.evaluate(() => !document.querySelector(".blyg-passage-dock"))), "no dock while nothing is selected");
+  check(await pg.evaluate(([send, dock]) => document.querySelector(send)?.textContent === "Send to note" && document.querySelector(dock)?.textContent === "Reply" && !document.querySelector(".blyg-passage-dock"), [SEND, REPLYDOCK]), "nothing selected: the grey link says “Send to note”, the large Reply button is at the foot, and there is no second Send button");
 
   // ---- select a passage: the dock appears at the foot, in the thumb zone; the post and the scroll position stay
   check(await selectPassage(SENT), "a passage is selected in the post (Selection API)");
-  check(Boolean(await eventually(() => pg.evaluate(() => document.querySelector(".blyg-passage-dock .blyg-passage-dock-send")))), "the dock with “Send to note” appears");
+  check(Boolean(await eventually(() => pg.evaluate(([send, dock]) => document.querySelector(send)?.textContent === "Send quote" && document.querySelector(dock)?.textContent === "Reply with quote" && document.querySelector(".blyg-reader-header .blyg-reader-replybtn")?.classList.contains("is-quote"), [SEND, REPLYDOCK]))), "a passage selected: the link says “Send quote”, the foot says “Reply with quote”, the header Reply carries the quote icon");
   const shot = async (name) => { if (process.env.PASSAGE_SHOTS) await pg.screenshot({ path: `${process.env.PASSAGE_SHOTS}/${name}.png` }); };
   await shot("dock");
   const top1 = await scrollTop();
-  const dock = await pg.evaluate(() => { const d = document.querySelector(".blyg-passage-dock"); const r = d.getBoundingClientRect(); const root = document.querySelector(".blyg-reader").getBoundingClientRect(); const b = d.querySelector(".blyg-passage-dock-send").getBoundingClientRect(); return { count: d.querySelector(".blyg-passage-dock-note")?.textContent, bottomGap: Math.round(root.bottom - r.bottom), clear: Math.round(parseFloat(getComputedStyle(document.querySelector(".blyg-reader")).paddingBottom)), btnH: Math.round(b.height), w: Math.round(r.width), vw: window.innerWidth }; });
-  check(/\d+ selected characters/.test(dock.count ?? ""), `the dock says how many characters are selected (${dock.count})`);
-  check(Math.abs(dock.bottomGap - dock.clear) <= 2 && dock.btnH >= 40 && dock.w <= dock.vw, `the dock is at the foot of the pane, just above Obsidian's own bottom bar, the button is at least 40 px high, nothing wider than the screen (${JSON.stringify(dock)})`);
-  check(await pg.evaluate(() => { const n = document.querySelector(".mobile-navbar"); const d = document.querySelector(".blyg-passage-dock").getBoundingClientRect(); const r = n?.getBoundingClientRect(); return !r || n.offsetParent === null || d.bottom <= r.top + 1; }), "the dock is clear of Obsidian's own bottom bar, so a tap on Send lands on it");
+  const dock = await pg.evaluate(() => { const d = document.querySelector(".blyg-reply-dock"); const r = d.getBoundingClientRect(); const root = document.querySelector(".blyg-reader").getBoundingClientRect(); const b = d.querySelector(".blyg-reply-dock-btn").getBoundingClientRect(); return { bottomGap: Math.round(root.bottom - r.bottom), clear: Math.round(parseFloat(getComputedStyle(document.querySelector(".blyg-reader")).paddingBottom)), btnH: Math.round(b.height), w: Math.round(r.width), vw: window.innerWidth }; });
+  check(Math.abs(dock.bottomGap - dock.clear) <= 2 && dock.btnH >= 40 && dock.w <= dock.vw, `the Reply button is at the foot of the pane, just above Obsidian's own bottom bar, at least 40 px high, nothing wider than the screen (${JSON.stringify(dock)})`);
+  check(await pg.evaluate(() => { const n = document.querySelector(".mobile-navbar"); const d = document.querySelector(".blyg-reply-dock").getBoundingClientRect(); const r = n?.getBoundingClientRect(); return !r || n.offsetParent === null || d.bottom <= r.top + 1; }), "the Reply button is clear of Obsidian's own bottom bar, so a tap on it lands");
+  check(await pg.evaluate(() => { const l = document.querySelector(".blyg-reader-header .blyg-reader-sendnote").getBoundingClientRect(); return l.width > 0 && l.right <= window.innerWidth && getComputedStyle(document.querySelector(".blyg-reader-header .blyg-reader-sendnote")).backgroundColor !== "" ; }), "the link fits inside the screen at this width");
   check(state.writes === 0 && state.reads.length === 0, "selecting asks nothing of the Studio and writes nothing");
 
   // ---- one tap on Send: the quotation is read first (so a post that cannot be quoted is said before the writer looks for a note), then the picker
-  await tap(".blyg-passage-dock-send");
+  await tapSend();
   check(Boolean(await eventually(() => modal())), "the picker opens after one tap");
   const m1 = await modal();
   await shot("picker");
@@ -146,7 +149,7 @@ await runScenario({ data }, async (s) => {
   const toast = await eventually(async () => (await noticeText()).find((t) => /Added to/.test(t)));
   check(Boolean(toast) && /Commonplace book/.test(toast) && /On habit/.test(toast) && /Open note/.test(toast), `the toast names the note and the heading and offers Open note (${toast})`);
   check((await scrollTop()) === top1 && (await pg.evaluate(() => !!document.querySelector(".blyg-reader-surface .blyg-reader-body"))), "the reader still shows the post at the same scroll position");
-  check(await pg.evaluate(() => (getSelection()?.toString() ?? "") === "" && !document.querySelector(".blyg-passage-dock")), "the selection is cleared and the dock is gone");
+  check(await pg.evaluate(() => !!document.querySelector(".blyg-reply-dock-btn")), "the post is still open with its Reply button at the foot");
 
   // ---- Open note lands on the empty line under the quote; the reaction typed there is the writer's own words
   await shot("toast");
@@ -168,8 +171,8 @@ await runScenario({ data }, async (s) => {
   await wait(700);
   await pg.waitForSelector(".blyg-reader-surface .blyg-reader-body", { timeout: 15000 });
   await selectPassage(SENT);
-  await eventually(() => pg.evaluate(() => document.querySelector(".blyg-passage-dock-send")));
-  await tap(".blyg-passage-dock-send");
+  await eventually(async () => !(await modal()) && (await pg.evaluate(() => document.querySelector(".blyg-reader-header .blyg-reader-sendnote")?.textContent === "Send quote")));
+  await tapSend();
   await eventually(() => modal());
   const m5 = await modal();
   check(m5?.groups[0] === "Recent destinations" && m5.rows[0] === "Commonplace book", `the note just used is first, under “Recent destinations” (${JSON.stringify([m5?.groups, m5?.rows])})`);
@@ -179,8 +182,8 @@ await runScenario({ data }, async (s) => {
   await pg.keyboard.press("Escape");
   await s.settleModals();
   await selectPassage(SENT);
-  await eventually(() => pg.evaluate(() => document.querySelector(".blyg-passage-dock-send")));
-  await tap(".blyg-passage-dock-send");
+  await eventually(async () => !(await modal()) && (await pg.evaluate(() => document.querySelector(".blyg-reader-header .blyg-reader-sendnote")?.textContent === "Send quote")));
+  await tapSend();
   await eventually(() => modal());
   await tap(".blyg-passage-row", "Fragment 2026-11-26 0900");
   const m6 = await eventually(async () => { const m = await modal(); return m?.text.includes("is a fragment") ? m : null; });
@@ -201,9 +204,9 @@ await runScenario({ data }, async (s) => {
   await wait(700);
   await pg.waitForSelector(".blyg-reader-surface .blyg-reader-body", { timeout: 15000 });
   await selectPassage(SENT);
-  await eventually(() => pg.evaluate(() => document.querySelector(".blyg-passage-dock-send")));
+  await eventually(async () => !(await modal()) && (await pg.evaluate(() => document.querySelector(".blyg-reader-header .blyg-reader-sendnote")?.textContent === "Send quote")));
   const threadsBefore = await pg.evaluate(() => window.app.vault.getMarkdownFiles().filter((x) => /^Blyg\/Thread/.test(x.path)).map((x) => x.path));
-  await tap(".blyg-passage-dock-send");
+  await tapSend();
   await eventually(() => modal());
   await tap(".blyg-passage-row", "Fragment 2026-11-26 0901");
   const m7 = await eventually(async () => { const m = await modal(); return m?.text.includes("is a fragment") ? m : null; });
@@ -224,11 +227,11 @@ await runScenario({ data }, async (s) => {
   await pg.waitForSelector(".blyg-reader-surface .blyg-reader-body", { timeout: 15000 });
   await wait(500);
   await selectPassage(SENT);
-  await eventually(() => pg.evaluate(() => document.querySelector(".blyg-passage-dock-send")));
+  await eventually(async () => !(await modal()) && (await pg.evaluate(() => document.querySelector(".blyg-reader-header .blyg-reader-sendnote")?.textContent === "Send quote")));
   await pg.evaluate(() => { window.app.plugins.plugins.blyg.settings.passages.folders = ""; }); // set last: the plugin re-reads data.json when it changes
-  const before = await pg.evaluate(() => { const b = document.querySelector(".blyg-passage-dock-send"); const r = b?.getBoundingClientRect(); return { disabled: b?.disabled, note: document.querySelector(".blyg-passage-dock-note")?.textContent, rect: r && [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vh: innerHeight, nav: (() => { const n = document.querySelector(".mobile-navbar"); const r = n?.getBoundingClientRect(); return r && [Math.round(r.top), Math.round(r.height), getComputedStyle(n).display]; })(), pad: getComputedStyle(document.querySelector(".blyg-reader")).paddingBottom }; });
+  const before = await pg.evaluate(() => { const b = document.querySelector(".blyg-reader-header .blyg-reader-sendnote"); const r = b?.getBoundingClientRect(); return { disabled: b?.disabled, note: document.querySelector(".blyg-reply-dock-btn")?.textContent, rect: r && [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vh: innerHeight, nav: (() => { const n = document.querySelector(".mobile-navbar"); const r = n?.getBoundingClientRect(); return r && [Math.round(r.top), Math.round(r.height), getComputedStyle(n).display]; })(), pad: getComputedStyle(document.querySelector(".blyg-reader")).paddingBottom }; });
   await s.clearNotices();
-  await tap(".blyg-passage-dock-send");
+  await tapSend();
   const none = await eventually(async () => (await s.notices()).find((t) => /Choose folders for passages/.test(t)), 8000);
-  check(Boolean(none) && !(await modal()), `with no folder chosen it says "Choose folders for passages first" and opens no picker (${none ?? JSON.stringify({ before, notices: await s.notices(), folders: await pg.evaluate(() => window.app.plugins.plugins.blyg.settings.passages.folders), dock: await pg.evaluate(() => !!document.querySelector(".blyg-passage-dock-send")), sel: await pg.evaluate(() => getSelection()?.toString().length), active: await pg.evaluate(() => window.app.workspace.activeLeaf?.view?.getViewType?.()) })})`);
+  check(Boolean(none) && !(await modal()), `with no folder chosen it says "Choose folders for passages first" and opens no picker (${none ?? JSON.stringify({ before, notices: await s.notices(), folders: await pg.evaluate(() => window.app.plugins.plugins.blyg.settings.passages.folders), dock: await pg.evaluate(() => !!document.querySelector(".blyg-reader-header .blyg-reader-sendnote")), sel: await pg.evaluate(() => getSelection()?.toString().length), active: await pg.evaluate(() => window.app.workspace.activeLeaf?.view?.getViewType?.()) })})`);
 });

@@ -1,6 +1,7 @@
 // The words of "Send passage to note". One place, so the wording is reviewed together; src/ui and src/app/passageEntry.ts only use them.
 export const PM = {
   dockSend: "Send to note",
+  dockSendQuote: "Send quote",
   dockCount: (n: number): string => `${n} selected character${n === 1 ? "" : "s"}`,
   dockNotFollowed: "This blyg is not followed, so its words cannot be quoted.",
   dockWithdrawn: "This post was withdrawn: it cannot be quoted.",
