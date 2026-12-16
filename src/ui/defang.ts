@@ -213,6 +213,21 @@ const MAX_BROKEN = 2000;
 /** Tags whose CONTENT goes with them: it is code, style, a template or text a browser would not read as tags, and nothing of it is for a reader. */
 const DROP_CONTENT = new Set(["script", "style", "template", "noscript", "iframe", "object", "applet", "textarea", "title", "svg", "math", "xmp", "noembed", "noframes", "plaintext", "audio", "video", "canvas"]);
 
+/** The longest formula text kept (a longer one is cut, with an ellipsis). */
+const MAX_MATH = 400;
+
+/**
+ * #262: the readable text of a formula, as `<code>`: the author's own `alttext` when there is one, else the TeX annotation, else the text of the symbols joined
+ * without gaps ("x", "=", "2" give "x=2"). Only text comes out of it, escaped, never a tag or an attribute; an empty formula gives a marker so it is not lost silently.
+ */
+export function mathFallback(inner: string, alttext: string): string {
+  const annotation = /<annotation\b[^>]*encoding\s*=\s*["']?application\/x-tex["']?[^>]*>([\s\S]*?)<\/annotation\s*>/i.exec(inner)?.[1] ?? "";
+  const symbols = inner.replace(/<annotation[\s\S]*?<\/annotation\s*>/gi, "").replace(/<[^>]*>/g, "");
+  const raw = [alttext, decode(annotation), decode(symbols)].map((t) => t.replace(/\s+/g, " ").trim()).find((t) => t !== "") ?? "";
+  const text = raw.length > MAX_MATH ? `${raw.slice(0, MAX_MATH - 1)}…` : raw;
+  return `<code class="blyg-math">${escapeHtml(text === "" ? "[formula]" : text)}</code>`;
+}
+
 /** The pure part: what the text becomes before the sanitiser sees it (see the header). `baseUrl`: the post's own address, for relative links. */
 export function rewriteImages(html: string, opts: { trustedOrigin: string | null; mode: ImageMode; baseUrl?: string | null }): Rewrite {
   const refuse = (reason: string): Rewrite => ({ text: null, reason, waiting: [], left: [] });
@@ -265,6 +280,13 @@ export function rewriteImages(html: string, opts: { trustedOrigin: string | null
       continue;
     }
     at = tag.end;
+    if (tag.name === "math" && !tag.closing && !html.slice(lt, tag.end).endsWith("/>")) {
+      // #262: a formula is not drawn as MathML (the markup stays out), but it is not lost either: its own text form, as plain code, so it stays readable.
+      const close = skipClose(tag.end, "math");
+      out += mathFallback(html.slice(tag.end, close), decode(tag.attrs.get("alttext") ?? ""));
+      at = close;
+      continue;
+    }
     if (!TEXT_TAGS.has(tag.name)) {
       // Not a tag the reader draws: the tag goes, its text stays; code-like contents go with it.
       left.add(/^[a-z0-9-]{1,24}$/.test(tag.name) ? tag.name : "other"); // the name is shown to the reader: only a plain one, never the page's own text

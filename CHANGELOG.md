@@ -14,6 +14,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- A formula (MathML) in a post you read now shows as its text form in code style (its own TeX or text when the post carries one) instead of vanishing.
 - The Feed menu has **Search posts**: type two letters or more and the Studio's search lists the posts of the blygs you follow, also older ones the Reader has not loaded; tap one to open it.
 - The Feed's Sort & filter menu has a **Mark N as read** button: it marks the posts the list shows as read, one after the other, and stops at the first refusal from the Studio.
 - With two Reader tabs open, the "In the digest" chip opens the Daily in the tab you tapped it in, not in the first Reader tab.
