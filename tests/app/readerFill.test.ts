@@ -23,20 +23,21 @@ function studio(rows: ReadingPost[], opts: { failAtPage?: number; failCode?: str
   const sorted = [...rows].sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt) || (a.remoteId < b.remoteId ? 1 : -1));
   const calls = { walks: 0, pages: 0 };
   const client = {
-    listReading: async (maxPages = 4, onPage?: (so: ReadingPost[]) => void, o?: { pageSize?: number; stopAfter?: (rows: ReadingPost[]) => boolean }): Promise<StudioResult<Listed>> => {
+    listReading: async (maxPages = 4, onPage?: (so: ReadingPost[]) => void, o?: { pageSize?: number; stopAfter?: (rows: ReadingPost[]) => boolean; cursor?: string }): Promise<StudioResult<Listed>> => {
       calls.walks++;
       const size = o?.pageSize ?? 100;
       const got: ReadingPost[] = [];
-      for (let page = 0; page < maxPages; page++) {
+      const start = o?.cursor ? Number(o.cursor.replace("c", "")) : 0; // the cursor is the index of the next page
+      for (let page = start; page < start + maxPages; page++) {
         calls.pages++;
         if (opts.failAtPage === page) return { kind: "error", status: 409, message: opts.failCode ?? "The list kept changing while it was being read. Try again in a moment." };
         const rowsOfPage = sorted.slice(page * size, (page + 1) * size);
         got.push(...rowsOfPage);
         onPage?.([...got]);
         if ((page + 1) * size >= sorted.length) return { kind: "ok", value: { posts: got, complete: true, unreadable: 0, stopped: false, next: null } };
-        if (o?.stopAfter?.(rowsOfPage)) return { kind: "ok", value: { posts: got, complete: false, unreadable: 0, stopped: true, next: "c" } };
+        if (o?.stopAfter?.(rowsOfPage)) return { kind: "ok", value: { posts: got, complete: false, unreadable: 0, stopped: true, next: `c${page + 1}` } };
       }
-      return { kind: "ok", value: { posts: got, complete: false, unreadable: 0, stopped: false, next: "c" } };
+      return { kind: "ok", value: { posts: got, complete: false, unreadable: 0, stopped: false, next: `c${start + maxPages}` } };
     },
   };
   return { client, calls };
@@ -65,9 +66,38 @@ describe("walkDown: the first fill", () => {
     for (const t of ties) expect(ids).toContain(t.remoteId);
   });
   it("hitting the page cap is said, not hidden", async () => {
-    const r = await walkDown(studio(busy(FILL_MAX_PAGES * 100 + 100)).client, { downTo: SINCE - 1000 * H });
+    const r = await walkDown(studio(busy(FILL_MAX_PAGES * 100 + 100)).client, { downTo: SINCE - 1000 * H, skimPages: 0 });
     expect(r.kind).toBe("ok");
     if (r.kind === "ok") expect(r.value.fill).toMatchObject({ capped: true, reached: false, ended: false });
+  });
+  it("a backlog of old posts re-stamped with a fresh observedAt (re-versioned or re-imported) does not cap the walk: it is read past and dropped, the real window is reached", async () => {
+    // The user's case: 27 blygs, a few hundred real posts in the window, but one blyg's 2500 old posts (created weeks ago) carry an observedAt of the last hours.
+    const real = busy(300).map((p, i) => ({ ...p, created: p.observedAt, remoteId: `r${String(i).padStart(25, "0")}` }));
+    const backlog = Array.from({ length: 2500 }, (_, i) => post(5000 + i, NOW - 60_000 - i * 1000, { created: iso(NOW - 30 * 24 * H) }));
+    const older = Array.from({ length: 300 }, (_, i) => post(9000 + i, SINCE - (i + 1) * 60_000, { created: iso(SINCE - (i + 1) * 60_000) }));
+    const s = studio([...real, ...backlog, ...older]);
+    const r = await walkDown(s.client, { downTo: SINCE });
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.value.fill).toMatchObject({ reached: true, capped: false, interrupted: false });
+    const inWindow = r.value.posts.filter((p) => !p.created || Date.parse(p.created) >= SINCE);
+    expect(inWindow).toHaveLength(300); // every real post held
+    expect(r.value.posts.length).toBeLessThanOrEqual(1200 + 300); // the backlog past the first 12 pages is dropped, not held
+  });
+  it("a walk that still does not reach the window after the extra pages says capped, with a cursor to go on from", async () => {
+    const r = await walkDown(studio(busy(5000)).client, { downTo: SINCE - 1000 * H, skimPages: 3 });
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.value.fill).toMatchObject({ capped: true, reached: false });
+    expect(r.value.next).toBe(`c${FILL_MAX_PAGES + 3}`);
+  });
+  it("a failure in the extra pages keeps the first pages and says capped, not interrupted", async () => {
+    const s = studio(busy(5000), { failAtPage: FILL_MAX_PAGES + 2 });
+    const r = await walkDown(s.client, { downTo: SINCE - 1000 * H });
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.value.fill).toMatchObject({ capped: true, interrupted: false, reached: false });
+    expect(r.value.posts.length).toBeGreaterThanOrEqual(FILL_MAX_PAGES * 100);
   });
   it("5. a walk that fails at a later page (the list kept changing) keeps what it has and says it was cut off; no second walk is made", async () => {
     const s = studio(busy(350), { failAtPage: 2 });
