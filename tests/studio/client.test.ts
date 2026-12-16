@@ -363,6 +363,30 @@ describe("cursor walks", () => {
     expect(await client.listHoppers()).toMatchObject({ kind: "ok", value: [{ id: hopper.id, name: "Reading" }] });
   });
 
+  it("#264: puts a post of a followed blyg into a hopper and takes it out, and says whether a hopper holds it", async () => {
+    const { client, studio } = setup();
+    const imported = studio.importItem({ subscription_id: "s1", remote_id: "r1", content_md: "x" });
+    const hopper = studio.addHopper("Reading");
+    expect(await client.hopperHolds(hopper.id, "s1", "r1")).toEqual({ kind: "ok", value: { held: false, complete: true } });
+    expect((await client.addToHopper(hopper.id, imported.remote_id, "s1")).kind).toBe("ok");
+    expect(studio.seen.at(-1)).toMatchObject({ method: "PUT", path: `/api/hoppers/${hopper.id}/items/s1/r1` });
+    expect(await client.hopperHolds(hopper.id, "s1", "r1")).toEqual({ kind: "ok", value: { held: true, complete: true } });
+    expect(await client.hopperHolds(hopper.id, "s2", "r1")).toEqual({ kind: "ok", value: { held: false, complete: true } });
+    expect(await client.hopperMembers(hopper.id)).toEqual({ kind: "ok", value: { ids: [], complete: true } }); // own items only
+    expect((await client.removeFromHopper(hopper.id, "r1", "s1")).kind).toBe("ok");
+    expect(await client.hopperHolds(hopper.id, "s1", "r1")).toEqual({ kind: "ok", value: { held: false, complete: true } });
+  });
+
+  it("#266: lists the versions of an imported post and reads one", async () => {
+    const { client, studio } = setup();
+    studio.importItem({ subscription_id: "s1", remote_id: "r1", content_md: "one two three", version: 3, history: [{ version: 1, content_md: "one two" }, { version: 2, content_md: "one two three", note: "added three" }] });
+    const got = await client.importedHistory("s1", "r1");
+    expect(got.kind === "ok" && got.value).toMatchObject({ current: 3, withdrawn: false });
+    expect(got.kind === "ok" && got.value.entries.map((e) => [e.version, e.note])).toEqual([[3, null], [2, "added three"], [1, null]]);
+    expect(await client.importedVersion("s1", "r1", 2)).toEqual({ kind: "ok", value: { version: 2, contentMd: "one two three", note: "added three" } });
+    expect((await client.importedVersion("s1", "r1", 9)).kind).toBe("not-found");
+  });
+
   it("says when the membership walk was cut off at its page cap, instead of passing a partial list off as the whole (review P6)", async () => {
     const { client, studio } = setup();
     const hopper = studio.addHopper("Big");

@@ -11,6 +11,8 @@ export interface FeedMenu {
   /** The sort and filter controls, drawn straight into the panel (#450); null when there is nothing to sort or filter yet. */
   controls: ((panel: HTMLElement) => void) | null;
   sources: () => void;
+  /** #261: the "Search posts" row (absent when the Reader cannot search). */
+  search?: () => void;
   /** Absent: no "Advanced feed settings" row. Opens the plugin's settings at the Feed's part. */
   settings?: () => void;
 }
@@ -36,6 +38,7 @@ export function drawMenuPanel(header: HTMLElement, m: FeedMenu): void {
     m.repaint();
   };
   m.controls?.(panel);
+  if (m.search) drawMenuRow(panel, { label: "Search posts", opens: true, cls: "blyg-reader-search", title: "Search the posts of the blygs you follow", run: pick(m.search) });
   drawMenuRow(panel, { label: "Sources", opens: true, cls: "blyg-reader-sources", title: "The blygs your Studio follows: follow one, rename it, or stop", run: pick(m.sources) });
   if (m.settings) drawMenuRow(panel, { label: "Advanced feed settings", opens: true, cls: "blyg-reader-settings", title: "Open this plugin's settings, at the reader section", run: pick(m.settings) });
 }

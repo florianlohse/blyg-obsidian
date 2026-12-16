@@ -26,7 +26,7 @@ describe("mentions as posts", () => {
   it("says in plain words who did what", () => {
     expect(mentionLead(m())).toBe("Bea replied to your item");
     expect(mentionLead(m({ relation: "transclusion", sourceAuthorName: null }))).toBe("b.example quoted your item");
-    expect(mentionLead(m({ relation: null, sourceAuthorName: null, sourceOrigin: null }))).toBe("Someone mentioned your item");
+    expect(mentionLead(m({ relation: null, sourceAuthorName: null, sourceOrigin: null }))).toBe("Someone linked to your item");
   });
   it("shows verified and pending mentions the owner has not hidden, newest first", () => {
     const list = [m({ id: "a", firstSeen: "2026-11-01T00:00:00Z" }), m({ id: "b", hidden: true }), m({ id: "c", status: "failed" }), m({ id: "d", status: "gone" }), m({ id: "e", status: "pending", firstSeen: "2026-11-12T00:00:00Z" })];
@@ -55,7 +55,7 @@ describe("the badge of a mention card", () => {
     expect(mentionBadge("transclusion")).toBe("quoted you");
     expect(mentionBadge("fork")).toBe("forked yours");
     expect(mentionBadge("source")).toBe("cited you");
-    expect(mentionBadge("other" as InboundMention["relation"])).toBe("mentioned you");
+    expect(mentionBadge("other" as InboundMention["relation"])).toBe("linked to you");
   });
   it("hostOf gives the host of an address, and null for none or a broken one", () => {
     expect(hostOf("https://b.example/x")).toBe("b.example");
@@ -104,5 +104,16 @@ describe("where the last-looked time is kept (#315)", () => {
     const s = store(500);
     markMentionsSeen(app, { mentionsSeen: s });
     expect(s.marks).toBe(1);
+  });
+});
+
+describe("#263: an ordinary link is told apart from a reply, a quote, a fork and a citation", () => {
+  const relations: Array<InboundMention["relation"]> = ["stub", "transclusion", "fork", "source", null];
+  it("gives every relation its own badge and its own lead, in a mixed list", () => {
+    const badges = relations.map((r) => mentionBadge(r));
+    expect(badges).toEqual(["replied to you", "quoted you", "forked yours", "cited you", "linked to you"]);
+    expect(new Set(badges).size).toBe(relations.length);
+    const leads = relations.map((r) => mentionLead(m({ relation: r, sourceAuthorName: "Ann" })));
+    expect(leads).toEqual(["Ann replied to your item", "Ann quoted your item", "Ann forked your item", "Ann cited your item", "Ann linked to your item"]);
   });
 });

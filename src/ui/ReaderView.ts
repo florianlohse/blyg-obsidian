@@ -12,7 +12,7 @@ import { isUnread, type InboundMention, type ReadingPost } from "../studio/readi
 import { quickPost } from "./quickMenu";
 import { renderForeign, type ImageMode } from "./defang"; import { excerptOf, ownReplyExcerptOf, replyExcerptOf } from "./readerExcerpt";
 export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
-import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { shownMarker } from "./readerMarkShown"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
+import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { shownMarker } from "./readerMarkShown"; import { openPostSearch } from "./readerSearchModal"; import type { PostSearchHost } from "../app/readerSearchLookup"; import type { PostHopperHost } from "../app/postHoppers"; import type { ReaderLinkHost } from "../app/readerLink"; import type { PostVersionsHost } from "../app/postVersions"; import { openPostVersions } from "./PostVersionsModal"; import { openPostHoppers } from "./PostHopperModal"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
 import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras"; import { ReplyDock } from "./replyDock"; import { replyOffReason, replyTitleOf, syncReplyUi } from "./readerReplyUi";
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
@@ -66,7 +66,7 @@ export interface ChangeMarks {
   subscriptions: number;
 }
 
-export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost {
+export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost, PostSearchHost, PostHopperHost, ReaderLinkHost, PostVersionsHost {
   /** The plugin's own version, shown at the foot of the feed so you can tell which build a device runs. */
   version: string; mentionsSeen?: SeenStore; skipRead?: SkipStore; viewed?(post: ReadingPost): void; /* a post was opened (Feed or Daily): the plugin keeps its id for the quote picker */
   /** Load the stream and the mentions, or say in words why not. */
@@ -790,7 +790,7 @@ export class BlygReaderView extends ItemView {
     }
     row.createDiv({ cls: "blyg-reader-spacer" });
     const canFilter = this.tab === "stream" && this.data !== null && this.data.posts.length > 0;
-    const menu: FeedMenu = { state: this.menu, repaint: () => this.drawHeader(), controls: canFilter ? (panel) => this.drawFilters(panel) : null, sources: () => this.host.openFollowed(), ...(this.host.openSettings ? { settings: () => this.host.openSettings?.("Reader") } : {}) };
+    const menu: FeedMenu = { state: this.menu, repaint: () => this.drawHeader(), controls: canFilter ? (panel) => this.drawFilters(panel) : null, sources: () => this.host.openFollowed(), search: () => openPostSearch(this.app, this.host, () => this.data?.posts ?? [], (p) => this.openPost(p)), ...(this.host.openSettings ? { settings: () => this.host.openSettings?.("Reader") } : {}) };
     // The right end of the first row is the same in the feed and in the Daily (ui/DigestBar.ts): menu, Refresh, then the Feed | Digest toggle. Nothing else is drawn after the toggle: it keeps one fixed slot.
     drawMenuButton(row, menu);
     const refresh = this.button(row, "Refresh", () => void this.checkForNew(true), { cls: "blyg-reader-refresh", title: "Look for new posts" });
@@ -992,7 +992,7 @@ export class BlygReaderView extends ItemView {
         this.cardEls.set(keyOf(p), card);
         this.fillCard(card, p);
         card.addEventListener("click", () => (activeWindow.getSelection()?.toString() ?? "") === "" && this.openPost(p)); // a press that selected some text is a selection, not a tap
-        quickPost(card, () => this.live(p), { open: () => this.openPost(p), reply: () => void this.host.replyTo(p), mark: (read) => void this.setRead(p, read), fetched: () => isFetched(this.notFetched.has(keyOf(p)), this.inFeed(p)), shelf: this.shelfUi.actions(p) }, this.scrollEl);
+        quickPost(card, () => this.live(p), { open: () => this.openPost(p), versions: () => { const api = this.host.postVersions(); if (api) openPostVersions(this.app, api, this.live(p)); }, link: () => void this.host.linkPost(this.live(p)), hopper: () => { const api = this.host.postHoppers(); if (api) openPostHoppers(this.app, api, this.live(p)); }, reply: () => void this.host.replyTo(p), mark: (read) => void this.setRead(p, read), fetched: () => isFetched(this.notFetched.has(keyOf(p)), this.inFeed(p)), shelf: this.shelfUi.actions(p) }, this.scrollEl);
         return card;
       },
       dropped: (key) => this.cardEls.delete(key),
@@ -1069,7 +1069,7 @@ export class BlygReaderView extends ItemView {
   private drawMentions(col: HTMLElement, mentions: InboundMention[]): void {
     this.mentionCards.clear();
     const dismissedTail = drawDismissed(col, this.host, () => this.drawBody(), () => void this.reload(true, { walk: "incremental", mentions: true })); /* #444 */ const shown = visibleMentions(mentions);
-    if (shown.length === 0) col.createDiv({ cls: "blyg-reader-note", text: "No one has mentioned your items yet." });
+    if (shown.length === 0) col.createDiv({ cls: "blyg-reader-note", text: "No one has replied to, quoted or linked to your items yet." });
     for (const m of shown) {
       const card = col.createDiv({ cls: "blyg-reader-row blyg-reader-card blyg-reader-mention" });
       const fill = (): void => this.fillMentionCard(card, m);

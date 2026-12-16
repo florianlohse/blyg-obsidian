@@ -1325,3 +1325,10 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
   height: 0.8em;
 }
 
+<<<<<<< HEAD
+=======
+/* #266: Versions of this post (src/ui/PostVersionsModal.ts). New class names only. */
+.blyg-version-row { margin: 0.4em 0; }
+.blyg-version-head { display: block; width: 100%; text-align: left; white-space: normal; height: auto; padding: 0.5em 0.7em; }
+.blyg-version-body { margin: 0.3em 0 0.6em 0.7em; white-space: pre-wrap; overflow-wrap: anywhere; }
+>>>>>>> 14b7c0e (Reader: browse the versions of a post and what each changed (hub #266))

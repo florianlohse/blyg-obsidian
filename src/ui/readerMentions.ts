@@ -52,7 +52,7 @@ export function mentionBadge(r: InboundMention["relation"]): string {
     case "transclusion": return "quoted you";
     case "fork": return "forked yours";
     case "source": return "cited you";
-    default: return "mentioned you";
+    default: return "linked to you"; // #263: no relation = an ordinary link to the item (the Studio lists exactly stub, transclusion, fork and source besides)
   }
 }
 
@@ -62,7 +62,7 @@ function mentionVerb(r: InboundMention["relation"]): string {
     case "transclusion": return "quoted your item";
     case "fork": return "forked your item";
     case "source": return "cited your item";
-    default: return "mentioned your item";
+    default: return "linked to your item";
   }
 }
 

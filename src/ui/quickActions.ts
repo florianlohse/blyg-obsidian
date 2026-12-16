@@ -4,6 +4,9 @@ import { isUnread, type ReadingPost } from "../studio/reading";
 import { markable, unmarkable } from "../digest/markQueue";
 import { isUnfollowedPost, unfollowedReplyTitle } from "./readerFollow";
 import { SHELF_MAX } from "../studio/shelf";
+import { hopperable } from "../app/postHoppers";
+import { linkable } from "../app/readerLink";
+import { hasVersions } from "../app/postVersions";
 
 /** How long a finger must stay down, and how far it may drift (in pixels) before the press is a scroll, not a press. */
 export const LONG_PRESS_MS = 450;
@@ -55,7 +58,7 @@ export class LongPress {
   }
 }
 
-export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave";
+export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions";
 export interface QuickEntry {
   id: QuickId;
   title: string;
@@ -75,6 +78,12 @@ export interface PostOpts {
   canReply?: boolean;
   /** The shelf (SH1): where the host has one, the menu holds "Save for later" (or "Remove from saved" for a post that is on it). Absent: no such entry. */
   shelf?: { saved: boolean; full: boolean };
+  /** #264: this surface can put the post in a hopper: the menu holds "Add to hopper…" for a post of a blyg you read. */
+  hopper?: boolean;
+  /** #270: this surface can start a new post that links to the post: the menu holds "Link in a new post". */
+  link?: boolean;
+  /** #266: this surface can show the versions of the post: the menu holds "Versions…" for a post that has an earlier one. */
+  versions?: boolean;
 }
 
 /** The menu of one post (a feed card, a post row of the digest). Reply follows the open post's own Reply button: disabled for a withdrawn or own post, plain (no quote) for a blyg you do not follow. */
@@ -94,6 +103,9 @@ export function postEntries(p: ReadingPost, o: PostOpts = {}): QuickEntry[] {
     if (o.shelf.saved) out.push({ id: "unsave", title: "Remove from saved", icon: "bookmark-minus" });
     else out.push({ id: "save", title: "Save for later", icon: "bookmark", ...(o.shelf.full ? { disabled: true, tooltip: `Your shelf is full (${SHELF_MAX} posts). Remove one from Saved first.` } : {}) });
   }
+  if (o.hopper === true && hopperable(p, fetched)) out.push({ id: "hopper", title: "Add to hopper…", icon: "folder-plus" });
+  if (o.link === true && linkable(p) && fetched) out.push({ id: "link", title: "Link in a new post", icon: "link" });
+  if (o.versions === true && hasVersions(p) && fetched) out.push({ id: "versions", title: "Versions…", icon: "history" });
   return out;
 }
 

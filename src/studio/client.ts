@@ -66,7 +66,15 @@ export interface StudioClient {
   /** One item of any blyg, read from its own site without subscribing. Needs `owner:read`. */
   peekItem(origin: string, id: string): Promise<StudioResult<StudioPeek>>;
   /** The change notes of an imported item: `GET /api/imports/{sub}/{id}/history` (read only, `owner:read`), one `{version, note}` per changelog entry that has a note. */
+  /** #266: the versions of an imported item with their dates and change notes (`GET /api/imports/{sub}/{id}/history`, `owner:read`), newest first. */
+  importedHistory(subscriptionId: string, id: string): Promise<StudioResult<{ current: number; withdrawn: boolean; entries: Array<{ version: number; at: string; note: string | null; generated: boolean }> }>>;
+  /** #266: the Markdown of one earlier version of an imported item (`GET /api/imports/{sub}/{id}/versions/{v}`, `owner:read`). */
+  importedVersion(subscriptionId: string, id: string, version: number): Promise<StudioResult<{ version: number; contentMd: string; note: string | null }>>;
   importedNotes(subscriptionId: string, id: string): Promise<StudioResult<{ notes: Array<{ version: number; note: string }> }>>;
+  /** #266: the versions of an imported item with their dates and change notes (`GET /api/imports/{sub}/{id}/history`, `owner:read`). */
+  importedHistory(subscriptionId: string, id: string): Promise<StudioResult<{ current: number; withdrawn: boolean; entries: Array<{ version: number; at: string; note: string | null; generated: boolean }> }>>;
+  /** #266: the Markdown of one version of an imported item (`GET /api/imports/{sub}/{id}/versions/{v}`, `owner:read`). */
+  importedVersion(subscriptionId: string, id: string, version: number): Promise<StudioResult<{ version: number; contentMd: string; note: string | null }>>;
   /** A subscription (whose blyg it is, and its title). Needs `owner:read`. */
   getSubscription(id: string): Promise<StudioResult<StudioSubscription>>;
   /** Every blyg the Studio follows (`GET /subscriptions`, `owner:read`); `complete` is false when the walk stopped at its page cap with more to read. */
@@ -82,9 +90,11 @@ export interface StudioClient {
   /** The ids of the owner's own items in one hopper (rows of `GET /hoppers/{id}/memberships` under `~own`); `complete` is false when the walk stopped at its page cap with more to read. Needs `owner:read`. */
   hopperMembers(hopperId: string): Promise<StudioResult<{ ids: string[]; complete: boolean }>>;
   /** Put one of the owner's items into a hopper; doing it twice changes nothing. Needs `owner:manage`. */
-  addToHopper(hopperId: string, itemId: string): Promise<StudioResult<null>>;
+  addToHopper(hopperId: string, itemId: string, subscriptionId?: string): Promise<StudioResult<null>>;
+  /** #264: whether a hopper holds one item of a blyg the owner reads (`GET /hoppers/{id}/memberships`, walked); `complete` is false when the walk stopped at its page cap, so a "no" is not certain. Needs `owner:read`. */
+  hopperHolds(hopperId: string, subscriptionId: string, remoteId: string): Promise<StudioResult<{ held: boolean; complete: boolean }>>;
   /** Take one of the owner's items out of a hopper; doing it twice changes nothing. Needs `owner:manage`. */
-  removeFromHopper(hopperId: string, itemId: string): Promise<StudioResult<null>>;
+  removeFromHopper(hopperId: string, itemId: string, subscriptionId?: string): Promise<StudioResult<null>>;
   /** The quote picker's list: this Studio's items and the ones imported from blygs the owner reads. An empty `q` lists the newest. */
   search(input: { q?: string; source?: "all" | "mine" | "imported"; limit?: number }): Promise<StudioResult<{ items: StudioHit[] }>>;
   /**
@@ -403,6 +413,23 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { notes } };
     },
 
+    importedHistory: async (subscriptionId: string, id: string) => {
+      const res = await http.send(token, { area: "api", path: `/imports/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(id)}/history` });
+      if (res.status !== 200) return failure(res);
+      const j = res.json;
+      if (!isRecord(j) || typeof j.current !== "number" || !Array.isArray(j.changelog)) return unreadable(res);
+      const entries = (j.changelog as unknown[]).flatMap((e) => (isRecord(e) && typeof e.version === "number" && typeof e.at === "string" ? [{ version: e.version, at: e.at, note: typeof e.note === "string" && e.note.trim() !== "" ? e.note.trim() : null, generated: e.generated === true }] : []));
+      return { kind: "ok", value: { current: j.current, withdrawn: j.withdrawn === true, entries: entries.sort((a, b) => b.version - a.version) } } as const;
+    },
+
+    importedVersion: async (subscriptionId: string, id: string, version: number) => {
+      const res = await http.send(token, { area: "api", path: `/imports/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(id)}/versions/${version}` });
+      if (res.status !== 200) return failure(res);
+      const j = res.json;
+      if (!isRecord(j) || typeof j.version !== "number" || typeof j.contentMd !== "string") return unreadable(res);
+      return { kind: "ok", value: { version: j.version, contentMd: j.contentMd, note: typeof j.note === "string" && j.note.trim() !== "" ? j.note.trim() : null } } as const;
+    },
+
     countMentions: async (itemId: string): Promise<StudioResult<{ count: number; complete: boolean }>> => {
       const walked = await walk("/mentions", { direction: "inbound", targetItemId: itemId }, MENTION_PAGE, MENTION_PAGES, (row) => (isRecord(row) ? row : null));
       if (walked.kind !== "ok") return walked;
@@ -609,13 +636,19 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { ids: walked.value.rows, complete: walked.value.complete } };
     },
 
-    addToHopper: async (hopperId: string, itemId: string): Promise<StudioResult<null>> => {
-      const res = await http.send(token, { method: "PUT", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(OWN)}/${encodeURIComponent(itemId)}` });
+    hopperHolds: async (hopperId: string, subscriptionId: string, remoteId: string): Promise<StudioResult<{ held: boolean; complete: boolean }>> => {
+      const walked = await walk(`/hoppers/${encodeURIComponent(hopperId)}/memberships`, {}, HOPPER_PAGE, HOPPER_PAGES, (row): boolean | null => (isRecord(row) && typeof row.subscriptionId === "string" && typeof row.remoteId === "string" ? row.subscriptionId === subscriptionId && row.remoteId === remoteId : null));
+      if (walked.kind !== "ok") return walked;
+      return { kind: "ok", value: { held: walked.value.rows.some((r) => r), complete: walked.value.complete } };
+    },
+
+    addToHopper: async (hopperId: string, itemId: string, subscriptionId: string = OWN): Promise<StudioResult<null>> => {
+      const res = await http.send(token, { method: "PUT", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(itemId)}` });
       return res.status === 200 ? { kind: "ok", value: null } : failure(res);
     },
 
-    removeFromHopper: async (hopperId: string, itemId: string): Promise<StudioResult<null>> => {
-      const res = await http.send(token, { method: "DELETE", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(OWN)}/${encodeURIComponent(itemId)}` });
+    removeFromHopper: async (hopperId: string, itemId: string, subscriptionId: string = OWN): Promise<StudioResult<null>> => {
+      const res = await http.send(token, { method: "DELETE", area: "api", path: `/hoppers/${encodeURIComponent(hopperId)}/items/${encodeURIComponent(subscriptionId)}/${encodeURIComponent(itemId)}` });
       return res.status === 200 ? { kind: "ok", value: null } : failure(res);
     },
 
@@ -657,6 +690,8 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     classifyLinks: guard(inner.classifyLinks),
     peekItem: guard(inner.peekItem),
     importedNotes: guard(inner.importedNotes),
+    importedHistory: guard(inner.importedHistory),
+    importedVersion: guard(inner.importedVersion),
     getSubscription: guard(inner.getSubscription),
     listSubscriptions: guard(inner.listSubscriptions),
     createSubscription: guard(inner.createSubscription),
@@ -664,6 +699,7 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     deleteSubscription: guard(inner.deleteSubscription),
     listHoppers: guard(inner.listHoppers),
     hopperMembers: guard(inner.hopperMembers),
+    hopperHolds: guard(inner.hopperHolds),
     addToHopper: guard(inner.addToHopper),
     removeFromHopper: guard(inner.removeFromHopper),
     search: guard(inner.search),

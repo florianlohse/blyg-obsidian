@@ -14,6 +14,12 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- **Versions** of a post you follow: press and hold a post that has been edited (or tap the history button in the open post) to see every version with its date and change note, and, for each, the words it added and took out.
+- **Link in a new post**: press and hold a post in the Feed, or tap the link button in an open post, to start a new fragment whose first line is a link to that post. It is a normal draft note; edit or delete it as you like.
+- You can put a post of a blyg you follow into one of your hoppers: press and hold the post in the Feed and choose **Add to hopper…**, or tap the folder button in an open post. Switches show the hoppers that already hold it and change the Studio at once.
+- A plain link to one of your items is now said as "linked to you" in Mentions, instead of the vague "mentioned you", so it is told apart from a reply, a quote, a fork and a citation.
+- A formula (MathML) in a post you read now shows as its text form in code style (its own TeX or text when the post carries one) instead of vanishing.
+- The Feed menu has **Search posts**: type two letters or more and the Studio's search lists the posts of the blygs you follow, also older ones the Reader has not loaded; tap one to open it.
 - The Feed's Sort & filter menu has a **Mark N as read** button: it marks the posts the list shows as read, one after the other, and stops at the first refusal from the Studio.
 - With two Reader tabs open, the "In the digest" chip opens the Daily in the tab you tapped it in, not in the first Reader tab.
 - The Daily has a **Saved** section at the end of today's page (and a line in Contents) listing the posts you saved for later, also older ones. It is a reading list: it changes neither the edition's unread count nor the order Next walks.

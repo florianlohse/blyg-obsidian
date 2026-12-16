@@ -140,6 +140,6 @@ export function relationWords(r: InboundMention["relation"]): string {
     case "transclusion": return "quoted";
     case "fork": return "forked";
     case "source": return "cited";
-    default: return "mentioned";
+    default: return "linked to"; // #263: an ordinary link (no relation)
   }
 }

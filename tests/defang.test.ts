@@ -146,7 +146,7 @@ describe("LEFT OUT, its text kept (parse loosely, emit strictly): anything that 
     embed: ["<embed src=x>after", "after", ["embed"]],
     video: ['<video src="https://t.example/v.mp4">no video</video>z', "z", ["video"]], audio: ["<audio src=x></audio>z", "z", ["audio"]],
     picture: ['<picture><source srcset=x><img src="https://t.example/p.png" alt="p"></picture>', '<span data-blyg-wait="0"></span>', ["picture", "source"]],
-    svg: ['a<svg><image href="https://t.example/p.png"/><text>t</text></svg>b', "ab", ["svg"]], math: ["a<math><mi>x</mi></math>b", "ab", ["math"]],
+    svg: ['a<svg><image href="https://t.example/p.png"/><text>t</text></svg>b', "ab", ["svg"]], math: ["a<math><mi>x</mi></math>b", "a<code class=\"blyg-math\">x</code>b", []],
     script: ["a<script>alert(1)</script>b", "ab", ["script"]], "script, upper case": ["a<SCRIPT>x</SCRIPT >b", "ab", ["script"]],
     "style element": ["a<style>@import url(https://t.example/s.css)</style>b", "ab", ["style"]], link: ['<link rel="stylesheet" href="https://t.example/s.css">x', "x", ["link"]],
     "meta refresh": ['<meta http-equiv="refresh" content="0;url=https://t.example">x', "x", ["meta"]], base: ['<base href="https://t.example/">x', "x", ["base"]],
@@ -252,5 +252,24 @@ describe("plainText", () => {
   });
   it("only ever yields text: a malformed tag cannot survive as markup to the caller that sets it as text", () => {
     expect(plainText("<p>a</p><scr<script>ipt>b")).not.toContain("<");
+  });
+});
+
+describe("#262: a formula stays readable as plain code", () => {
+  const rewrite = (html: string): string => rewriteImages(html, { trustedOrigin: null, mode: "click" }).text ?? "";
+  it("uses the author's own text form first, then the TeX annotation, then the symbols", () => {
+    expect(rewrite('<math alttext="x^2 + y^2 = z^2"><mi>x</mi></math>')).toBe('<code class="blyg-math">x^2 + y^2 = z^2</code>');
+    expect(rewrite('<math><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">\\frac{a}{b}</annotation></semantics></math>')).toBe('<code class="blyg-math">\\frac{a}{b}</code>');
+    expect(rewrite("<math><mi>x</mi><mo>=</mo><mn>2</mn></math>")).toBe('<code class="blyg-math">x=2</code>');
+    expect(rewrite("<math></math>")).toBe('<code class="blyg-math">[formula]</code>');
+  });
+  it("lets no markup or script out of a formula", () => {
+    const out = rewrite('<math alttext="a"><mi onclick="x()">&lt;img src=https://t.example/p.png&gt;</mi><script>alert(1)</script></math>after');
+    expect(out).toBe('<code class="blyg-math">a</code>after');
+    expect(rewrite("<math><mtext>&lt;b&gt;x</mtext></math>")).toBe('<code class="blyg-math">&lt;b&gt;x</code>');
+  });
+  it("does not name math as left out, and keeps what follows an unclosed formula out", () => {
+    expect(rewriteImages("<math><mi>x</mi></math>", { trustedOrigin: null, mode: "click" }).left).toEqual([]);
+    expect(rewrite("a<math><mi>x</mi>")).toBe('a<code class="blyg-math">x</code>');
   });
 });
