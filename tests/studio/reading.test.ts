@@ -37,12 +37,12 @@ describe("readInboundMention", () => {
   it("reads the fields a 'who answered what' inbox needs", () => {
     expect(readInboundMention(m())).toMatchObject({ id: "m1", relation: "stub", status: "verified", hidden: false, sourceAuthorName: "X", sourcePage: "https://x.example/f/s1" });
   });
-  it("an unknown relation reads as null (said as 'mentioned'), an unknown status is refused", () => {
+  it("an unknown relation reads as null (said as 'linked to'), an unknown status is refused", () => {
     expect(readInboundMention(m({ relation: "echo" }))?.relation).toBeNull();
     expect(readInboundMention(m({ status: "weird" }))).toBeNull();
     expect(readInboundMention(m({ id: undefined }))).toBeNull();
   });
   it("says the relation in plain words", () => {
-    expect(["stub", "transclusion", "fork", "source", null].map((r) => relationWords(r as never))).toEqual(["replied to", "quoted", "forked", "cited", "mentioned"]);
+    expect(["stub", "transclusion", "fork", "source", null].map((r) => relationWords(r as never))).toEqual(["replied to", "quoted", "forked", "cited", "linked to"]);
   });
 });

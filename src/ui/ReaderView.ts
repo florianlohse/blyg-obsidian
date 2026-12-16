@@ -1069,7 +1069,7 @@ export class BlygReaderView extends ItemView {
   private drawMentions(col: HTMLElement, mentions: InboundMention[]): void {
     this.mentionCards.clear();
     const dismissedTail = drawDismissed(col, this.host, () => this.drawBody(), () => void this.reload(true, { walk: "incremental", mentions: true })); /* #444 */ const shown = visibleMentions(mentions);
-    if (shown.length === 0) col.createDiv({ cls: "blyg-reader-note", text: "No one has mentioned your items yet." });
+    if (shown.length === 0) col.createDiv({ cls: "blyg-reader-note", text: "No one has replied to, quoted or linked to your items yet." });
     for (const m of shown) {
       const card = col.createDiv({ cls: "blyg-reader-row blyg-reader-card blyg-reader-mention" });
       const fill = (): void => this.fillMentionCard(card, m);
