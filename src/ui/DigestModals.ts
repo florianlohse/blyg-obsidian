@@ -82,3 +82,35 @@ export class DigestTimeModal extends Modal {
     this.contentEl.empty();
   }
 }
+
+/** #195: "Sources": every source of the edition with its post count and a switch; a source switched off is hidden on this page, for this edition only. Nothing is unfollowed. Changes apply when Done is tapped. */
+export class DigestSourcesModal extends Modal {
+  private readonly off: Set<string>;
+  constructor(
+    app: App,
+    private readonly sources: ReadonlyArray<{ key: string; name: string; count: number }>,
+    hidden: ReadonlySet<string>,
+    private readonly apply: (hidden: Set<string>) => void,
+  ) {
+    super(app);
+    this.off = new Set(hidden);
+  }
+
+  override onOpen(): void {
+    this.setTitle("Sources");
+    this.contentEl.createDiv({ cls: "blyg-daily-meta", text: "Hide a source on this page. It stays followed, and only this edition is affected." });
+    for (const s of this.sources) {
+      new Setting(this.contentEl)
+        .setName(s.name)
+        .setDesc(s.count === 1 ? "1 post" : `${s.count} posts`)
+        .addToggle((t) => t.setValue(!this.off.has(s.key)).onChange((on) => (on ? this.off.delete(s.key) : this.off.add(s.key))));
+    }
+    new Setting(this.contentEl)
+      .addButton((b) => b.setButtonText("Done").setCta().onClick(() => (this.apply(new Set(this.off)), this.close())))
+      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
+  }
+
+  override onClose(): void {
+    this.contentEl.empty();
+  }
+}

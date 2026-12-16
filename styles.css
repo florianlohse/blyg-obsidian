@@ -1336,3 +1336,8 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
 
 /* #245: "Earlier" context under a reply in the Daily (src/ui/DigestView.ts). New class name only. */
 .blyg-daily-earlier { display: block; max-width: 100%; text-align: left; white-space: normal; height: auto; padding: 0.2em 0; opacity: 0.75; font-size: 0.9em; }
+
+/* #404: an older story that got a new reply comes back as a small "Update" row (src/ui/DigestView.ts). New class names only. */
+.blyg-daily-update { margin: 0.6em 0; padding-left: 0.6em; border-left: 2px solid var(--background-modifier-border); }
+.blyg-daily-update-headline { display: block; max-width: 100%; text-align: left; white-space: normal; height: auto; padding: 0; font-weight: 600; font-size: 1em; }
+.blyg-daily-update-old { font-style: italic; }

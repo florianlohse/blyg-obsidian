@@ -58,7 +58,7 @@ export class LongPress {
   }
 }
 
-export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions" | "related";
+export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions" | "related" | "hideSource";
 export interface QuickEntry {
   id: QuickId;
   title: string;
@@ -86,6 +86,8 @@ export interface PostOpts {
   versions?: boolean;
   /** #250: this surface can list related notes of the vault. */
   related?: boolean;
+  /** #195: this surface can hide a source for the edition (the Daily). The title names the source. */
+  hideSource?: string;
 }
 
 /** The menu of one post (a feed card, a post row of the digest). Reply follows the open post's own Reply button: disabled for a withdrawn or own post, plain (no quote) for a blyg you do not follow. */
@@ -109,6 +111,7 @@ export function postEntries(p: ReadingPost, o: PostOpts = {}): QuickEntry[] {
   if (o.link === true && linkable(p) && fetched) out.push({ id: "link", title: "Link in a new post", icon: "link" });
   if (o.versions === true && hasVersions(p) && fetched) out.push({ id: "versions", title: "Versions…", icon: "history" });
   if (o.related === true && !p.withdrawn && fetched) out.push({ id: "related", title: "Related notes…", icon: "files" });
+  if (o.hideSource !== undefined && o.hideSource !== "") out.push({ id: "hideSource", title: `Hide posts from ${o.hideSource} today`, icon: "eye-off", tooltip: "Hide this source on this page only; nothing is unfollowed. Undo it under Sources in the menu, or with Show all" });
   return out;
 }
 
