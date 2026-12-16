@@ -14,6 +14,8 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- **@handle suggestions:** typing `@` in a note of a Studio folder offers your Studio's address book (contacts); choosing one only writes the handle. In the Reader, a post card's long-press menu has **Add author to address book…** (needs the token permission `owner:manage`). Studios without an address book show nothing.
+- The panel has a folded **Audience** block for an item of your Studio: what its visibility is (a public item cannot be made private again), and **Public responses** (Studio's setting, Show, Hide) with a sheet that says what changes before it does. No new version is made.
 - An open post that was revised shows its newest change note as a quiet line (**Changed in version 3: …**) with **All versions** opening the full history. A revised post with no note says **Revised in version N**.
 - **TL;DR** for an open post (only with the AI layer on, and only for posts of some length): one tap writes a short summary, labelled as written by the model, not the author. The post is not changed or marked read, and nothing is kept after the session. It uses the same model, key, agreement and token count as the Daily, and shows in "Show what the digest sent".
 - Settings show a quiet **A newer Studio is available** line when your Studio itself has seen a newer release; nothing is shown when it cannot say.
