@@ -1333,3 +1333,6 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
 /* #250: Related notes (src/ui/RelatedNotesModal.ts). New class names only. */
 .blyg-related-row { display: block; width: 100%; text-align: left; white-space: normal; height: auto; margin: 0.3em 0; padding: 0.5em 0.7em; }
 .blyg-related-row small { display: block; opacity: 0.7; }
+
+/* #245: "Earlier" context under a reply in the Daily (src/ui/DigestView.ts). New class name only. */
+.blyg-daily-earlier { display: block; max-width: 100%; text-align: left; white-space: normal; height: auto; padding: 0.2em 0; opacity: 0.75; font-size: 0.9em; }

@@ -15,6 +15,7 @@ import { kickerOf } from "../digest/kicker";
 import { earned, explicitGroups, projectPast } from "../digest/storyRules";
 import { isReplyToMine } from "./readerFeed";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
+import { earlierParent } from "../digest/earlierContext";
 import type { SeenVersion } from "../digest/versionMap";
 import { coverageNote, type Coverage } from "../digest/editionPosts";
 import { inputReadDue, newEditionReadDue } from "../digest/inputRead";
@@ -897,11 +898,21 @@ export class BlygDailyView extends ItemView {
     const preview = saved !== "" ? saved : previewOf(p) || (isImageOnly(p) ? IMAGE_POST : ""); // a post of pictures only is called what it is
     this.toYou(row, p, main);
     const previewEl = preview ? main.createDiv({ cls: "blyg-daily-preview", text: preview }) : null;
+    this.earlier(main, p);
     keepSavedMark(who, p, this.host.shelf, this.savedPainters);
     row.addEventListener("click", () => this.openEntry(p));
     this.quick(row, p);
     drawImageMark(previewEl ?? main, this.imageCount(p)); // no thumbnail in a group's list either: a small mark
     this.paintRead(row, row.createDiv({ cls: "blyg-story-markslot" }), [p]);
+  }
+
+  /** #245: a reply to a post from before this edition shows that parent as quiet "Earlier" context. It opens the parent but is not part of the page: not counted, not in the order Next walks. */
+  private earlier(main: HTMLElement, p: ReadingPost): void {
+    const m = this.modelNow;
+    const parent = m && this.viewing === null ? earlierParent(p, this.merged, m.since, this.windowRule === WINDOW_BY_CREATED) : null;
+    if (parent === null) return;
+    const line = main.createEl("button", { cls: "blyg-daily-earlier blyg-reader-quiet", text: `Earlier, from ${parent.authorName ?? parent.subscriptionTitle}: ${previewOf(parent, 90) || "(no text)"}`, attr: { title: "Open the post this answers (it is from before this edition)" } });
+    line.addEventListener("click", (e) => (e?.stopPropagation?.(), this.openEntry(parent)));
   }
 
   /** A post that answers one of the owner's own items looks as it does in the Feed: a green edge and the "reply to you" tag (#423). `tag`: where the tag goes (rows that have a body line). */

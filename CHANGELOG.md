@@ -14,6 +14,7 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- In the Daily, a reply to a post from before the edition shows that post as a quiet **Earlier, from …** line under the reply. It opens the older post and is not counted as part of the edition.
 - **Related notes** for an open post: a button finds notes that share words with it, only in the folders you list under Settings, Related notes. The matching runs on this device, nothing is sent, and notes outside those folders are never read.
 - **Studio: restore an earlier version into this note** (a command, for the note of one of your items): pick a published version, see what the note's text would become, and replace it. Properties stay, nothing is sent, and a change you make while the window is open is never overwritten.
 - The Daily's menu has **Save headlines and links to a note**: one tap makes a new note with today's story headlines and a link to each post (not their texts). Opening or refreshing the Daily never writes to your vault.
