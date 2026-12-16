@@ -12,7 +12,7 @@ import { isUnread, type InboundMention, type ReadingPost } from "../studio/readi
 import { quickPost } from "./quickMenu";
 import { renderForeign, type ImageMode } from "./defang"; import { excerptOf, ownReplyExcerptOf, replyExcerptOf } from "./readerExcerpt";
 export { excerptOf }; import { routeOwnLinks } from "./readerOwnLinks";
-import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
+import { ownSourceText } from "./readerOwnPost"; import { Trail } from "./readerTrail"; import { drawFilterTail } from "./readerFilterTail"; import { shownMarker } from "./readerMarkShown"; import { activeFilters, arrange, isReplyToMine, OWN_SOURCE, readFilter, cardOf, DEFAULT_FILTER, frameable, LENGTH_LABELS, postOfQuote, readingTimeLabel, relativeTime, SORT_LABELS, sourcesOf, type FeedFilter, type FeedLength, type FeedSort } from "./readerFeed";
 import { type ReaderFont } from "./readerFonts";
 import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras";
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
@@ -128,7 +128,7 @@ const keyOf = (p: ReadingPost): string => `${p.subscriptionId}/${p.remoteId}`;
 export class BlygReaderView extends ItemView {
   private data: ReaderData | null = null;
   private tab: "stream" | "mentions" = "stream";
-  private shown: ReadingPost | null = null; private readonly autoRead = new AutoRead({ enabled: () => this.host.autoRead(), current: () => this.shown, live: (p) => this.live(p), mark: (p) => void this.setRead(p, true) });
+  private shown: ReadingPost | null = null; private readonly markBusy = { on: false }; private readonly autoRead = new AutoRead({ enabled: () => this.host.autoRead(), current: () => this.shown, live: (p) => this.live(p), mark: (p) => void this.setRead(p, true) });
   private filter: FeedFilter = { ...DEFAULT_FILTER };
   /** Keep the feed's choices (order, blyg, length, unread) in the settings: every change goes through here. */
   private saveFilter(): void {
@@ -834,7 +834,7 @@ export class BlygReaderView extends ItemView {
     chip("Unread only", this.filter.unreadOnly, "Show only posts you have not read", (v) => { this.filter.unreadOnly = v; });
     chip("Replies to my posts", this.filter.repliesToMe, "Show only replies to your own posts", (v) => { this.filter.repliesToMe = v; });
     if (this.shelfUi.usable) chip(`Saved (${this.shelfUi.count})`, this.shelfUi.view !== null, "Show only the posts you saved for later (your shelf)", (v) => void this.shelfUi.show(v));
-    drawFilterTail(chips, { shown: this.shelfUi.view?.length ?? arrange(posts, this.filter, this.mineIds).length, total: posts.length, filtered: activeFilters({ ...this.filter, sort: "newest" }) > 0, button: (text, onClick, opts) => this.button(chips, text, onClick, opts), clear: () => this.clearFilters() });
+    drawFilterTail(chips, { shown: this.shelfUi.view?.length ?? arrange(posts, this.filter, this.mineIds).length, total: posts.length, filtered: activeFilters({ ...this.filter, sort: "newest" }) > 0, button: (text, onClick, opts) => this.button(chips, text, onClick, opts), clear: () => this.clearFilters(), markShown: shownMarker(this.shelfUi.view?.map((q) => this.live(q)) ?? arrange(posts, this.filter, this.mineIds), { setRead: (q) => this.setRead(q, true), isRead: (q) => !isUnread(this.live(q)), sleep: (ms) => new Promise((r) => window.setTimeout(r, ms)), say: (t) => this.setStatus(t), repaint: () => { this.drawHeader(); this.drawBody(); }, busy: this.markBusy }) });
   }
 
   /**
