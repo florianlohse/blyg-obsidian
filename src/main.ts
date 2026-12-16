@@ -59,7 +59,7 @@ import { isEmptySettingsData, readMirror } from "./settings/mirror";
 import { replyPreviewExtension } from "./editor/replyPreviewExtension";
 import { previewOfPost, resolvePreview, type PreviewResult } from "./studio/previewResolver";
 import { drawPreview, type PreviewDeps } from "./ui/replyPreview"; import { previewSourceDeps } from "./app/previewSources"; import { showInReader } from "./app/readerShow";
-import { limiter } from "./ui/readerMentions"; import { createReaderLookups } from "./app/readerLookups";
+import { limiter } from "./ui/readerMentions"; import { createReaderLink } from "./app/readerLink"; import { createReaderLookups } from "./app/readerLookups";
 import type { ReaderCacheData, ReaderCacheStore } from "./app/readerCacheStore";
 import { createReaderStore } from "./app/readerStore";
 import { deviceId } from "./digest/sync/device";
@@ -928,7 +928,7 @@ export default class BlygPlugin extends Plugin {
         notify: (text, ms) => void new Notice(text, ms),
         show: (outcome) => this.show(outcome),
       }),
-      ...this.readerLookups, // the reader's one-off Studio questions (app/readerLookups.ts)
+      ...this.readerLookups, linkPost: createReaderLink({ excerpt: (post) => excerptOf(post.contentHtml, 60), createFragment: (body) => this.createNote("fragment", body), notify: (text, ms) => void new Notice(text, ms) }), // the reader's one-off Studio questions (app/readerLookups.ts)
       openOwnItem: async (itemId) => {
         const file = this.app.vault.getMarkdownFiles().find((f) => this.app.metadataCache.getFileCache(f)?.frontmatter?.blyg_id === itemId);
         if (!file) return false;
