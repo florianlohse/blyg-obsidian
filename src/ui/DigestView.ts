@@ -18,6 +18,7 @@ import { WINDOW_BY_CREATED } from "../digest/windowRule";
 import type { SeenVersion } from "../digest/versionMap";
 import { coverageNote, type Coverage } from "../digest/editionPosts";
 import { inputReadDue, newEditionReadDue } from "../digest/inputRead";
+import { missingNote, type Unresolved } from "../app/readerMissing";
 import { byNewestPost, drawnSections, type Drawn } from "../digest/order";
 import { IMAGE_POST, byLine, contentLine, topicOf } from "../digest/singleLine";
 import { isImageOnly } from "../digest/quotes";
@@ -64,9 +65,11 @@ export interface DigestHost {
   /** Refresh, the feed's action (src/app/readerRefresh.ts): ask the Studio to fetch, read the list once, keep it. No AI request here (the digest's Refresh may write texts afterwards, see `ai.autoOn`). Absent: Refresh reads the saved list again. */
   refresh?(o: { held: { posts: ReadingPost[]; mentions: InboundMention[] } | null; alive: () => boolean; status: (text: string) => void }): Promise<{ ok: true; coverage?: Coverage; list: { posts: ReadingPost[]; mentions: InboundMention[] }; note?: string } | { ok: false; message: string; cancelled?: true }>;
   /** The current edition for these posts (src/digest/editionHost.ts): its window, and the stories and Mixed bag it has settled. Absent `id`/`grouped`: group the window afresh. */
-  edition(posts: readonly ReadingPost[]): Promise<{ missing?: number; win?: number; id?: number; since: number; until: number; grouped?: Grouped; checking?: true; auto?: { note?: string }; usage?: { tokens: number; cost: number | null }; editor?: string }>;
+  edition(posts: readonly ReadingPost[]): Promise<{ missing?: number; missingRefs?: Array<{ id: string; sub: string }>; win?: number; id?: number; since: number; until: number; grouped?: Grouped; checking?: true; auto?: { note?: string }; usage?: { tokens: number; cost: number | null }; editor?: string }>;
   /** The edition's posts for this list: the list's plus the posts only this device's file still holds (src/digest/editionPosts.ts), so the saved list's 200 cannot take posts out of the edition. Absent: the list alone. */
   retain?(posts: readonly ReadingPost[]): Promise<{ posts: ReadingPost[]; retainedOnly: number }>;
+  /** Fetch posts the edition names and this device does not hold from the Studio by id (src/app/readerMissing.ts); what arrives is kept in the cache. Absent: the Daily only re-reads the list. */
+  fetchMissing?(refs: ReadonlyArray<{ id: string; sub: string }>): Promise<{ posts: ReadingPost[]; unresolved: Unresolved[] } | null>;
   /** What the last walk down to the window's start found (null: none made). */
   coverage?(): Promise<Coverage | null>;
   /** Note the versions of the posts just read (which version this device has seen, and when it first saw it: src/digest/versionMap.ts) and answer with the lookup that dates corrections. Absent: corrections follow the reader alone. */
@@ -186,6 +189,8 @@ export class BlygDailyView extends ItemView {
   private checking = false;
   /** Posts the edition's record names that this device does not hold, as of the last model. */
   private missingInputs = 0;
+  /** Posts the edition names that could not be fetched by id at the last open, and why (reader sync phase 4). */
+  private unresolved: Unresolved[] = [];
   private unwatchSync: (() => void) | null = null;
   /** For the report's I6 check: when a change of another device was last seen, when the page was last painted, when the list was saved, and the last time given (so two events never share a time). */
   private changeSeen: number | null = null;
@@ -510,14 +515,26 @@ export class BlygDailyView extends ItemView {
     const readFrom = this.tick(); // a change seen after this is not in the model made below
     // The edition's posts: the list's and the ones only this device's file still holds. A retained post is shown as the list last said (its read mark from the mark queue when one is waiting).
     const kept = await this.host.retain?.(list.posts).catch(() => null);
-    const posts = kept?.posts ?? list.posts;
+    let posts = kept?.posts ?? list.posts;
     this.merged = posts;
     this.retainedOnly = kept?.retainedOnly ?? 0;
     this.queue()?.apply(posts, savedAt);
     this.listSavedAt = savedAt;
     this.list = { posts: list.posts, mentions: list.mentions };
     this.byId = new Map(posts.map((p) => [p.remoteId, p]));
-    const win = await this.host.edition(posts);
+    let win = await this.host.edition(posts);
+    // Reader sync phase 4: posts the edition names and this device does not hold are fetched from the Studio by id (never a re-read of the whole list); one more look at the edition with them in hand.
+    this.unresolved = [];
+    if (this.viewing === null && !win.checking && win.missingRefs?.length && this.host.fetchMissing) {
+      const got = await this.host.fetchMissing(win.missingRefs).catch(() => null);
+      this.unresolved = got?.unresolved ?? [];
+      if (got && got.posts.length > 0) {
+        posts = [...posts, ...got.posts.filter((p) => !this.merged.some((m) => m.remoteId === p.remoteId))];
+        this.merged = posts;
+        this.byId = new Map(posts.map((p) => [p.remoteId, p]));
+        win = await this.host.edition(posts);
+      }
+    }
     const seen = await this.host.versions?.(posts).catch(() => undefined);
     if (this.host.coverage && this.coverageFresh === null) this.coverage = await this.host.coverage().catch(() => null);
     const aiOn = this.host.ai?.enabled() === true;
@@ -529,6 +546,8 @@ export class BlygDailyView extends ItemView {
     this.syncText = this.checking ? ["Checking for your other devices…"] : ((await this.host.syncLines?.(win.id ?? null).catch(() => [])) ?? []);
     const gap = this.checking ? null : coverageNote(this.coverage);
     if (gap !== null) this.syncText = [...this.syncText, gap];
+    const lack = this.checking ? null : missingNote(this.unresolved);
+    if (lack !== null) this.syncText = [...this.syncText, lack];
     const ids = new Set([...storiesOf(model).flatMap((c) => c.posts.map((p) => p.remoteId)), ...model.mixed.map((p) => p.remoteId)]);
     // "New" is a post the Studio first saw after the previous read of this view; a post that merely joined it (an older one a walk back to the window's start brought in) is not new.
     const after = this.lastReadAt ?? 0;

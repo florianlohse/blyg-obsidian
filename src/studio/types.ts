@@ -114,6 +114,8 @@ export interface StudioImported {
   contentHtml: string;
   /** The origin's Markdown, when the Studio sends it (the quote lookup parses it). */
   contentMd?: string;
+  /** The whole answer as the Studio sent it (author, dates, page, stubOf, ...): what `postFromImported` builds a reading row from. */
+  row?: Record<string, unknown>;
 }
 
 export interface StudioManifest {

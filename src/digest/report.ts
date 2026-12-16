@@ -181,6 +181,8 @@ export interface HostFacts {
   /** What the blind-register rule did for the current edition on this device (sync/state.ts `blindFacts`). Absent: not recorded. */
   /** The reader's one cache (app/readerStore.ts `StoreFacts`): rows, size, oldest day, files of other devices. Absent: not recorded; null: no cache on this device. */
   store?: { rows: number; bytes: number; oldestDay: string | null; foreign: number; migrated: boolean } | null;
+  /** Posts the edition named and this device did not hold, at the last open (app/readerMissing.ts `MissingFacts`): named, fetched, unresolved and why. Absent: not recorded; null: nothing was named this session. */
+  missing?: { named: number; fetched: number; unresolved: number; why: Partial<Record<string, number>>; requests: number } | null;
   adopt?: { yielded: number; blind: number; maker: boolean; devices: number } | null;
   deviceLines: readonly string[];
   settings: { useAi: boolean; autoWrite: boolean; time: string; model: string; host: string };

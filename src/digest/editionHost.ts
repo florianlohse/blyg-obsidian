@@ -34,6 +34,8 @@ export interface EditionInfo {
   win?: number;
   /** How many posts the edition's record names (in a story or the Mixed bag) that this device does not hold: another device saw them first. 0 or absent: none. Withdrawn posts count as held. */
   missing?: number;
+  /** The missing posts whose subscription the record knows (post id and subscription id): what the page can fetch from the Studio by id. */
+  missingRefs?: Array<{ id: string; sub: string }>;
   /** True: this device is still checking whether another device made this edition; nothing was made or saved: `grouped` is only what the posts group into now. */
   checking?: true;
 }
@@ -68,14 +70,16 @@ export class Editions {
       const win = windowOf(r.edition, now);
       const byCreated = r.edition.win === WINDOW_BY_CREATED;
       const live = livePosts(posts, win.since, win.until, byCreated);
-      const next = assignPosts(r.edition, live, now);
+      const assigned = assignPosts(r.edition, live, now);
+      const next = this.ports.sync ? withSubs(assigned, posts) : assigned; // the subscription table only travels through the synced store
       const held = new Set(posts.map((p) => p.remoteId));
       // A story with saved text stays a story whatever its members' dates (I1): under the creation-date rule its members may lie outside the window, so they are resolved from every post held;
       // only the posts of the window can be single posts.
       const pool = byCreated ? withTextMembers(next, live, posts) : live;
       const drawn = byCreated ? new Set(live.map((p) => p.remoteId)) : undefined;
       const lost = missingInputs(next, held);
-      const info = { ...win, ...(next.win ? { win: next.win } : {}), ...(lost > 0 ? { missing: lost } : {}) };
+      const refs = lost > 0 ? missingRefs(next, held) : [];
+      const info = { ...win, ...(next.win ? { win: next.win } : {}), ...(lost > 0 ? { missing: lost } : {}), ...(refs.length > 0 ? { missingRefs: refs } : {}) };
       if (r.created && this.ports.sync?.hold?.(r.edition.id)) return { ...info, grouped: groupOf(next, pool, held, drawn), checking: true }; // shown, not saved
       if (r.created || next !== r.edition) await this.save({ v: 1, editions: [...r.store.editions.filter((e) => e.id !== next.id), next] });
       return { ...info, grouped: groupOf(next, pool, held, drawn), ...(next.auto ? { auto: next.auto } : {}), ...(next.usage ? { usage: next.usage } : {}), ...(next.editor ? { editor: next.editor } : {}) };
@@ -114,6 +118,19 @@ export class Editions {
 /** How many posts the record names that `held` does not hold (the same inputs the report's I5-inputs check counts). */
 export function missingInputs(rec: EditionRec, held: ReadonlySet<string>): number {
   return new Set([...rec.stories.flatMap((s) => s.posts), ...rec.mixed].filter((id) => !held.has(id))).size;
+}
+
+/** The record with the subscription of every held post it names (post id to subscription id); the same record when nothing is new. */
+export function withSubs(rec: EditionRec, posts: readonly ReadingPost[]): EditionRec {
+  let subs: Record<string, string> | null = null;
+  for (const p of posts) if (p.subscriptionId !== "" && p.remoteId in rec.seen && (subs ?? rec.subs)?.[p.remoteId] !== p.subscriptionId) (subs ??= { ...rec.subs })[p.remoteId] = p.subscriptionId;
+  return subs ? { ...rec, subs } : rec;
+}
+
+/** The posts the record names that `held` does not hold and whose subscription it knows: what can be fetched by id. */
+export function missingRefs(rec: EditionRec, held: ReadonlySet<string>): Array<{ id: string; sub: string }> {
+  const ids = new Set([...rec.stories.flatMap((s) => s.posts), ...rec.mixed].filter((id) => !held.has(id)));
+  return [...ids].flatMap((id) => (rec.subs?.[id] ? [{ id, sub: rec.subs[id] }] : []));
 }
 
 /** `live`, and the held posts that are members of a story with saved text and are not in `live` (outside the window): the story stays drawn with all its members. */

@@ -12,6 +12,7 @@ import { hashText } from "../llm";
 import { parseHistory, type PastEdition } from "../history";
 import { localDay } from "../budget";
 import { WINDOW_BY_CREATED } from "../windowRule";
+import { ownSubs, toTable, unionSubs } from "./subs";
 
 export interface Reg<T = unknown> {
   /** Logical clock: the highest counter this device had seen, plus one. */
@@ -185,6 +186,7 @@ export function projectEdition(j: EdState): EditionRec | null {
     return rec;
   });
   stories.sort((a, b) => (a.posts.length ? (j.posts[a.posts[0] as string] ?? 0) : Infinity) - (b.posts.length ? (j.posts[b.posts[0] as string] ?? 0) : Infinity) || (a.id < b.id ? -1 : 1));
+  const subs = unionSubs(j);
   const postSections = strMap(j, "pSec/", 40);
   const postLines = strMap(j, "pLine/", 80);
   const postGroups = strMap(j, "pGrp/", 100);
@@ -214,6 +216,7 @@ export function projectEdition(j: EdState): EditionRec | null {
     ...(win === WINDOW_BY_CREATED ? { win: WINDOW_BY_CREATED } : {}),
     ...(au !== undefined && au !== null && isObj(au) ? { auto: autoOf(au) } : {}),
     ...(used ? { usage: { tokens, cost } } : {}),
+    ...(Object.keys(subs).length ? { subs } : {}),
     ...(Object.keys(postSections).length ? { postSections } : {}),
     ...(names.length ? { sections: names } : {}),
     ...(Object.keys(sectionAbout).length ? { sectionAbout } : {}),
@@ -299,6 +302,13 @@ export function applyChange(own: EdState, base: EditionRec | null, next: Edition
   if ((next.editor ?? "") !== (base?.editor ?? "")) set("editor", next.editor ?? "");
   // The window rule the edition was made with: set once by the device that makes it (a register no other code changes), read back by every device.
   if (next.win !== undefined && next.win !== base?.win) set("win", next.win);
+  // The subscriptions of the posts this device held (reader sync phase 4): only what no device's table says yet, in this device's own table.
+  if (next.subs) {
+    const mine = ownSubs(own);
+    const before = JSON.stringify(mine);
+    for (const [id, sub] of Object.entries(next.subs)) if (id in next.seen && base?.subs?.[id] !== sub) mine[id] = sub;
+    if (JSON.stringify(mine) !== before) set(`subs/${own.device}`, toTable(mine));
+  }
   if (next.usage && next.usage.tokens !== (base?.usage?.tokens ?? 0)) {
     const mine = ownUsage(own);
     const dt = next.usage.tokens - (base?.usage?.tokens ?? 0);

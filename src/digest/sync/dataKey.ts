@@ -72,7 +72,7 @@ const isStr = (v: unknown): v is string => typeof v === "string";
  * `s` with everything up to and including `step` given up (a copy; `s` is not changed):
  *   cache      the section cache (`sx/`): another device sorts again if it ever needs it;
  *   lines      the single posts' lines and the sections' bylines (`pLine/`, `about/`): backfilled by a later write;
- *   placement  the single posts' sections and groups (`pSec/`, `pGrp/`, `gLine/`): they show in the Mixed bag until the device has the full state;
+ *   placement  the subscription table (`subs/`: a device then fetches a missing post by listing, as before) and the single posts' sections and groups (`pSec/`, `pGrp/`, `gLine/`): they show in the Mixed bag until the device has the full state;
  *   singles    the single posts themselves (their `place/` and first-seen time): the adopting device finds them in its own list; only stories and their members stay;
  *   marker     the stories and their texts too: what stays says that the edition exists (its id, creator, window rule, order, usage) and that its one automatic attempt was made (`auto`) and who
  *              holds the write (`lock`), so no other device makes its own edition or pays for the texts again.
@@ -84,7 +84,7 @@ export function trimState(s: EdState, step: TrimStep): EdState {
   const drop = (test: (k: string) => boolean): void => void (regs = Object.fromEntries(Object.entries(regs).filter(([k]) => !test(k))));
   if (at >= 1) drop((k) => k.startsWith("sx/"));
   if (at >= 2) drop((k) => k.startsWith("pLine/") || k.startsWith("about/"));
-  if (at >= 3) drop((k) => k.startsWith("pSec/") || k.startsWith("pGrp/") || k.startsWith("gLine/"));
+  if (at >= 3) drop((k) => k.startsWith("subs/") || k.startsWith("pSec/") || k.startsWith("pGrp/") || k.startsWith("gLine/"));
   if (at >= 4) {
     const stories = new Set(Object.keys(regs).filter((k) => k.startsWith("story/")).map((k) => k.slice(6)));
     const member = (id: string): boolean => {

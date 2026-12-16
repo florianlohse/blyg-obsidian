@@ -197,7 +197,7 @@ describe("digestChecks", () => {
   it("every line has an id, a verdict and a detail with ids and counts only", () => {
     const l = list(["m1a"]);
     const lines = digestChecks(page([pageStory(1)], l), record([recStory(1)]), l, host(record([recStory(1)])));
-    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "I7-adopt", "R-store", "I10-rules", "W-runs", "W-key"]);
+    expect(lines.map((x) => x.id)).toEqual(["I1-held", "I1-cap", "I1-lines", "I2-writers", "I4-vocab", "I3-groups", "I5-inputs", "I6-sync", "I7-catchall", "I8-images", "I9-photos", "I7-adopt", "R-store", "R-missing", "I10-rules", "W-runs", "W-key"]);
     for (const x of lines) expect(x.detail).not.toMatch(/Headline|Writer|\s{2}/);
   });
 
@@ -243,5 +243,15 @@ describe("R-store (reader sync phase 3)", () => {
     expect(get(undefined)).toMatchObject({ verdict: "n/a", detail: "not recorded" });
     expect(get(null)).toMatchObject({ verdict: "n/a", detail: "no cache on this device" });
     expect(get({ rows: 812, bytes: 2_097_152, oldestDay: "2030-02-01", foreign: 0, migrated: true })).toMatchObject({ verdict: "n/a", detail: "rows=812 kb=2048 oldest_day=2030-02-01 foreign_files=0 migrated=yes" });
+  });
+});
+
+describe("R-missing (reader sync phase 4)", () => {
+  it("is an observation: counts and reasons only", () => {
+    const l = list([]);
+    const get = (m: HostFacts["missing"]) => run(page([], l), null, l, host(null, m === undefined ? {} : { missing: m })).get("R-missing");
+    expect(get(undefined)).toMatchObject({ verdict: "n/a", detail: "not recorded" });
+    expect(get(null)).toMatchObject({ verdict: "n/a", detail: "nothing named this session" });
+    expect(get({ named: 5, fetched: 3, unresolved: 2, why: { "not-imported": 1, offline: 1 }, requests: 6 })).toMatchObject({ verdict: "n/a", detail: "named=5 fetched=3 unresolved=2 not-imported=1 offline=1 requests=6" });
   });
 });

@@ -62,6 +62,8 @@ export interface EditionRec {
   groupLines?: Record<string, string>;
   /** When each post was first seen in this edition. */
   seen: Record<string, number>;
+  /** The subscription each post is imported under (post id to subscription id), so a device that does not hold a post can fetch it from the Studio by id (reader sync phase 4). Ids only; the synced form is a compact per-device table (`subs/<device>`, src/digest/sync/subs.ts). */
+  subs?: Record<string, string>;
   /** Present once the automatic write has been tried for this edition (it is never tried twice); `note`: why it did not write, plain text; `by`: the device that made the attempt (its id; absent in a claim of an older build). */
   auto?: { note?: string; by?: string };
   /** The tokens (as counted) and rough cost of the runs of this edition, for the footer. cost null: unknown price. */
