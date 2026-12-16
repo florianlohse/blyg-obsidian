@@ -10,6 +10,7 @@ import { contractVerdict, incompatibleMessage, type ContractVerdict } from "./ve
 import { OPERATION, TANGLE_CONTRACT, contractAtLeast, offers } from "./capabilities";
 import { readShelf, readShelvedRow, SHELF_OPERATIONS, type Shelf, type ShelfEntry, type ShelfPutResult } from "./shelf";
 import { readFollowed, readProposal, type StudioFollowAnswer, type StudioFollowed } from "./subscriptions";
+import { readQuoteFreshness, type QuoteFreshnessReport } from "./quoteFreshness";
 import { readInboundMention, readOwnReadingEntry, readReadingPost, type InboundMention, type ReadingPost } from "./reading";
 
 /** What the gate remembers about a Studio's contract (per plugin session, so a publish does not ask every time); "Check connection" asks again. */
@@ -73,6 +74,8 @@ export interface StudioClient {
   importedNotes(subscriptionId: string, id: string): Promise<StudioResult<{ notes: Array<{ version: number; note: string }> }>>;
   /** #268: the published versions of one of the owner's own items, newest first, with their text (`GET /api/items/{id}/versions`, `owner:read`); `complete` is false when the walk stopped at its page cap. */
   listItemVersions(id: string): Promise<StudioResult<{ versions: Array<{ version: number; publishedAt: string; note: string | null; contentMd: string; withdrawn: boolean }>; complete: boolean }>>;
+  /** #265: which quotes of one of the owner's threads have newer versions (`GET /api/items/{id}/freshness`, `owner:read`). Read only: nothing is refreshed (the Studio's refresh publishes). */
+  itemFreshness(id: string): Promise<StudioResult<QuoteFreshnessReport>>;
   /** A subscription (whose blyg it is, and its title). Needs `owner:read`. */
   getSubscription(id: string): Promise<StudioResult<StudioSubscription>>;
   /** Every blyg the Studio follows (`GET /subscriptions`, `owner:read`); `complete` is false when the walk stopped at its page cap with more to read. */
@@ -436,6 +439,13 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
       return { kind: "ok", value: { versions: [...walked.value.rows].sort((a, b) => b.version - a.version), complete: walked.value.complete } } as const;
     },
 
+    itemFreshness: async (id: string) => {
+      const res = await http.send(token, { area: "api", path: `/items/${encodeURIComponent(id)}/freshness` });
+      if (res.status !== 200) return failure(res);
+      const report = readQuoteFreshness(res.json);
+      return report === null ? unreadable(res) : ({ kind: "ok", value: report } as const);
+    },
+
     countMentions: async (itemId: string): Promise<StudioResult<{ count: number; complete: boolean }>> => {
       const walked = await walk("/mentions", { direction: "inbound", targetItemId: itemId }, MENTION_PAGE, MENTION_PAGES, (row) => (isRecord(row) ? row : null));
       if (walked.kind !== "ok") return walked;
@@ -699,6 +709,7 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
     importedHistory: guard(inner.importedHistory),
     importedVersion: guard(inner.importedVersion),
     listItemVersions: guard(inner.listItemVersions),
+    itemFreshness: guard(inner.itemFreshness),
     getSubscription: guard(inner.getSubscription),
     listSubscriptions: guard(inner.listSubscriptions),
     createSubscription: guard(inner.createSubscription),

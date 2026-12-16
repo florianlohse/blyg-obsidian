@@ -36,6 +36,18 @@ describe("facts about one item", () => {
     expect(facts).toEqual({ item: { status: "public", version: 2, workingHash: await contentHash("Hello."), created: item.created, updated: item.updated }, mentions: { count: 2, complete: true }, hoppers: [], at: NOW.getTime() });
   });
 
+  it("#265: a published thread reports its quotes that have a newer version; a fragment, a draft or an unreadable answer reports none", async () => {
+    const { studio, client } = setup();
+    const thread = studio.seed({ kind: "thread", content_md: "T", status: "public", version: 1 });
+    studio.freshness.set(thread.id, { id: thread.id, version: 1, dirty: false, stale: 1, blocking: 0, behind: 1, quotes: [{ id: "q", baked: 1, held: 2, live: 2, partial: false, status: "behind" }] });
+    expect((await loadStudioFacts(client, thread.id, clock)).quotes).toEqual({ stale: 1, quotes: [{ id: "q", origin: null, status: "behind" }] });
+    const fragment = studio.seed({ content_md: "F", status: "public", version: 1 });
+    studio.freshness.set(fragment.id, { id: fragment.id, version: 1, dirty: false, stale: 3, blocking: 0, behind: 0, quotes: [] });
+    expect("quotes" in (await loadStudioFacts(client, fragment.id, clock))).toBe(false);
+    const other = studio.seed({ kind: "thread", content_md: "T", status: "public", version: 1 });
+    expect("quotes" in (await loadStudioFacts(client, other.id, clock))).toBe(false);
+  });
+
   it("names the hoppers the item is in (S13), and says nothing when they cannot be read", async () => {
     const { studio, client } = setup();
     const item = studio.seed({ content_md: "Hello.", status: "public", version: 1 });

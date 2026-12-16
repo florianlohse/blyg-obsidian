@@ -295,6 +295,7 @@ export class BlygPanelView extends ItemView {
       const { count, complete } = state.studio.mentions;
       fact("Mentions", count === 0 ? "none yet" : `${count}${complete ? "" : "+"}`);
     }
+    if (state.studio?.staleQuotes) fact("Quotes", state.studio.staleQuotes);
     if (state.item) {
       fact("Id", state.item.id);
       fact("Version", state.item.version === null ? "—" : String(state.item.version));

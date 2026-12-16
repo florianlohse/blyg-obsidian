@@ -98,6 +98,8 @@ export class FakeStudio {
   /** The subscriptions `/api/subscriptions` lists, creates, renames and deletes (a delete also drops that subscription's imports, as the Studio does). */
   readonly followed: Array<Record<string, unknown> & { id: string; origin: string }> = [];
   /** Inbound mentions, as the owner's list answers them (newest first by the order added). */
+  /** What `GET /api/items/{id}/freshness` answers, by item id (#265). */
+  readonly freshness = new Map<string, unknown>();
   readonly mentions: Array<{ id: string; target_item_id: string; status: "pending" | "verified" | "failed" | "gone"; relation: string | null; hidden: boolean }> = [];
   readonly seen: Seen[] = [];
   /** Every upload the fake accepted or recognised as a duplicate, as the tests assert them. */
@@ -489,6 +491,11 @@ export class FakeStudio {
       if (body.stubOf != null && !this.stubShape(body.stubOf)) return this.fail(400, "invalid-input", "stubOf: Invalid");
       const item = this.seed({ kind, content_md: typeof body.contentMd === "string" ? body.contentMd : "", ...(body.stubOf != null ? { stub_of: body.stubOf } : {}) });
       return this.json(201, this.view(item, false));
+    }
+    const itemFresh = /^\/api\/items\/([^/]+)\/freshness$/.exec(path);
+    if (req.method === "GET" && itemFresh) {
+      const answer = this.freshness.get(itemFresh[1]!);
+      return answer ? this.json(200, answer) : this.json(404, { error: { code: "not_found", message: "no such item" } });
     }
     const itemVersions = /^\/api\/items\/([^/]+)\/versions$/.exec(path);
     if (itemVersions && req.method === "GET") {

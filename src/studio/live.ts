@@ -5,6 +5,7 @@
 import { studioTextHash } from "./media";
 import type { Clock } from "../platform/ports";
 import type { StudioClient } from "./client";
+import type { QuoteFreshnessReport } from "./quoteFreshness";
 import { expiryVerdict } from "./jwt";
 import { contractVerdict, newerMinorNote, incompatibleMessage, studioVersionVerdict } from "./version";
 
@@ -15,6 +16,8 @@ export interface StudioFacts {
   mentions: { count: number; complete: boolean } | null;
   /** The names of the hoppers the item is in (roadmap S13); null when they could not be read. */
   hoppers?: string[] | null;
+  /** #265: which quotes of a thread have a newer version at their source; null when not asked (not a thread) or not readable. */
+  quotes?: QuoteFreshnessReport | null;
   at: number;
 }
 
@@ -49,7 +52,16 @@ export async function loadStudioFacts(client: StudioClient, id: string, clock: C
     } catch {
       // unknown is shown as nothing, never as "in no hopper"
     }
-    return { item, mentions, hoppers, at };
+    let quotes: QuoteFreshnessReport | null = null;
+    if (got.value.kind === "thread" && got.value.status === "public") {
+      try {
+        const read = await client.itemFreshness(id);
+        if (read.kind === "ok") quotes = read.value;
+      } catch {
+        // unknown is shown as nothing, never as "all current"
+      }
+    }
+    return { item, mentions, hoppers, ...(quotes ? { quotes } : {}), at };
   } catch {
     return { item: "unreachable", mentions: null, at };
   }
