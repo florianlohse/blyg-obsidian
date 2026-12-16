@@ -145,6 +145,8 @@ export interface BlygSettings {
    * offered (fail closed). Optional in data.json, like `webQuote`: no schema change, an older plugin ignores it.
    */
   passages: { folders: string };
+  /** #250 "Related notes" for a post you read: the folders whose notes are searched, one per line. Empty: nothing is searched (fail closed). Optional in data.json, like `passages`. */
+  related: { folders: string };
   /** "AI-generated blocks" (feature `tk`): the models the picker offers. Optional in data.json, like `webQuote`: no schema change, an older plugin ignores it. Model ids are public names, never keys. */
   tk: TkSettings;
   /** Feature switches the user has set, by feature id (src/features/registry.ts). A missing id takes the build's default; turning one off keeps the feature's stored data. */
@@ -188,6 +190,7 @@ export function defaultSettings(flavour: "release" | "dev" = "release"): BlygSet
     },
     templates: { fragment: "", thread: "" },
     passages: { folders: "" },
+    related: { folders: "" },
     respond: { draftsPrefix: "blyg/" },
     mentions: { repoPath: "data/mentions.json" },
     webQuote: { ...DEFAULT_WEB_QUOTE },

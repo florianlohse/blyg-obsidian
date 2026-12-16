@@ -460,6 +460,19 @@ export class BlygSettingTab extends PluginSettingTab {
 
     items.push({
       type: "group",
+      heading: "Related notes",
+      items: [
+        {
+          name: "Folders for related notes",
+          desc: "The button “Related notes” in an open post looks for notes that share words with it, in these folders only, one folder per line. Everything is matched on this device: nothing is sent anywhere, and a note outside these folders is never read. Leave empty to switch it off.",
+          aliases: ["related", "notes", "search", "vault", "folder", "private"],
+          control: { type: "textarea", key: "related.folders", placeholder: "Reading\nIdeas", rows: 3 },
+        },
+      ],
+    });
+
+    items.push({
+      type: "group",
       heading: "Safety",
       items: [
         {

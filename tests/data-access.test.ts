@@ -27,7 +27,7 @@ const tally = (re: RegExp): Record<string, number> => {
 describe("data access: every vault listing and clipboard call is documented", () => {
   it("vault listings (getMarkdownFiles, getFiles) appear only in the files the page lists, as often as it lists them", () => {
     const found = tally(/\.get(MarkdownFiles|Files)\(\)/g);
-    expect(found).toEqual({ "src/main.ts": 5, "src/app/shareEntry.ts": 1, "src/platform/obsidianVault.ts": 1, "src/app/passageEntry.ts": 1 });
+    expect(found).toEqual({ "src/main.ts": 5, "src/app/shareEntry.ts": 1, "src/platform/obsidianVault.ts": 1, "src/app/passageEntry.ts": 1, "src/platform/obsidianNotes.ts": 1 });
     for (const path of Object.keys(found)) expect(doc, path).toContain(`\`${path}\``);
   });
   it("clipboard use is exactly the four user-triggered places the page lists", () => {

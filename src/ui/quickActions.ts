@@ -58,7 +58,7 @@ export class LongPress {
   }
 }
 
-export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions";
+export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions" | "related";
 export interface QuickEntry {
   id: QuickId;
   title: string;
@@ -84,6 +84,8 @@ export interface PostOpts {
   link?: boolean;
   /** #266: this surface can show the versions of the post: the menu holds "Versions…" for a post that has an earlier one. */
   versions?: boolean;
+  /** #250: this surface can list related notes of the vault. */
+  related?: boolean;
 }
 
 /** The menu of one post (a feed card, a post row of the digest). Reply follows the open post's own Reply button: disabled for a withdrawn or own post, plain (no quote) for a blyg you do not follow. */
@@ -106,6 +108,7 @@ export function postEntries(p: ReadingPost, o: PostOpts = {}): QuickEntry[] {
   if (o.hopper === true && hopperable(p, fetched)) out.push({ id: "hopper", title: "Add to hopper…", icon: "folder-plus" });
   if (o.link === true && linkable(p) && fetched) out.push({ id: "link", title: "Link in a new post", icon: "link" });
   if (o.versions === true && hasVersions(p) && fetched) out.push({ id: "versions", title: "Versions…", icon: "history" });
+  if (o.related === true && !p.withdrawn && fetched) out.push({ id: "related", title: "Related notes…", icon: "files" });
   return out;
 }
 
