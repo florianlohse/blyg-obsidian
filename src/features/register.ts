@@ -5,6 +5,9 @@ import { registerDigest, type DigestDeps } from "../digest/register";
 import { registerShareEntry, type ShareEntryDeps } from "../app/shareEntry";
 import { registerPassages } from "../app/passageEntry";
 import { registerTk } from "../app/tkEntry";
+import { registerMentionSuggest } from "../app/mentionEntry";
+import { createContactBook } from "../app/contactBook";
+import { routeFor } from "../core/routes";
 import { registerRestoreVersion } from "../app/restoreVersionEntry";
 import { registerPassageDraft } from "../app/passageDraftEntry";
 import { registerDevCommands } from "../dev/drawBench";
@@ -27,6 +30,10 @@ export function registerFeatureEntries(plugin: Plugin, features: Features, deps:
   if (features.enabled("passages")) {
     registerPassages(plugin, { settings: deps.share.settings, build: deps.share.build });
     registerPassageDraft(plugin, { settings: deps.share.settings });
+  }
+  if (features.enabled("mention-suggest")) {
+    const book = createContactBook({ build: deps.share.build, now: () => Date.now() });
+    registerMentionSuggest(plugin, { inStudioRoute: (path) => routeFor(deps.share.settings().routes, path)?.mode === "studio", book: () => book.contactBook() });
   }
   if (features.enabled("restore-version")) registerRestoreVersion(plugin, { build: deps.share.build });
   if (features.enabled("tk")) {

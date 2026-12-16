@@ -7,6 +7,7 @@ import { SHELF_MAX } from "../studio/shelf";
 import { hopperable } from "../app/postHoppers";
 import { linkable } from "../app/readerLink";
 import { hasVersions } from "../app/postVersions";
+import { contactable } from "../app/contactBook";
 
 /** How long a finger must stay down, and how far it may drift (in pixels) before the press is a scroll, not a press. */
 export const LONG_PRESS_MS = 450;
@@ -58,7 +59,7 @@ export class LongPress {
   }
 }
 
-export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions" | "related" | "hideSource";
+export type QuickId = "open" | "reply" | "read" | "unread" | "save" | "unsave" | "hopper" | "link" | "versions" | "related" | "hideSource" | "contact";
 export interface QuickEntry {
   id: QuickId;
   title: string;
@@ -88,6 +89,8 @@ export interface PostOpts {
   related?: boolean;
   /** #195: this surface can hide a source for the edition (the Daily). The title names the source. */
   hideSource?: string;
+  /** #275: this surface can add the author to the address book: the menu holds "Add author to address book…" for someone else's post of a blyg with an address. */
+  contact?: boolean;
 }
 
 /** The menu of one post (a feed card, a post row of the digest). Reply follows the open post's own Reply button: disabled for a withdrawn or own post, plain (no quote) for a blyg you do not follow. */
@@ -112,6 +115,7 @@ export function postEntries(p: ReadingPost, o: PostOpts = {}): QuickEntry[] {
   if (o.versions === true && hasVersions(p) && fetched) out.push({ id: "versions", title: "Versions…", icon: "history" });
   if (o.related === true && !p.withdrawn && fetched) out.push({ id: "related", title: "Related notes…", icon: "files" });
   if (o.hideSource !== undefined && o.hideSource !== "") out.push({ id: "hideSource", title: `Hide posts from ${o.hideSource} today`, icon: "eye-off", tooltip: "Hide this source on this page only; nothing is unfollowed. Undo it under Sources in the menu, or with Show all" });
+  if (o.contact === true && contactable(p) && fetched) out.push({ id: "contact", title: "Add author to address book…", icon: "user-plus" });
   return out;
 }
 

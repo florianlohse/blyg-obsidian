@@ -83,13 +83,15 @@ export interface PostActions {
   related?(): void;
   /** #195: hide the post's source for the edition (the name is shown in the entry). Absent: no such entry. */
   hideSource?: { name: string; hide(): void };
+  /** #275: add the post's author to the Studio's address book (a window). Absent: no such entry. */
+  contact?(): void;
 }
 
 /** A long press or right click on a post's card or row: Open, Reply, Mark read / unread, Save for later. `post` is read when the menu opens, so the label follows the live read state. */
 export function quickPost(el: HTMLElement, post: () => ReadingPost, a: PostActions, scroller?: HTMLElement | null): void {
   attachQuick(el, (x, y) => {
-    const entries = postEntries(post(), { fetched: a.fetched?.() ?? true, canMark: a.mark !== undefined, canReply: a.reply !== undefined, hopper: a.hopper !== undefined, link: a.link !== undefined, versions: a.versions !== undefined, related: a.related !== undefined, ...(a.hideSource ? { hideSource: a.hideSource.name } : {}), ...((s) => (s ? { shelf: s } : {}))(a.shelf?.state() ?? null) });
-    showQuickMenu(entries, { x, y }, (id) => (id === "open" ? a.open() : id === "reply" ? a.reply?.() : id === "save" || id === "unsave" ? a.shelf?.toggle() : id === "hopper" ? a.hopper?.() : id === "link" ? a.link?.() : id === "versions" ? a.versions?.() : id === "related" ? a.related?.() : id === "hideSource" ? a.hideSource?.hide() : a.mark?.(id === "read")));
+    const entries = postEntries(post(), { fetched: a.fetched?.() ?? true, canMark: a.mark !== undefined, canReply: a.reply !== undefined, hopper: a.hopper !== undefined, link: a.link !== undefined, versions: a.versions !== undefined, related: a.related !== undefined, contact: a.contact !== undefined, ...(a.hideSource ? { hideSource: a.hideSource.name } : {}), ...((s) => (s ? { shelf: s } : {}))(a.shelf?.state() ?? null) });
+    showQuickMenu(entries, { x, y }, (id) => (id === "open" ? a.open() : id === "reply" ? a.reply?.() : id === "save" || id === "unsave" ? a.shelf?.toggle() : id === "hopper" ? a.hopper?.() : id === "link" ? a.link?.() : id === "versions" ? a.versions?.() : id === "related" ? a.related?.() : id === "hideSource" ? a.hideSource?.hide() : id === "contact" ? a.contact?.() : a.mark?.(id === "read")));
   }, scroller);
 }
 
