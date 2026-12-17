@@ -30,6 +30,7 @@ export class ReplyDock {
       b.addEventListener("click", () => { const p = this.current; if (p && this.port.disabled(p) === null) this.port.reply(p); });
       this.el = el;
     }
+    this.root.addClass("has-reply-dock");
     this.current = post;
     const b = this.el.querySelector<HTMLButtonElement>(".blyg-reply-dock-btn");
     if (b) {
@@ -45,6 +46,7 @@ export class ReplyDock {
 
   hide(): void {
     this.el?.remove();
+    this.root.removeClass("has-reply-dock");
     this.el = null;
     this.current = null;
   }

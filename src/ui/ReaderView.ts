@@ -19,7 +19,7 @@ import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from ".
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart"; import { connectFor } from "./readerConnect";
 import { askAndWait } from "../app/readerRefresh"; import { registerOpen, take as takeCross, tapped as crossTapped } from "../app/crossRefresh";
-import { drawSteps, DigestWalk, skipSwitch, stepCount, stepTarget, type SkipStore, type Step } from "./readerSteps";
+import { buildStep, unreadOf, drawSteps, DigestWalk, skipSwitch, stepTarget, type SkipStore, type Step } from "./readerSteps";
 import { CONTRASTS, type ReaderContrast } from "./readerLook";
 import { responseChip, responseIndex, type ResponseEntry } from "./readerResponses";
 import { changedCount, chooseWalk, keepOlderTail, keepOwnPosts, knownOf, mergeFresh, READER_KEEP, type OlderResult, type SyncMemory } from "./readerSync";
@@ -651,7 +651,7 @@ export class BlygReaderView extends ItemView {
     if (!this.data || !this.inFeed(p)) return null;
     this.stepKeys ??= (this.shelfUi.view?.map((q) => this.live(q)) ?? arrange(this.data.posts, this.filter, this.mineIds)).map(keyOf);
     const at = this.stepKeys.indexOf(keyOf(p));
-    return at < 0 ? null : { keys: this.stepKeys, at, mode: "feed" };
+    return at < 0 ? null : buildStep(this.stepKeys, at, "feed", unreadOf(this.stepKeys, this.data.posts, (q) => this.live(q)), this.walk.skipRead); // the same switch as the Daily's: Unread only walks the feed too
   }
 
   /** Open the post before or after the open one in that order. `markRead`: the open one counts as read first (a long press on Next). */
@@ -858,7 +858,7 @@ export class BlygReaderView extends ItemView {
     const slots = drawHeaderSlots(h, { reserveFetch: fetchPending({ subscriptionId: p.subscriptionId, withdrawn: p.withdrawn, inFeed: this.inFeed(p) }), status: this.status });
     const toPost = this.trail.length > 0 || this.returnTo.active;
     this.button(slots.top, toPost ? "Back" : "Reader", () => this.closePost(), { cls: "blyg-reader-back", title: toPost ? "Back to the post you came from" : "Back to the reader" });
-    if (where) { if (where.mode === "digest") skipSwitch(slots.top, where, this.walk.skipRead, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); else stepCount(slots.top, where); } // (this copy shows only on a 320 px phone, where the thumb row has no room: styles.css) // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
+    if (where) skipSwitch(slots.top, where, this.walk.skipRead, () => { this.walk.skipRead = !this.walk.skipRead; this.drawHeader(); }); // (this copy shows only on a 320 px phone, where the thumb row has no room: styles.css) // the right half of that row: where the post is in what Next and Previous walk (never cut; only the list's name gives way)
     // The second line: the blyg (its name is the only link), and under it the small print, one line that gives way at its end: the saved mark, how long it takes to read (bold, first), when, and the replies chip when something answers it.
     const blygUrl = p.origin ?? (web ? new URL(web).origin : null);
     // The name opens the post's own page (what the Browser button did); a post with no page of its own opens its blyg.

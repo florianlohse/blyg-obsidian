@@ -1362,3 +1362,11 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
 .blyg-daily-awaiting.is-busy .blyg-daily-awaiting-title::after { content: " ·"; animation: blyg-await-dots 1.2s steps(3, end) infinite; }
 @keyframes blyg-await-dots { 0% { content: " ·"; } 33% { content: " · ·"; } 66% { content: " · · ·"; } }
 .blyg-daily-awaiting-action { margin-top: var(--size-4-3); }
+
+/* Phone: the post gets the screen. The foot bar's own safe-area padding went (the pane's padding already clears the safe area and Obsidian's floating bar, so it was counted twice, with 12px more on top); the header and the reading surface lose their extra top room; an empty status line keeps no room (a message that arrives nudges the text by one line). */
+.is-mobile .blyg-reply-dock { padding-bottom: var(--size-4-2); }
+.is-mobile .view-content.blyg-reader.has-reply-dock { padding-bottom: var(--blyg-bottom-clear, calc(var(--mobile-navbar-height, 0px) + env(safe-area-inset-bottom, 0px))); }
+.is-mobile .blyg-reader-header { padding-top: var(--size-2-2); padding-bottom: 0; }
+.is-mobile .blyg-reader-header .blyg-reader-bar-thumb { margin-top: var(--size-2-2); }
+.is-mobile .blyg-reader-header > .blyg-reader-status:empty { min-height: 0; }
+.is-mobile .blyg-reader-surface { padding-top: var(--size-4-3); padding-bottom: var(--size-4-4); }
