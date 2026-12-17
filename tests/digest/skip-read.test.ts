@@ -89,3 +89,16 @@ describe("the Unread count of the All | Unread switch", () => {
     expect(stepLabel(off).numbers).toBe("3 of 5"); // the counter text under All is unchanged
   });
 });
+
+describe("the post view's switch is one view for the feed and the Daily", () => {
+  it("the same walk gives the same position and the same Unread count whichever list it is", async () => {
+    const { buildStep, unreadOf } = await import("../../src/ui/readerSteps");
+    const keys = list.map((p) => `${p.subscriptionId}/${p.remoteId}`);
+    const open = unreadOf(keys, list, (q) => q);
+    expect(open).toEqual([false, true, false, true, false]);
+    const feed = buildStep(keys, 2, "feed", open, true);
+    const digest = buildStep(keys, 2, "digest", open, true);
+    expect({ ...feed, mode: "x" }).toEqual({ ...digest, mode: "x" });
+    expect(buildStep(keys, 2, "feed", open, false).unreadTotal).toBe(2);
+  });
+});

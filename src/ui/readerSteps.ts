@@ -60,18 +60,30 @@ export class DigestWalk {
   where(p: ReadingPost, live: (q: ReadingPost) => ReadingPost = (q) => q): Step | null {
     const keys = this.posts.map(keyOf);
     const at = keys.indexOf(keyOf(p));
-    const section = at < 0 ? undefined : heldSectionOf(this.posts[at]?.remoteId ?? "");
     if (at < 0) return null;
-    const open = this.posts.map((q) => isUnread(live(q)));
-    const step: Step = { keys, at, mode: "digest", unreadTotal: open.filter(Boolean).length, ...(section ? { section } : {}) };
-    if (!this.skipRead) return step;
-    const before = open.slice(0, at).lastIndexOf(true);
-    const after = open.indexOf(true, at + 1);
-    return { ...step, to: { prev: before < 0 ? null : before, next: after < 0 ? null : after }, unread: { total: open.filter(Boolean).length, at: open[at] ? open.slice(0, at + 1).filter(Boolean).length : null } };
+    return buildStep(keys, at, "digest", this.posts.map((q) => isUnread(live(q))), this.skipRead, heldSectionOf(this.posts[at]?.remoteId ?? ""));
   }
   post(key: string): ReadingPost | null {
     return this.posts.find((q) => keyOf(q) === key) ?? null;
   }
+}
+
+/**
+ * The ONE place a walk's position is made, for the Daily's order and the feed's alike (the open post's header is one view; only the list and a few words differ).
+ * `open`: per key, whether that post is unread. `skip`: "Unread only" is on (Previous and Next pass over read posts).
+ */
+export function buildStep(keys: string[], at: number, mode: StepMode, open: boolean[], skip: boolean, section?: string): Step {
+  const step: Step = { keys, at, mode, unreadTotal: open.filter(Boolean).length, ...(section ? { section } : {}) };
+  if (!skip) return step;
+  const before = open.slice(0, at).lastIndexOf(true);
+  const after = open.indexOf(true, at + 1);
+  return { ...step, to: { prev: before < 0 ? null : before, next: after < 0 ? null : after }, unread: { total: step.unreadTotal ?? 0, at: open[at] ? open.slice(0, at + 1).filter(Boolean).length : null } };
+}
+
+/** Per key of a walk, whether its post is unread now (a key whose post is not held counts as read). */
+export function unreadOf(keys: readonly string[], posts: readonly ReadingPost[], live: (q: ReadingPost) => ReadingPost): boolean[] {
+  const byKey = new Map(posts.map((q) => [keyOf(q), q] as const));
+  return keys.map((k) => { const q = byKey.get(k); return q ? isUnread(live(q)) : false; });
 }
 
 export interface StepHooks {
@@ -142,11 +154,10 @@ export function skipToggle(parent: HTMLElement, where: Step, on: boolean, h: Pic
 }
 
 /**
- * The Daily's walk switch, in the top right corner of the open post's header where the counter was: "All | Unread 26", two segments, the chosen one filled. It says in words which posts Previous and Next go to
- * (digest walk only; the Feed has no such switch). One row, no extra height; the left segment is cut before the right one on a very narrow phone.
+ * The walk switch (the Daily's and the feed's, the same one), in the top right corner of the open post's header where the counter was: "All | Unread 26", two segments, the chosen one filled. It says in words which posts Previous and Next go to
+ * (one switch for both lists). One row, no extra height; the left segment is cut before the right one on a very narrow phone.
  */
 export function skipSwitch(parent: HTMLElement, where: Step, on: boolean, flip: () => void): void {
-  if (where.mode !== "digest") return;
   const total = where.unread?.total ?? where.unreadTotal ?? 0;
   const box = parent.createDiv({ cls: "blyg-reader-skipswitch", attr: { role: "group", "aria-label": "Previous and Next go to" } });
   const seg = (text: string, active: boolean, title: string): void => {
