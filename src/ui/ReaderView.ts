@@ -521,7 +521,7 @@ export class BlygReaderView extends ItemView {
     const h = this.headerEl;
     if (!h) return;
     h.empty();
-    h.toggleClass("is-busy", this.busyCount > 0);
+    h.toggleClass("is-busy", this.busyCount > 0); h.toggleClass("is-post", this.shown !== null);
     this.statusEl = null;
     if (this.shown) this.drawPostHeader(h, this.shown);
     else { this.replyDock.hide(); this.drawFeedHeader(h); }
