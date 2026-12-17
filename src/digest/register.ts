@@ -1,6 +1,5 @@
 // Wires the Daily into the plugin: the view, the command, the ribbon icon. The Daily is made of editions (edition.ts): the records of the current ones are
 // kept in plugin storage (`digest-editions.json`, ids only). New file so main.ts only grows by one call.
-import { saveEditionLinks } from "../app/editionLinksEntry";
 import { normalizePath, type Plugin } from "obsidian";
 import { BLYG_READER_VIEW, BlygReaderView } from "../ui/ReaderView";
 import { BLYG_DAILY_VIEW, BlygDailyView, type DigestHost } from "../ui/DigestView";
@@ -228,7 +227,6 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
       pickTime: (done) => new DigestTimeModal(plugin.app, deps.time(), (t) => (t !== null && t !== deps.time() && (deps.set?.({ time: t }), new Notice(`Digest time ${t}: it applies from the next edition. Today's edition stays as it is.`, 8000)), done())).open(),
       ...(deps.storyRules ? { storyRules: deps.storyRules } : {}),
       report: (page) => showReport(page),
-      saveLinks: (page) => void saveEditionLinks(plugin.app, page), // #254: only on a tap of the menu row
       ...(llm ? { showSent: () => showSent(), monthCost: () => sync.monthCost(Date.now()) } : {}),
       settings: () => openPluginSettings(plugin.app, plugin.manifest.id, undefined, "Daily"), // Obsidian's own settings window, on this plugin's tab (app/pluginSettings.ts)
     },
@@ -320,7 +318,7 @@ export function registerDigest(plugin: Plugin, deps: DigestDeps): void {
   plugin.addCommand({ id: "open-daily", name: "Open Daily", callback: () => void open() });
   // The header has ONE update action (the refresh icon); the other actions stay reachable here.
   const dailyView = (): BlygDailyView | null => (plugin.app.workspace.getLeavesOfType(BLYG_DAILY_VIEW)[0]?.view as BlygDailyView | undefined) ?? null;
-  plugin.addCommand({ id: "refresh-daily", name: "Refresh the digest", callback: () => void dailyView()?.refreshNow() });
+  plugin.addCommand({ id: "refresh-daily", name: "Refresh the digest", callback: () => void dailyView()?.refreshNow(false, true) });
   if (llm) {
     plugin.addCommand({ id: "write-digest", name: "Write the digest", callback: () => void dailyView()?.writeFromCommand(false) });
     plugin.addCommand({ id: "resort-digest", name: "Re-sort digest sections", callback: () => void dailyView()?.writeFromCommand(true) });

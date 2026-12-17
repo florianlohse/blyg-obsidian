@@ -1,2 +1,2 @@
-/** #327: the masthead of an edition no AI wrote any story of says so; the AI-edited edition and the earlier editions keep their kicker as it was. */
-export const kickerOf = (earlier: boolean, edited: boolean): string => (earlier ? "Earlier edition" : edited ? "Your digest" : "Your digest · not edited by AI");
+/** The masthead's kicker. Whether the AI wrote the edition is no longer said here: the AI-off digest carries its own indicator (a chip under the masthead). */
+export const kickerOf = (earlier: boolean): string => (earlier ? "Earlier edition" : "Your digest");

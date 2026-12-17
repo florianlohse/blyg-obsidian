@@ -91,7 +91,7 @@ async function mount(first: ReadingPost[], second: ReadingPost[]) {
     showFeed: () => Promise.resolve(),
     openPost: () => Promise.resolve(),
     openWeb: () => undefined,
-    ai: { enabled: () => true, cached: () => Promise.resolve([]), write: () => (calls.write++, Promise.reject(new Error("a Refresh must not reach the AI layer"))) },
+    ai: { enabled: () => false, cached: () => Promise.resolve([]), write: () => (calls.write++, Promise.reject(new Error("a Refresh must not reach the AI layer"))) },
   };
   const view = new BlygDailyView({} as never, host);
   await view.onOpen();
@@ -117,7 +117,8 @@ describe("the digest's Refresh", () => {
     const rows = t.root.all().filter((e) => e.cls.has("blyg-is-new"));
     expect(rows.length).toBeGreaterThan(0);
     expect(texts).toContain("new"); // the new single post in the Mixed bag
-    expect(texts).toContain("2 new posts · AI off: grouped, texts not written"); // told in the meta line under the date (this host has the AI layer on, automatic writing off)
+    expect(texts.some((x) => /^2 new posts, grouped · as of /.test(x))).toBe(true); // told in the meta line under the date (the AI layer is off here)
+    expect(texts.some((x) => /^AI off · /.test(x))).toBe(true); // the AI-off digest says so on top
     expect(t.calls.write).toBe(0);
     expect(t.calls.refresh).toBe(1);
     expect(t.calls.loadList).toBe(1); // the saved list was read once, by opening; the tap reads from the Studio

@@ -13,7 +13,7 @@ will change before anything leaves your vault.
 ## What's new in 1.2.0: a personal newspaper in your vault
 
 - **A Daily you read at your own pace.** Sections and stories, small grayscale thumbnails for posts with a picture, and a Contents that shows unread/total per section, "23 of 32 posts read" and a "Read 9 unread posts" button. In an open post, "Unread only" makes Previous and Next skip what you have read.
-- **Optional AI summary.** Off until you turn it on and give your own API key; the Daily says "not edited by AI" when no AI wrote it, and "Show what the digest sent" lists every request.
+- **Optional AI summary.** Off until you turn it on and give your own API key; with it off the Daily is the plain digest and says so on top; with it on you never see the plain list in its place (it says it is loading or waiting for sync), and "Show what the digest sent" lists every request.
 - **Pictures in the Daily.** By default pictures load from each author's server as the page appears, which tells that server you opened the Daily. Choose "Load on tap" under Settings → Blyg to avoid that; pictures from your own Studio always load.
 - **From reading to writing.** A post the Studio has not fetched is fetched once on its own; your own items insert as ordinary links; the experimental "Send to note" sends a passage or a whole post into a note.
 - **Experimental:** per-note "Join line breaks". Details in the [changelog](CHANGELOG.md).

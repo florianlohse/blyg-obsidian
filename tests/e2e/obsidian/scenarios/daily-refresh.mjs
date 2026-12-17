@@ -30,7 +30,7 @@ const base = `http://127.0.0.1:${stub.address().port}`;
 const data = fixtureData();
 data.studio.baseUrl = base;
 data.features = { daily: true, "digest-ai": true };
-data.digest = { useAi: true, endpoint: "https://llm.example.invalid", model: "test-model", keySecretName: "llm-key", dailyTokenCeiling: 2000000, autoWrite: false, time: "07:00" };
+data.digest = { useAi: false, endpoint: "https://llm.example.invalid", model: "test-model", keySecretName: "llm-key", dailyTokenCeiling: 2000000, autoWrite: false, time: "07:00" };
 
 await runScenario({ data }, async (s) => {
   const { check } = s;
@@ -135,7 +135,7 @@ await runScenario({ data }, async (s) => {
   check(after.draws.bars === 1 && after.draws.reading === 0, `the page is drawn once and never shows "Reading your list…" (${JSON.stringify(after.draws)})`);
   check(/2 new posts/.test(after.status ?? "") && after.tags.includes("new") && after.updated.some((t) => /\+1 new post/.test(t)) && after.newRows >= 1, `the new posts are marked: "+1 new post" on its story, a "new" tag on the post in the Mixed bag, "2 new posts" in the status (${JSON.stringify({ status: after.status, tags: after.tags, updated: after.updated, newRows: after.newRows })})`);
   check(!after.busy && llmRequests.length === 0, `the button is free again and Refresh made no AI request (${llmRequests.length})`);
-  check(/AI off: grouped, texts not written/.test(after.status ?? "") && (after.status ?? "").split("\n").length === 1, `with the automatic write off, one plain line says the new posts are grouped and their texts are not written (${after.status})`);
+  check(/2 new posts, grouped/.test(after.status ?? "") && (after.status ?? "").split("\n").length === 1 && await page.evaluate(() => /^AI off/.test(document.querySelector(".blyg-daily .blyg-daily-aioff")?.textContent ?? "")), `with the AI off, one plain line says the new posts are grouped, and the AI-off chip is on top (${after.status})`);
   // the same tap again inside the 60 s pause: the Studio is not asked to fetch again (one read of the list), "Nothing new"
   reset();
   await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-refresh")?.click());
@@ -181,13 +181,15 @@ await runScenario({ data }, async (s) => {
   // edition switcher or editor picker; the billing line only tells (no button, no arrow).
   const menuRows = () => page.evaluate(() => [...document.querySelectorAll(".blyg-daily-panel .blyg-menurow")].map((r) => ({ label: r.querySelector(".blyg-menurow-label")?.textContent, value: r.querySelector(".blyg-menurow-value")?.textContent, go: r.querySelector(".blyg-menurow-go")?.textContent, tag: r.tagName, role: r.getAttribute("role"), checked: r.getAttribute("aria-checked") })));
   const rowsBefore = await menuRows();
-  check(JSON.stringify(rowsBefore.map((r) => r.label)) === JSON.stringify(["Digest time", "Refresh and re-sort this edition", "Show what the digest sent", "Copy a report", "Save headlines and links to a note", "Advanced reader settings", "Digest billing this month"]), `the menu has its rows (no Write automatically, no Story grouping row) and the billing line (${JSON.stringify(rowsBefore.map((r) => r.label))})`);
-  check(rowsBefore[0]?.value === "07:00" && rowsBefore[0]?.go === "›" && rowsBefore[1]?.go === "›" && rowsBefore[2]?.go === "›" && rowsBefore[3]?.go === "›" && rowsBefore[4]?.go === "›" && rowsBefore[5]?.go === "›" && rowsBefore[6]?.go === "" && rowsBefore[6]?.tag === "DIV", `Digest time shows its time, the rows that open something have the ›, the billing line is not a button (${JSON.stringify(rowsBefore)})`);
+  check(JSON.stringify(rowsBefore.map((r) => r.label)) === JSON.stringify(["Digest time", "Show what the digest sent", "Copy a report", "Advanced reader settings", "Digest billing this month"]), `the menu has its rows (no Write automatically, no Story grouping row) and the billing line (${JSON.stringify(rowsBefore.map((r) => r.label))})`);
+  check(rowsBefore[0]?.value === "07:00" && rowsBefore[0]?.go === "›" && rowsBefore[1]?.go === "›" && rowsBefore[2]?.go === "›" && rowsBefore[3]?.go === "›" && rowsBefore[4]?.go === "" && rowsBefore[4]?.tag === "DIV", `Digest time shows its time, the rows that open something have the ›, the billing line is not a button (${JSON.stringify(rowsBefore)})`);
   const billing = await page.evaluate(() => document.querySelector(".blyg-daily-panel .blyg-menu-billing .blyg-menurow-value")?.textContent ?? "");
   check(billing === "" || /^\$\d+\.\d\d$/.test(billing), `the billing line shows no value or a dollar amount with two decimals (${billing})`);
   check(await page.evaluate(() => !document.querySelector(".blyg-daily-priceline") && !/\$\d|Editor:/.test(document.querySelector(".blyg-daily-bartitle")?.innerText ?? "") && !/Editor:/.test(document.querySelector(".view-content.blyg-daily")?.innerText ?? "")), "the page header (title block) carries no per-edition amount, and nothing on the page has an editor line (the billing line in the menu is the only amount)");
   await page.evaluate(() => document.querySelector(".blyg-daily .blyg-daily-menu").click());
 
+  // ---- from here the AI layer is ON (the setting is read live): the page waits for the AI text instead of showing the plain list
+  await page.evaluate(() => { window.app.plugins.plugins.blyg.settings.digest.useAi = true; });
   // ---- the command "Write the digest" sends nothing without consent (the write is no longer a menu row)
   reset();
   await page.evaluate(() => window.app.commands.executeCommandById("blyg:write-digest"));

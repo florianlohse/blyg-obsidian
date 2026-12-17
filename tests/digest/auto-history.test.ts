@@ -167,7 +167,8 @@ describe("automatic write in the Daily", () => {
     const m = await mount({ due: [true], write: () => new Promise<Outcome>((r) => (release = r)) });
     expect(m.calls).toEqual([{ resort: false, auto: true }]);
     expect(m.texts()).not.toContain("Writing the texts…"); // the open-time automatic write keeps the idle count line (no refresh state)
-    expect(m.texts()).toContain("Top stories"); // the plain digest is there meanwhile
+    expect(m.texts()).toContain("AI digest loading…"); // the plain digest is never shown with the AI on: the page says it is loading
+    expect(m.texts()).not.toContain("Top stories");
     release(ok());
     await settle();
     expect(m.texts()).toContain("Gardens");
@@ -177,13 +178,16 @@ describe("automatic write in the Daily", () => {
   it("does not write when nothing is due (off, no consent, over the ceiling, already tried)", async () => {
     const m = await mount({ due: [false] });
     expect(m.calls).toEqual([]);
-    expect(m.texts()).not.toContain("Write the digest"); // no write button in the page: the write is a command
+    expect(m.texts()).not.toContain("Top stories"); // AI on, nothing written: never the plain list
+    expect(m.texts().some((t) => /Waiting for sync|not written yet/.test(t))).toBe(true); // it says what it waits for
   });
   it("one attempt: a failure shows a small note, the button stays, and nothing is retried", async () => {
     const m = await mount({ due: [true, false], write: async () => ({ written: [], status: "failed", note: "The provider could not be reached." }) });
     expect(m.calls).toHaveLength(1);
     expect(m.texts().join("\n")).toContain("The automatic write did not work: The provider could not be reached.");
-    expect(m.texts()).not.toContain("Write the digest");
+    expect(m.texts()).toContain("The AI digest could not be written"); // the failure is the page: no plain list in its place
+    expect(m.texts()).toContain("Try again");
+    expect(m.texts()).not.toContain("Top stories");
   });
   it("a manual write is a plain write, and the note of a past automatic try is shown", async () => {
     const m = await mount({ autoNote: "Not written automatically: it would pass the daily token ceiling." });
@@ -311,7 +315,7 @@ describe("the editions under the date", () => {
     const back = m.root.all().find((e) => cls(e).has("blyg-daily-back"))!;
     expect(back.text).toBe("‹ Back to today");
     back.click();
-    expect(m.texts()).toContain("Your digest · not edited by AI"); // no story of this edition was written by the AI (#327)
+    expect(m.texts()).toContain("Your digest");
     expect(m.root.all().some((e) => cls(e).has("blyg-daily-back"))).toBe(false);
   });
   it("opens a post the reader still holds, and shows a missing one as a plain row with a note", async () => {

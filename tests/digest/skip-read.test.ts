@@ -78,3 +78,14 @@ describe("#193 skip read", () => {
     expect(off.skipRead).toBeUndefined();
   });
 });
+
+describe("the Unread count of the All | Unread switch", () => {
+  it("is the same number whichever segment is chosen (it used to show 0 under All)", () => {
+    const off = walk(false).where(list[2]!)!;
+    const on = walk(true).where(list[2]!)!;
+    expect(off.unreadTotal).toBe(2);
+    expect(on.unreadTotal).toBe(2);
+    expect(on.unread?.total).toBe(2);
+    expect(stepLabel(off).numbers).toBe("3 of 5"); // the counter text under All is unchanged
+  });
+});
