@@ -151,6 +151,7 @@ export function skipSwitch(parent: HTMLElement, where: Step, on: boolean, flip: 
     const b = box.createEl("button", { cls: `blyg-reader-skipseg${active ? " is-on" : ""}`, text, attr: { "aria-pressed": String(active), title } });
     b.addEventListener("click", () => { if (!active) flip(); });
   };
+  stepCount(box, where); // the place in the list (Digest · section · 4 of 12), read aloud and kept for tests; not drawn: the switch says which posts Next goes to
   seg("All", !on, "Previous and Next go to every post of the digest");
   seg(`Unread ${total}`, on, "Previous and Next go only to posts you have not read");
 }
