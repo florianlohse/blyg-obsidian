@@ -215,7 +215,7 @@ await runScenario({ data }, async (s) => {
     const R = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
     const top = h.querySelector(".blyg-reader-bar-main");
     const thumb = h.querySelector(".blyg-reader-bar-thumb");
-    const count = top.querySelector(".blyg-reader-stepcount");
+    const count = top.querySelector(".blyg-reader-skipswitch") ?? top.querySelector(".blyg-reader-stepcount");
     const num = count?.querySelector(".blyg-reader-stepnum");
     const title = count?.querySelector(".blyg-reader-steptitle");
     const meta = h.querySelector(".blyg-reader-postmeta");
@@ -243,9 +243,10 @@ await runScenario({ data }, async (s) => {
     await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 2, mobile: true });
     await wait(1200);
     const L = await headerLook(w);
-    const rowKids = L.topKids.filter((k) => !k.includes("blyg-reader-skipread")); // the Daily's Unread only switch (shown here only on a 320 px phone) sits between them
-    check(rowKids[0]?.includes("blyg-reader-back") && rowKids.length === 2 && rowKids[1]?.includes("blyg-reader-stepcount") && L.sameLineAsBack && L.counterRight && L.counterInRow, `${w} px: the first row holds Back and the counter, the counter right-aligned on the same line (${JSON.stringify({ kids: L.topKids, same: L.sameLineAsBack, right: L.counterRight, inRow: L.counterInRow })})`);
-    check(L.numWhole && /^ · \d+ of \d+$/.test(L.numbers ?? "") && /\d+ of \d+$/.test(L.counter ?? "") && L.italic === "italic" && L.muted, `${w} px: the counter is italic, muted and never truncated: its numbers are whole ("${L.counter}", name cut: ${L.titleCut})`);
+    const switchTop = L.topKids.some((k) => k.includes("blyg-reader-skipswitch")); // a digest post: the "All | Unread N" switch stands where the counter does (its words are kept hidden inside it)
+    const rowKids = L.topKids.filter((k) => !k.includes("blyg-reader-skipread") && !k.includes("blyg-reader-skipswitch")); // the Daily's Unread only switch (shown here only on a 320 px phone) sits between them
+    check(rowKids[0]?.includes("blyg-reader-back") && (switchTop ? rowKids.length === 1 && L.sameLineAsBack && L.counterRight : rowKids.length === 2 && rowKids[1]?.includes("blyg-reader-stepcount") && L.sameLineAsBack && L.counterRight && L.counterInRow), `${w} px: the first row holds Back and the counter, the counter right-aligned on the same line (${JSON.stringify({ kids: L.topKids, same: L.sameLineAsBack, right: L.counterRight, inRow: L.counterInRow })})`);
+    check(switchTop || L.numWhole && /^ · \d+ of \d+$/.test(L.numbers ?? "") && /\d+ of \d+$/.test(L.counter ?? "") && L.italic === "italic" && L.muted, `${w} px: the counter is italic, muted and never truncated: its numbers are whole ("${L.counter}", name cut: ${L.titleCut})`);
     check(L.metaBelowRow && L.thumbBelowMeta, `${w} px: the source name and the small print are the second line, the thumb row the third`);
     const thumbKids = L.thumbKids.filter((k) => !k.includes("blyg-reader-skipread")); // the Daily's Unread only switch stands at the LEFT end of this row (#443)
     check(w <= 340 || L.thumbKids.every((k, n) => !k.includes("blyg-reader-skipread") || (n === 2 && L.thumbKids[0]?.includes("blyg-reader-check") && L.thumbKids[1]?.includes("blyg-reader-savebtn"))), `${w} px: the Unread only switch, when there is one, ends the left group: after the read mark and Save, before the space (${JSON.stringify(L.thumbKids)})`);

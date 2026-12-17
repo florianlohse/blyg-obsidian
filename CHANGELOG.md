@@ -14,6 +14,8 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- The open post's header on a phone: the line under the blyg's name no longer overlaps ("In the digest: …" is cut with an ellipsis, never over the time), and "Send to note" is a small icon on narrow screens instead of a clipped link. In the Daily, the "Unread only" button is now an "All | Unread N" switch in the top right corner of the header (it replaces the "Digest · section · N unread" counter), and "Read N unread posts" in the contents sits on the right.
+
 - **@handle suggestions:** typing `@` in a note of a Studio folder offers your Studio's address book (contacts); choosing one only writes the handle. In the Reader, a post card's long-press menu has **Add author to address book…** (needs the token permission `owner:manage`). Studios without an address book show nothing.
 - The panel has a folded **Audience** block for an item of your Studio: what its visibility is (a public item cannot be made private again), and **Public responses** (Studio's setting, Show, Hide) with a sheet that says what changes before it does. No new version is made.
 - An open post that was revised shows its newest change note as a quiet line (**Changed in version 3: …**) with **All versions** opening the full history. A revised post with no note says **Revised in version N**.
