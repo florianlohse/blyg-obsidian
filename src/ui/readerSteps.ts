@@ -138,3 +138,19 @@ export function skipToggle(parent: HTMLElement, where: Step, on: boolean, h: Pic
   if (where.mode !== "digest") return;
   h.button(parent, "", flip, { cls: `blyg-reader-skipread${on ? " is-on" : ""}`, icon: "list-filter", label: "Unread only", pressed: on, title: on ? "Unread only: Previous and Next go only to unread posts. Tap to walk all posts again." : "Tap to make Previous and Next go only to unread posts." });
 }
+
+/**
+ * The Daily's walk switch, in the top right corner of the open post's header where the counter was: "All | Unread 26", two segments, the chosen one filled. It says in words which posts Previous and Next go to
+ * (digest walk only; the Feed has no such switch). One row, no extra height; the left segment is cut before the right one on a very narrow phone.
+ */
+export function skipSwitch(parent: HTMLElement, where: Step, on: boolean, flip: () => void): void {
+  if (where.mode !== "digest") return;
+  const total = where.unread?.total ?? 0;
+  const box = parent.createDiv({ cls: "blyg-reader-skipswitch", attr: { role: "group", "aria-label": "Previous and Next go to" } });
+  const seg = (text: string, active: boolean, title: string): void => {
+    const b = box.createEl("button", { cls: `blyg-reader-skipseg${active ? " is-on" : ""}`, text, attr: { "aria-pressed": String(active), title } });
+    b.addEventListener("click", () => { if (!active) flip(); });
+  };
+  seg("All", !on, "Previous and Next go to every post of the digest");
+  seg(`Unread ${total}`, on, "Previous and Next go only to posts you have not read");
+}

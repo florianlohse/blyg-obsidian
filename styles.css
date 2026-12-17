@@ -954,7 +954,7 @@ button.blyg-daily-link.blyg-toc-row { display: flex; gap: var(--size-2-2); width
 .blyg-toc-legend { color: var(--text-muted); font-size: var(--font-ui-smaller); margin: calc(-1 * var(--size-2-1)) 0 var(--size-2-2); }
 button.blyg-daily-link.blyg-toc-row.is-done { color: var(--text-muted); font-weight: var(--font-normal); }
 .blyg-toc-progress { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-2); flex-wrap: wrap; padding-top: var(--size-2-2); color: var(--text-muted); font-size: var(--font-ui-smaller); }
-.blyg-toc-action { display: flex; padding-top: var(--size-2-2); }
+.blyg-toc-action { display: flex; justify-content: flex-end; padding-top: var(--size-2-2); }
 button.blyg-toc-continue { min-height: 44px; padding-inline: var(--size-4-3); background: transparent; border: 1px solid var(--blyg-paper-rule); box-shadow: none; color: var(--text-normal); font-size: var(--font-ui-smaller); }
 .blyg-toc-title { font-size: var(--font-ui-medium); font-weight: var(--font-bold); letter-spacing: 0.02em; color: var(--text-normal); margin: 0 0 var(--size-2-2); }
 .blyg-toc-summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; margin-bottom: 0; }
@@ -1287,6 +1287,18 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
 /* "Send to note": one small grey text link in the thumb row (it was an icon), never wider than what is left of the row. */
 .blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { background: transparent; box-shadow: none; border: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; }
 .blyg-reader-replybtn .blyg-reply-quote-icon { margin-inline-end: var(--size-2-1); }
+
+/* Post header polish (phone): the small print never overlaps, the grey "Send to note" link is never cut mid-word, and the "Unread only" filter says in words what it does. */
+.blyg-reader-postmeta > .blyg-reader-postrest { display: flex; align-items: baseline; gap: 0.35em; }
+.blyg-reader-postmeta > .blyg-reader-postrest > * { flex: none; white-space: pre; }
+.blyg-reader-postmeta > .blyg-reader-postrest > .blyg-reader-digestchip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+@media (max-width: 480px) {
+  .blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { flex: none; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; font-size: 0; text-decoration: none; position: relative; }
+  .blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote::before { content: ""; position: absolute; inset: 7px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M12 18v-6M9 15l3-3 3 3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M12 18v-6M9 15l3-3 3 3'/%3E%3C/svg%3E") center / contain no-repeat; }
+}
+.blyg-reader-skipswitch { flex: 0 1 auto; min-width: 0; margin-left: auto; display: inline-flex; padding: 2px; gap: 2px; border-radius: 999px; background: var(--background-modifier-hover); }
+.blyg-reader .blyg-reader-skipswitch .blyg-reader-skipseg { flex: 0 1 auto; min-width: 0; height: 32px; padding-inline: var(--size-4-3); border-radius: 999px; background: transparent; box-shadow: none; border: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blyg-reader .blyg-reader-skipswitch .blyg-reader-skipseg.is-on { background: var(--interactive-accent); color: var(--text-on-accent); }
 
 /* Stable post header: the open post's header keeps every row that is filled in later from the first paint (src/ui/readerHeaderSlots.ts), in em and line-height units, so the small print, the Studio's
    answer and the status line arriving late do not move the text or the Previous / Next row. The name and the small print are one line each (they give way at their end), so their height is one line. */
