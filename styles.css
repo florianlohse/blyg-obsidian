@@ -1321,10 +1321,6 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
 .blyg-daily-row.is-reply-to-you { border-left: 3px solid var(--color-green, var(--text-success)); padding-left: var(--size-4-2); }
 .blyg-daily-toyou { margin-left: var(--size-4-2); vertical-align: middle; }
 
-/* #327: the unedited (non-AI) Daily reads as a ledger: plain interface type for headlines and the author in the accent colour. Sizes, rules and spacing stay as the Daily has them. The AI-edited edition has none of this. */
-.blyg-daily-raw button.blyg-story-headline, .blyg-daily-raw button.blyg-story-headline:is(.blyg-story-font-serif, .blyg-story-font-sans, .blyg-story-font-mono) { font-family: var(--font-interface); }
-.blyg-daily-raw .blyg-story-by { color: var(--text-accent); }
-.blyg-daily-raw .blyg-daily-kicker { color: var(--text-accent); }
 /* #403: the line under "New fragment" / "New thread" that names what a selection will do. Its room is reserved (two lines), so the buttons never move when it fills. */
 .blyg-pane .blyg-pane-selection { min-height: 2.8em; margin-top: var(--size-2-2); color: var(--text-muted); font-size: var(--font-ui-small); line-height: 1.4; overflow-wrap: anywhere; }
 
@@ -1359,3 +1355,10 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
 .blyg-daily-update { margin: 0.6em 0; padding-left: 0.6em; border-left: 2px solid var(--background-modifier-border); }
 .blyg-daily-update-headline { display: block; max-width: 100%; text-align: left; white-space: normal; height: auto; padding: 0; font-weight: 600; font-size: 1em; }
 .blyg-daily-update-old { font-style: italic; }
+/* The AI-off digest keeps the AI digest's layout; this chip under the masthead is what tells them apart. The AI-on digest that is not written yet shows the waiting panel instead of the plain list. */
+.blyg-daily-aioff { display: inline-block; margin: var(--size-4-1) 0 var(--size-4-2); padding: 0.15em 0.7em; border: 1px solid var(--background-modifier-border); border-radius: 999px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.blyg-daily-awaiting { margin: var(--size-4-8) auto; max-width: 28em; padding: var(--size-4-4); text-align: center; color: var(--text-muted); border: 1px dashed var(--background-modifier-border); border-radius: var(--radius-m); }
+.blyg-daily-awaiting-title { color: var(--text-normal); font-weight: var(--font-semibold); margin-bottom: var(--size-4-1); }
+.blyg-daily-awaiting.is-busy .blyg-daily-awaiting-title::after { content: " ·"; animation: blyg-await-dots 1.2s steps(3, end) infinite; }
+@keyframes blyg-await-dots { 0% { content: " ·"; } 33% { content: " · ·"; } 66% { content: " · · ·"; } }
+.blyg-daily-awaiting-action { margin-top: var(--size-4-3); }

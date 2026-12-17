@@ -18,7 +18,7 @@ import { drawSendToNote, ReturnPoint, whenIdle } from "./readerExtras"; import {
 import { AutoRead } from "./readerAutoRead"; import { drawOwnReception } from "./readerReception"; import { drawModeToggle, setReaderMode, switchMode } from "./readerMode";
 import { askStudioToFetch, fetchOnce, isFetching } from "./readerFetch";
 import { drawFeedStart, heldList, noteListLoaded, sessionSync, startReader, type Saved } from "./readerStart"; import { connectFor } from "./readerConnect";
-import { askAndWait } from "../app/readerRefresh";
+import { askAndWait } from "../app/readerRefresh"; import { registerOpen, take as takeCross, tapped as crossTapped } from "../app/crossRefresh";
 import { drawSteps, DigestWalk, skipSwitch, stepCount, stepTarget, type SkipStore, type Step } from "./readerSteps";
 import { CONTRASTS, type ReaderContrast } from "./readerLook";
 import { responseChip, responseIndex, type ResponseEntry } from "./readerResponses";
@@ -126,7 +126,7 @@ export interface ReaderHost extends FollowHost, ShelfHost, DismissedHost, PostSe
 const keyOf = (p: ReadingPost): string => `${p.subscriptionId}/${p.remoteId}`;
 
 export class BlygReaderView extends ItemView {
-  private data: ReaderData | null = null;
+  private data: ReaderData | null = null; private unregisterCross: (() => void) | null = null;
   private tab: "stream" | "mentions" = "stream";
   private shown: ReadingPost | null = null; private readonly markBusy = { on: false }; private readonly autoRead = new AutoRead({ enabled: () => this.host.autoRead(), current: () => this.shown, live: (p) => this.live(p), mark: (p) => void this.setRead(p, true) });
   private filter: FeedFilter = { ...DEFAULT_FILTER };
@@ -210,7 +210,7 @@ export class BlygReaderView extends ItemView {
     this.registerDomEvent(activeWindow, "resize", () => this.clearBottom());
     // The reader's own window (a popout has its own document; `activeDocument` can be another window than the one the reader is in).
     this.registerDomEvent(this.contentEl.ownerDocument, "selectionchange", () => this.noteSelection());
-    this.loadingFirst = true; // until the first answer (the saved list or the Studio's): "nothing to show" is for a real empty one
+    this.unregisterCross = registerOpen("feed", () => void this.checkForNew(true, true)); this.loadingFirst = true; // until the first answer (the saved list or the Studio's): "nothing to show" is for a real empty one
     this.draw();
     // Obsidian waits for a view to finish opening before it finishes restoring the layout, so a reader tab left open would hold up the start of the whole app
     // for as long as the Studio takes to answer. Opening ends here, with the empty shell; the disk and the network are used after the layout is ready.
@@ -245,7 +245,7 @@ export class BlygReaderView extends ItemView {
       load: () => this.reload(),
       failed: () => this.setStatus("The reader could not start. Press Refresh to try again."),
     }).finally(() => {
-      this.loadingFirst = false;
+      this.loadingFirst = false; if (takeCross("feed")) void this.checkForNew(true, true);
       if (!this.shown && !this.data) this.drawBody(); // a real empty answer: "nothing to show" now
     });
   }
@@ -259,7 +259,7 @@ export class BlygReaderView extends ItemView {
   }
 
   override async onClose(): Promise<void> {
-    this.checking++; this.autoRead.cancel();
+    this.checking++; this.autoRead.cancel(); this.unregisterCross?.();
     await Promise.resolve();
   }
 
@@ -391,7 +391,7 @@ export class BlygReaderView extends ItemView {
    * every blyg has reported (the subscriptions counter rises once per blyg fetched), after four quiet seconds once one has, or after half a minute. (The reader
    * used to read the whole list again whenever the reading counter moved, which with many blygs was dozens of reads of everything; measured in the notes.)
    */
-  private async checkForNew(force: boolean): Promise<void> {
+  private async checkForNew(force: boolean, cross = false): Promise<void> {
     const run = ++this.checking;
     this.busy(+1);
     try {
@@ -408,7 +408,7 @@ export class BlygReaderView extends ItemView {
       const fresh = (this.data?.posts ?? []).filter((p) => !known.has(`${keyOf(p)}/${p.version}`)).length;
       this.checkedAt = Date.now();
       this.checkedFresh = fresh;
-      this.setStatus(this.checkedText());
+      this.setStatus(this.checkedText()); if (force && !cross) crossTapped("feed"); // the Digest is refreshed too
     } finally {
       this.busy(-1);
     }

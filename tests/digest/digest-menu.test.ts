@@ -89,26 +89,6 @@ describe("the Daily menu", () => {
     expect(log).toEqual(["pickTime", "showSent", "settings"]);
     expect(seen).toEqual(["repaint", "fold", "fold"]);
   });
-  it("#254: the row that saves headlines and links is there only when the host and the page offer it, and saves nothing until it is tapped", () => {
-    const saved: unknown[] = [];
-    const page = { day: 1, stories: [], singles: [] };
-    const { menu } = full({ saveLinks: (p) => saved.push(p) });
-    const plain = new El();
-    drawDigestMenu(plain as unknown as HTMLElement, menu, { fold: () => undefined, repaint: () => undefined });
-    expect(rowsOf(plain).map(labelOf)).not.toContain("Save headlines and links to a note"); // the page offers none (an earlier edition)
-    const shown = new El();
-    const seen: string[] = [];
-    drawDigestMenu(shown as unknown as HTMLElement, menu, { fold: () => seen.push("fold"), repaint: () => undefined, links: () => page });
-    expect(saved).toEqual([]);
-    const row = rowsOf(shown).find((r) => labelOf(r) === "Save headlines and links to a note");
-    row!.click();
-    expect(saved).toEqual([page]);
-    expect(seen).toEqual(["fold"]);
-    const none = new El();
-    drawDigestMenu(none as unknown as HTMLElement, menu, { fold: () => undefined, repaint: () => undefined, links: () => null });
-    rowsOf(none).find((r) => labelOf(r) === "Save headlines and links to a note")!.click();
-    expect(saved).toHaveLength(1); // a page with nothing to save saves nothing
-  });
   it("#242: the row that refreshes the edition is there only when the page offers it, folds the menu and runs once", () => {
     const { menu } = full();
     const plain = new El();

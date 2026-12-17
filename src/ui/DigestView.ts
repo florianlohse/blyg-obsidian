@@ -12,6 +12,8 @@ import { GROUPING_NOTE, previewOf, summarizeRest } from "../digest/layout";
 import { authorOf, authorsLine, keywordsOf } from "../digest/storyMeta";
 import { editionLabel, mastheadDate } from "../digest/window";
 import { kickerOf } from "../digest/kicker";
+import { registerOpen, take as takeCross, tapped as crossTapped } from "../app/crossRefresh";
+import { awaitingState, type AwaitState } from "../digest/awaiting";
 import { earned, explicitGroups, projectPast } from "../digest/storyRules";
 import { isReplyToMine } from "./readerFeed";
 import { WINDOW_BY_CREATED } from "../digest/windowRule";
@@ -42,8 +44,7 @@ import { isUnread, type InboundMention, type ReadingPost } from "../studio/readi
 import type { PastEdition } from "../digest/history";
 import { CAPPED_NOTE } from "../digest/history";
 import { drawPast, type EditionEntry } from "./DigestPast";
-import { drawDigestMenu, type DigestMenu, type LinksPage } from "./digestMenu";
-import type { NotePost } from "../digest/linksNote";
+import { drawDigestMenu, type DigestMenu } from "./digestMenu";
 import type { PageFacts } from "../digest/report";
 import { listFactsOf, postFactsOf } from "../digest/reportFacts";
 import { drawStoryMark, keepSavedMark, storyReadLook } from "./digestStory";
@@ -129,6 +130,7 @@ const REFRESH_HINT = "Fetches new posts from your blygs and groups them. Writes 
 const FETCHING = "Fetching new posts…";
 const WRITING = "Writing the texts…";
 const AI_OFF = "AI off: grouped, texts not written";
+const AI_OFF_INDICATOR = "AI off · plain digest, grouped by rules, no texts written";
 const COULD_NOT_CHECK = "Could not check your blygs.";
 /** An edition page with none of the day's posts on this device: before any Refresh it says what to do (the Refresh does everything else), while one runs it says it is loading. */
 const EMPTY_PROMPT = "None of today's posts are on this device yet. Tap Refresh to load them.";
@@ -222,6 +224,12 @@ export class BlygDailyView extends ItemView {
   private lastTick = 0;
   /** True once a Refresh (or a read of the saved list by it) has answered on this page: an empty edition then says "Nothing new", before that it asks for a Refresh. */
   private refreshed = false;
+  /** The AI digest (layer on) of today's edition: the last write's failure (shown instead of the plain list), whether the automatic write is allowed now, and the edition a write finished for with nothing more to write. */
+  private failure: string | null = null;
+  private autoOnNow = false;
+  private settledFor: number | null = null;
+  private awaitEl: HTMLElement | null = null;
+  private unregisterCross: (() => void) | null = null;
   /** The note of an edition page with no posts, kept so a Refresh can change what it says in place. */
   private emptyEl: HTMLElement | null = null;
   /** How many thumbnails this page drew, loading or waiting for a tap (the report's I9 line). */
@@ -250,10 +258,13 @@ export class BlygDailyView extends ItemView {
     }
     // The owner's own item ids (one list request at most once a session, the reader's own): when they arrive, the page is drawn again with the replies to you marked (#423).
     void this.host.ownIds?.().then((ids) => { if (ids.size > 0) { this.mineIds = ids; void this.redrawSynced(); } }, () => undefined);
+    this.unregisterCross = registerOpen("digest", () => void this.refreshNow(false));
     await this.refresh();
   }
   override async onClose(): Promise<void> {
     this.runs++;
+    this.unregisterCross?.();
+    this.unregisterCross = null;
     this.unwatchSync?.();
     this.unwatchSync = null;
     this.pending = false;
@@ -325,6 +336,7 @@ export class BlygDailyView extends ItemView {
     if (run !== this.runs) return;
     await this.finishOpen(model, autoNote);
     this.drain();
+    if (model && takeCross("digest")) return void (await this.refreshNow(false)); // a tap on the Feed's Refresh: this page is refreshed too, once
     await this.readForInputs(model);
     await this.readForNewEdition(model);
   }
@@ -353,7 +365,7 @@ export class BlygDailyView extends ItemView {
   }
 
   /** The Refresh icon, the same action as the feed's and the digest's ONE update action: the Studio is asked to fetch, the list is read once, the new posts join the edition on the page, and the texts still missing are written only by the rules of the automatic write. The result is told in the meta line under the date. Drawn once, in place. */
-  async refreshNow(auto = false): Promise<void> {
+  async refreshNow(auto = false, tap = false): Promise<void> {
     if (this.working) return;
     const run = ++this.runs;
     this.setWorking(true);
@@ -365,6 +377,7 @@ export class BlygDailyView extends ItemView {
       if (run !== this.runs || (!got.ok && got.cancelled)) return;
       if (!got.ok) return this.setLine(got.message || COULD_NOT_CHECK);
       this.refreshed = true;
+      if (tap) crossTapped("digest"); // the Feed is refreshed too
       if (got.coverage) {
         this.coverage = got.coverage; // what this walk found: the page says when older posts could not be loaded
         this.coverageFresh = true;
@@ -390,13 +403,6 @@ export class BlygDailyView extends ItemView {
   private tick(): number {
     this.lastTick = Math.max(Date.now(), this.lastTick + 1);
     return this.lastTick;
-  }
-  /** #254: what the page shows as headlines and links, for "Save headlines and links to a note": today's edition only (an earlier one is not drawn from today's data). */
-  private linksPage(): LinksPage | null {
-    const m = this.modelNow;
-    if (m === null || this.viewing !== null) return null;
-    const post = (p: ReadingPost): NotePost => ({ title: previewOf(p, 140), url: p.sourceUrl, blyg: p.own === true ? "You" : p.subscriptionTitle, author: p.authorName });
-    return { day: m.edition ?? m.until, stories: storiesOf(m).map((c, i) => ({ headline: this.written[i]?.headline ?? previewOf(c.posts[0] as ReadingPost, 100), posts: c.posts.map(post) })), singles: m.mixed.map(post) };
   }
   /** What this page holds and drew, for the report (src/digest/report.ts): counts and ids, the model's headlines, never a post's text. */
   private pageFacts(): PageFacts {
@@ -534,6 +540,7 @@ export class BlygDailyView extends ItemView {
       this.sections = null;
       return;
     }
+    this.autoOnNow = await (ai.autoOn?.() ?? Promise.resolve(false)).catch(() => false);
     this.written = await ai.cached(storiesOf(model)).catch(() => []);
     this.sections = await (ai.cachedSections?.(storiesOf(model), model.mixed) ?? Promise.resolve(null)).catch(() => null);
   }
@@ -614,6 +621,7 @@ export class BlygDailyView extends ItemView {
     this.working = on;
     this.refreshBtns = this.refreshBtns.filter((b) => b.isConnected !== false);
     this.refreshBtns.forEach((b) => this.paintRefresh(b));
+    this.paintAwaiting();
   }
   private paintRefresh(btn: HTMLElement): void {
     btn.toggleClass("is-busy", this.working);
@@ -631,6 +639,8 @@ export class BlygDailyView extends ItemView {
     const ai = this.host.ai;
     if (!ai || this.busy) return Promise.resolve();
     this.busy = true;
+    this.failure = null;
+    this.paintAwaiting();
     this.note = lead;
     const before = this.written;
     let outcome: Outcome | null = null;
@@ -639,10 +649,13 @@ export class BlygDailyView extends ItemView {
       .then((o) => {
         outcome = o;
         this.note = o.note ?? nothingToWriteNote(o, before, model.front.length, model.mixed.length);
-        if (o.status === "failed") this.note = auto ? `The automatic write did not work: ${o.note ?? "no reason given"}` : `${o.note ?? "The digest could not be written."} Showing the list made on your device.`;
+        if (o.status === "failed") {
+          this.failure = o.note ?? "no reason given";
+          this.note = auto ? `The automatic write did not work: ${this.failure}` : o.note ?? "The digest could not be written.";
+        } else if (o.status === "ok" || o.status === "nothing-to-send") this.settledFor = model.edition ?? model.until;
         if (lead && this.note !== lead) this.note = [lead, this.note].filter(Boolean).join(" · ");
       })
-      .catch(() => void (this.note = "The digest could not be written. Showing the list made on your device."))
+      .catch(() => void ((this.failure = "The write did not finish."), (this.note = "The digest could not be written.")))
       .then(async () => {
         this.busy = false;
         after?.(outcome);
@@ -680,7 +693,6 @@ export class BlygDailyView extends ItemView {
     publishPlacement(undefined, null); // set again by a page with sections
     root.empty();
     for (const f of ["default", "serif", "sans", "mono"] as const) root.toggleClass(`is-font-${f}`, f === this.host.font());
-    root.toggleClass("blyg-daily-raw", this.viewing === null && !this.written.some((w) => w !== null)); // #327: the unedited edition has its own look (plain headline type, the author in the accent colour); the AI-edited edition is untouched
     const today = model?.edition ?? null;
     const savedRec = this.viewing !== null ? this.past.find((e) => e.id === this.viewing) : undefined;
     const pastRec = savedRec ? projectPast(this.host.menu?.storyRules?.() ?? "v1", savedRec, this.byId) : undefined; // #364: the same record under the chosen Story rules; nothing is written
@@ -689,8 +701,9 @@ export class BlygDailyView extends ItemView {
     // The editions under the date (a tap on the date): today's first, then the older ones; only when there is something else to choose.
     const entries: EditionEntry[] = ids.map((id) => ({ id, label: id === today ? "Today" : editionLabel(id), meta: id === today ? (model ? `as of ${timeOnly(model.until)}` : "") : plural(this.past.find((e) => e.id === id)?.stories.length ?? 0, "story", "stories"), current: id === shownId }));
     const editions = ids.length > 1 || pastRec ? { entries, pick: (id: number) => { this.viewing = id === today ? null : id; this.render(model); } } : undefined;
-    const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined, this.written.some((w) => w !== null)), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
-    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts(), links: () => this.linksPage(), ...(this.viewing === null && this.sourceList.length > 1 ? { sources: () => this.openSources(model) } : {}), ...(this.canRefreshEdition(model) ? { refreshEdition: () => void this.refreshEdition() } : {}) });
+    const bar = drawBar(root, { date: mastheadDate(this.viewing ?? model?.edition ?? model?.since ?? Date.now()), kicker: kickerOf(pastRec !== undefined), state: this.bar, toggle: () => void this.host.showFeed(this.leaf), ...(editions ? { editions } : {}), refresh: { hint: REFRESH_HINT, click: () => void this.refreshNow(false, true), made: (b) => (this.refreshBtns.push(b), this.paintRefresh(b)) } });
+    if (this.host.menu) drawDigestMenu(bar.panel, this.host.menu, { fold: () => ((this.bar.open = false), this.render(model)), repaint: () => this.render(model), page: () => this.pageFacts(), ...(this.viewing === null && this.sourceList.length > 1 ? { sources: () => this.openSources(model) } : {}), ...(this.canRefreshEdition(model) ? { refreshEdition: () => void this.refreshEdition() } : {}) });
+    if (!pastRec && this.host.ai?.enabled() !== true) root.createDiv({ cls: "blyg-daily-aioff", text: AI_OFF_INDICATOR, attr: { role: "status" } }); // AI off: the plain digest, always, and it says so
     if (pastRec) {
       const back = root.createEl("button", { cls: "blyg-daily-back", text: "‹ Back to today", attr: { "aria-label": "Back to today's edition" } });
       back.addEventListener("click", () => ((this.viewing = null), this.render(model)));
@@ -755,6 +768,7 @@ export class BlygDailyView extends ItemView {
       return;
     }
     const sections = this.usableSections(m);
+    if (this.awaiting(m, sections)) return this.drawAwaiting(root, m);
     this.drawLetters(root, m);
     const tocSlot = root.createDiv(); // the contents go here once the page below is drawn (a line per heading drawn, in the order drawn)
     if (sections) this.drawSectioned(root, m, sections);
@@ -765,6 +779,39 @@ export class BlygDailyView extends ItemView {
       const paintToc = (): void => (tocSlot.empty(), drawToc(tocSlot, this.toc, (name) => this.goTo(name), cont));
       paintToc();
       this.readPainters.push(paintToc);
+    }
+  }
+
+  /**
+   * AI on: today's edition is never shown as the plain list. Until the AI text (a story's text or the sections) is there, the page says what it waits for (src/digest/awaiting.ts) and, where a person can
+   * move it on, offers the write. It ends when the edition has AI text, when a write finished with nothing more to write, or when the AI is switched off (then the plain digest, marked as such).
+   */
+  private awaiting(m: DailyModel, sections: Section[] | null): boolean {
+    if (this.viewing !== null || this.host.ai?.enabled() !== true || this.host.menu?.storyRules?.() === "v2") return false;
+    if (m.postCount === 0 || this.settledFor === (m.edition ?? m.until)) return false;
+    return sections === null && this.written.every((w) => w === null);
+  }
+  private awaitState(): AwaitState {
+    return awaitingState({ fetching: this.working, writing: this.busy, checking: this.checking, failure: this.failure, online: typeof navigator === "undefined" || navigator.onLine !== false, autoOn: this.autoOnNow });
+  }
+  private drawAwaiting(root: HTMLElement, _m: DailyModel): void {
+    this.awaitEl = root.createDiv({ cls: "blyg-daily-awaiting" });
+    this.paintAwaiting();
+  }
+  /** Draws the waiting panel in place (the state changes while a fetch or a write runs); no redraw of the page. */
+  private paintAwaiting(): void {
+    const el = this.awaitEl;
+    if (!el || el.isConnected === false) return void (this.awaitEl = null);
+    const st = this.awaitState();
+    el.empty();
+    el.toggleClass("is-busy", st.busy);
+    if (st.busy) el.setAttr("aria-busy", "true");
+    else el.removeAttribute("aria-busy");
+    el.createDiv({ cls: "blyg-daily-awaiting-title", text: st.title });
+    el.createDiv({ cls: "blyg-daily-awaiting-text", text: st.text });
+    if (st.action) {
+      const b = el.createEl("button", { cls: "blyg-daily-awaiting-action", text: st.action });
+      b.addEventListener("click", () => void this.writeFromCommand(false));
     }
   }
 

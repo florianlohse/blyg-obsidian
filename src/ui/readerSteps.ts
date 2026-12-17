@@ -19,6 +19,8 @@ export interface Step {
   to?: { prev: number | null; next: number | null };
   /** Unread only is on: how many posts of the walk are unread, and the open post's place among them (null while it is itself read). */
   unread?: { total: number; at: number | null };
+  /** How many posts of the walk are unread, whichever way the switch is: the "Unread N" segment always shows this one number. */
+  unreadTotal?: number;
 }
 
 /** The index Previous (-1) or Next (1) goes to from where the open post is, or null when there is none that way. */
@@ -60,9 +62,9 @@ export class DigestWalk {
     const at = keys.indexOf(keyOf(p));
     const section = at < 0 ? undefined : heldSectionOf(this.posts[at]?.remoteId ?? "");
     if (at < 0) return null;
-    const step: Step = { keys, at, mode: "digest", ...(section ? { section } : {}) };
-    if (!this.skipRead) return step;
     const open = this.posts.map((q) => isUnread(live(q)));
+    const step: Step = { keys, at, mode: "digest", unreadTotal: open.filter(Boolean).length, ...(section ? { section } : {}) };
+    if (!this.skipRead) return step;
     const before = open.slice(0, at).lastIndexOf(true);
     const after = open.indexOf(true, at + 1);
     return { ...step, to: { prev: before < 0 ? null : before, next: after < 0 ? null : after }, unread: { total: open.filter(Boolean).length, at: open[at] ? open.slice(0, at + 1).filter(Boolean).length : null } };
@@ -145,7 +147,7 @@ export function skipToggle(parent: HTMLElement, where: Step, on: boolean, h: Pic
  */
 export function skipSwitch(parent: HTMLElement, where: Step, on: boolean, flip: () => void): void {
   if (where.mode !== "digest") return;
-  const total = where.unread?.total ?? 0;
+  const total = where.unread?.total ?? where.unreadTotal ?? 0;
   const box = parent.createDiv({ cls: "blyg-reader-skipswitch", attr: { role: "group", "aria-label": "Previous and Next go to" } });
   const seg = (text: string, active: boolean, title: string): void => {
     const b = box.createEl("button", { cls: `blyg-reader-skipseg${active ? " is-on" : ""}`, text, attr: { "aria-pressed": String(active), title } });
