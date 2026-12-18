@@ -257,6 +257,15 @@ await runScenario({ data }, async (s) => {
   }
   await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: 393, height: 852, deviceScaleFactor: 2, mobile: true });
 
+  // the header keeps its height when the "Reply quotes ..." hint or a status message appears: both are drawn over the text, not in the header's flow
+  const headerBottom = () => page.evaluate(() => Math.round(document.querySelector(".blyg-reader-header").getBoundingClientRect().bottom));
+  const hb0 = await headerBottom();
+  await page.evaluate(() => { const h = document.querySelector(".blyg-reader-replyhint"); h.textContent = "Reply quotes the 104 selected characters."; h.classList.add("is-shown"); const st = document.querySelector(".blyg-reader-header > .blyg-reader-status"); st.classList.remove("is-quiet"); st.textContent = "Saved for later."; });
+  await wait(200);
+  const hb1 = await headerBottom();
+  check(hb0 === hb1, `the header does not change height when the quote hint or a status line appears (${hb0} px, then ${hb1} px)`);
+  await page.evaluate(() => { const h = document.querySelector(".blyg-reader-replyhint"); h.classList.remove("is-shown"); h.textContent = ""; });
+
   // ---- 2. (DG19) one saved mark, drawn by one helper, in three places: the open post, a digest post row and a feed card
   const markSig = (sel) => page.evaluate((q) => {
     const m = document.querySelector(q);

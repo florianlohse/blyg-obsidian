@@ -19,3 +19,14 @@ export function bottomClearance(pane: EdgeRect, bar: { rect: EdgeRect; hidden: b
   if (bar.rect.top <= pane.top) return null;
   return Math.ceil(Math.max(0, pane.bottom - bar.rect.top));
 }
+
+/**
+ * Where the bar's visible part starts. On iOS the floating bar's own box can reach above the pills you see (padding, a transparent strip), and
+ * clearing that box leaves a band of empty pane over them: measure the highest of its drawn children instead, and fall back to the box.
+ */
+export function visibleBarRect(bar: HTMLElement): EdgeRect {
+  const own = bar.getBoundingClientRect();
+  const kids = Array.from(bar.children).map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0 && r.top >= own.top);
+  if (kids.length === 0) return own;
+  return { top: Math.min(...kids.map((r) => r.top)), bottom: own.bottom, width: own.width, height: own.height };
+}
