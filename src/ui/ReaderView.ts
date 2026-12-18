@@ -207,7 +207,7 @@ export class BlygReaderView extends ItemView {
     }, 20_000));
     // No automatic check for new posts: the list is read when the reader opens and when the person presses Refresh (the watcher that did it every 30 s is gone).
     this.registerEvent(this.app.workspace.on("layout-change", () => this.clearBottom()));
-    this.registerDomEvent(activeWindow, "resize", () => this.clearBottom());
+    this.registerDomEvent(activeWindow, "resize", () => this.clearBottom()); this.registerDomEvent(activeWindow, "transitionend", () => this.clearBottom(), true); this.registerDomEvent(activeWindow, "focusout", () => this.clearBottom()); /* the floating bar moves without a layout change (keyboard, hide on scroll): measure again when it finishes moving */
     // The reader's own window (a popout has its own document; `activeDocument` can be another window than the one the reader is in).
     this.registerDomEvent(this.contentEl.ownerDocument, "selectionchange", () => this.noteSelection());
     this.unregisterCross = registerOpen("feed", () => void this.checkForNew(true, true)); this.loadingFirst = true; // until the first answer (the saved list or the Studio's): "nothing to show" is for a real empty one
@@ -556,7 +556,7 @@ export class BlygReaderView extends ItemView {
     const hidden = !style || style.display === "none" || style.visibility === "hidden";
     const clear = bottomClearance(root.getBoundingClientRect(), { rect: visibleBarRect(bar), hidden });
     if (clear === null) root.style.removeProperty("--blyg-bottom-clear");
-    else root.style.setProperty("--blyg-bottom-clear", `${clear}px`);
+    else if (root.style.getPropertyValue("--blyg-bottom-clear") !== `${clear}px`) root.style.setProperty("--blyg-bottom-clear", `${clear}px`);
   }
 
   /** The owner's own items, loaded when a post is opened: their replies to it make the green "You" chip. Null until loaded. */

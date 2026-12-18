@@ -95,7 +95,7 @@ export interface StepHooks {
 
 const LONG_PRESS_MS = 500;
 
-/** Previous and Next, in the corner of the thumb row. A tap steps; holding Next marks the open post read and goes on. */
+/** Previous (left end of the thumb row) and Next (moved to the right end of the header's second row). A tap steps; holding Next marks the open post read and goes on. */
 export function drawSteps(row: HTMLElement, where: Step, h: StepHooks): void {
   const what = where.mode === "digest" ? "digest" : "feed";
   const steps = row.createDiv({ cls: "blyg-reader-steps" });
@@ -110,6 +110,7 @@ export function drawSteps(row: HTMLElement, where: Step, h: StepHooks): void {
     return h.step(1, false);
   }, { cls: "blyg-reader-step blyg-reader-step-next", disabled: stepTarget(where, 1) === null, title: `The post after this one in the ${what}. Hold to mark this one read and go on.` });
   h.addIcon(next, "chevron-right");
+  row.parentElement?.querySelector(".blyg-reader-bar-main")?.appendChild(next); // on a wide window Next stands at the right end of the second header row, Previous at its left end (the foot bar has both too); a phone shows neither here
   prev.setAttr("aria-label", "Previous");
   next.setAttr("aria-label", "Next");
   let timer = 0;

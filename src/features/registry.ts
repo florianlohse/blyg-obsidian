@@ -36,7 +36,7 @@ export const FEATURES: readonly FeatureDef[] = [
 
 /** Registration calls that belong to no feature: the plugin's core. tests/features/entry-points.test.ts fails on any call outside these counts and the modules above; a new core entry is added here on purpose. */
 export const CORE_ENTRIES: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  "src/main.ts": { addCommand: 26, addRibbonIcon: 2, registerView: 2, registerEditorExtension: 1 },
+  "src/main.ts": { addCommand: 27, addRibbonIcon: 2, registerView: 2, registerEditorExtension: 1 },
 };
 
 export type FeatureOverrides = Readonly<Record<string, boolean>> | undefined;

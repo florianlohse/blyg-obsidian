@@ -28,7 +28,7 @@ import { routeFor } from "./core/routes";
 import { createPublishedStore, foldOldFile, isOwnFormat, type PublishedStore } from "./app/publishedStore";
 import { checkConnection, formatReport, type ConnectionReport } from "./github/connection";
 import { studioAddress } from "./studio/address";
-import { TextModal } from "./ui/TextModal";
+import { TextModal } from "./ui/TextModal"; import { showLayoutNumbers } from "./ui/layoutDiagnostics";
 import { openWebQuote } from "./ui/WebQuoteModal";
 import { checkStudioConnection } from "./studio/connection";
 import { contractCacheFor } from "./studio/client";
@@ -138,7 +138,7 @@ export default class BlygPlugin extends Plugin {
     this.addRibbonIcon("book-open", "Open Blyg reader", () => void this.openReader());
     this.registerView(BLYG_READER_VIEW, (leaf) => new BlygReaderView(leaf, this.readerHost()));
     this.addCommand({ id: "open-reader", name: "Open reader", callback: () => void this.openReader() }); this.addCommand({ id: "open-feed", name: "Open Feed", callback: () => void showReaderMode(this.app, "feed") }); // #448: always the Feed, also from the Daily
-    this.addCommand({ id: "open-reader-sidebar", name: "Open reader in the sidebar", callback: () => void this.openReader("sidebar") });
+    this.addCommand({ id: "open-reader-sidebar", name: "Open reader in the sidebar", callback: () => void this.openReader("sidebar") }); this.addCommand({ id: "show-layout-numbers", name: "Show layout numbers (for a bug report)", callback: () => showLayoutNumbers() });
     // The switchable features (the Daily and its AI layer, the share entry, the dev commands) register here, each only when features/registry.ts says it is on.
     registerFeatureEntries(this, this.features, { digest: { font: () => this.settings.readerPane.font, photos: { mode: () => this.settings.readerPane.dailyImages, origin: () => { const b = buildStudio(this.env()); return b.ok ? b.studio.address.origin : null; } }, time: () => this.settings.digest.time, storyRules: () => this.settings.digest.storyRules ?? "v1", set: (patch) => { Object.assign(this.settings.digest, patch); void this.saveSettings(); }, readList: () => this.readReaderCache(), reader: { ...this.readerService, writeCache: (data) => this.writeReaderCache(data), store: this.readerCache }, mode: { get: () => this.settings.readerPane.mode ?? "feed", set: (m) => { this.settings.readerPane.mode = m; void this.saveSettings(); } }, markRead: (post) => this.writes.mark(post, true), markUnread: (post) => this.writes.mark(post, false), shelf: this.shelf, replyTo: (post) => this.readerHost().replyTo(post), ownIds: async () => new Set((await this.readerHost().myItems("ask")).map((i) => i.id)), data: { load: () => this.loadData() as Promise<unknown>, update: (change, opts) => this.updateData(change, opts) }, notes: async (sub, id) => { const b = buildStudio(this.env()); return b.ok ? b.studio.client.importedNotes(sub, id) : { kind: "error", status: 0, message: b.message }; }, ai: { settings: () => this.settings.digest, keychain: obsidianKeychain(this.app), transport: obsidianTransport } }, share: { settings: () => this.settings, build: () => buildStudio(this.env()), openReader: () => this.openReader() }, contrast: () => this.settings.readerPane.contrast, save: () => this.saveSettings() });
     this.addCommand({

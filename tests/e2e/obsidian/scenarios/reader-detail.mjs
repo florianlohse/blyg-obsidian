@@ -225,7 +225,7 @@ await runScenario({ data }, async (s) => {
     const lineMate = document.body.classList.contains("is-mobile") && !!thumb.querySelector(".blyg-reader-check") ? thumb.querySelector(".blyg-reader-check") : top.querySelector(".blyg-reader-back");
     const reply = thumb.querySelector(".blyg-reader-replybtn");
     const prev = thumb.querySelector(".blyg-reader-step-prev");
-    const next = thumb.querySelector(".blyg-reader-step-next");
+    const next = h.querySelector(".blyg-reader-step-next");
     return {
       w, vw: window.innerWidth, sw: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
       topKids: kids(top), thumbKids: kids(thumb), counter: count?.textContent ?? null, italic: count ? getComputedStyle(count).fontStyle : null, muted: count ? getComputedStyle(count).color !== getComputedStyle(top.querySelector(".blyg-reader-back")).color : null,
@@ -246,7 +246,7 @@ await runScenario({ data }, async (s) => {
     await wait(500); /* a button that was just redrawn is still fading to its colour */
     const L = await headerLook(w);
     const switchTop = L.topKids.some((k) => k.includes("blyg-reader-skipswitch")); // a digest post: the "All | Unread N" switch stands where the counter does (its words are kept hidden inside it)
-    const rowKids = L.topKids.filter((k) => !k.includes("blyg-reader-skipread") && !k.includes("blyg-reader-skipswitch")); // the Daily's Unread only switch (shown here only on a 320 px phone) sits between them
+    const rowKids = L.topKids.filter((k) => !k.includes("blyg-reader-skipread") && !k.includes("blyg-reader-skipswitch") && !k.includes("blyg-reader-step-next")); // the Daily's Unread only switch (shown here only on a 320 px phone) sits between them
     check(rowKids[0]?.includes("blyg-reader-back") && (switchTop ? rowKids.length === 1 && L.sameLineAsBack && L.counterRight : rowKids.length === 2 && rowKids[1]?.includes("blyg-reader-stepcount") && L.sameLineAsBack && L.counterRight && L.counterInRow), `${w} px: the first row holds Back and the counter, the counter right-aligned on the same line (${JSON.stringify({ kids: L.topKids, same: L.sameLineAsBack, right: L.counterRight, inRow: L.counterInRow })})`);
     check(switchTop || L.numWhole && /^ · \d+ of \d+$/.test(L.numbers ?? "") && /\d+ of \d+$/.test(L.counter ?? "") && L.italic === "italic" && L.muted, `${w} px: the counter is italic, muted and never truncated: its numbers are whole ("${L.counter}", name cut: ${L.titleCut})`);
     check(L.metaBelowRow && L.thumbBelowMeta, `${w} px: the source name and the small print are the second line, the thumb row the third`);
@@ -265,8 +265,17 @@ await runScenario({ data }, async (s) => {
   await wait(200);
   const hb1 = await headerBottom();
   check(hb0 === hb1, `the header does not change height when the quote hint or a status line appears (${hb0} px, then ${hb1} px)`);
+  const st = await page.evaluate(() => { const h = document.querySelector(".blyg-reader-header"); const e = h.querySelector(":scope > .blyg-reader-status"); const t = h.querySelector(".blyg-reader-bar-thumb"); const R = (x) => x.getBoundingClientRect(); const s = R(e), hr = R(h), tr = R(t); return { inHeader: s.top >= hr.top - 0.5 && s.bottom <= hr.bottom + 0.5, inRow2: s.top >= tr.top - 1 && s.bottom <= tr.bottom + 1, right: s.right <= window.innerWidth + 0.5 && s.left >= 0, hint: getComputedStyle(h.querySelector(".blyg-reader-replyhint")).display }; });
+  check(st.inHeader && st.inRow2 && st.right && st.hint === "none", `a status line is drawn inside the header's second row, not over the text (${JSON.stringify(st)})`);
   await page.evaluate(() => { const h = document.querySelector(".blyg-reader-replyhint"); h.classList.remove("is-shown"); h.textContent = ""; });
 
+  // a wide window (a tablet, a Mac) has Previous and Next at the top too: Previous at the left end of the second header row, Next at its right end after the All | Unread switch; the foot bar keeps both
+  await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: 820, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await wait(1000);
+  const top2 = await page.evaluate(() => { const h = document.querySelector(".blyg-reader-header"); const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; }; const prev = h.querySelector(".blyg-reader-step-prev"), next = h.querySelector(".blyg-reader-step-next"), chk = h.querySelector(".blyg-reader-check"), sw = h.querySelector(".blyg-reader-skipswitch"); return { prev: R(prev), next: R(next), chk: R(chk), sw: R(sw), dockNext: !!document.querySelector(".blyg-reply-dock-next"), vw: window.innerWidth }; });
+  check(top2.prev && top2.next && top2.prev.w > 0 && top2.next.w > 0 && top2.prev.r <= top2.chk.l + 0.5 && top2.next.l >= top2.sw.r - 0.5 && top2.next.r <= top2.vw + 0.5 && Math.abs(top2.prev.t - top2.next.t) < 8 && top2.dockNext, `a wide window has Previous at the left end and Next at the right end of the second header row, and the foot bar keeps its pair (${JSON.stringify(top2)})`);
+  await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: 393, height: 852, deviceScaleFactor: 2, mobile: true });
+  await wait(800);
   // ---- 2. (DG19) one saved mark, drawn by one helper, in three places: the open post, a digest post row and a feed card
   const markSig = (sel) => page.evaluate((q) => {
     const m = document.querySelector(q);
