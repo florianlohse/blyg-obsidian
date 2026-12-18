@@ -163,7 +163,7 @@ export class BlygReaderView extends ItemView {
   private selected = "";
   private replyBtn: HTMLButtonElement | null = null;
   private replyHint: HTMLElement | null = null;
-  private readonly replyDock = new ReplyDock(this.contentEl, { disabled: (p) => this.replyOff(p), title: (p, q) => this.replyTitle(p, q), reply: (p) => this.doReply(p) });
+  private readonly replyDock = new ReplyDock(this.contentEl, { disabled: (p) => this.replyOff(p), title: (p, q) => this.replyTitle(p, q), reply: (p) => this.doReply(p), step: (p, d) => void this.stepTo(p, d, false), canStep: (p, d) => { const w = this.stepIndex(p); return w !== null && stepTarget(w, d) !== null; } });
   private selectionTimer = 0;
   private refreshEl: HTMLButtonElement | null = null;
   private scrollEl: HTMLElement | null = null;
