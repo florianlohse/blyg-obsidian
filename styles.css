@@ -1325,6 +1325,11 @@ body:not(.is-mobile) .blyg-reply-dock-btn { max-width: 22em; }
 .blyg-reply-dock .blyg-reply-dock-btn.mod-cta:hover, .blyg-reader .blyg-reader-header .blyg-reader-bar .blyg-reader-replybtn:hover { background: color-mix(in srgb, var(--interactive-accent) 26%, var(--background-primary)); }
 .blyg-reply-dock .blyg-reply-dock-btn.mod-cta:disabled, .blyg-reader .blyg-reader-header .blyg-reader-bar .blyg-reader-replybtn:disabled { background: transparent; color: var(--text-faint); border-color: var(--background-modifier-border); }
 
+/* The open post's header never changes height: the status line ("Saved for later.", errors) and the "Reply quotes the N selected characters" hint are drawn over the top of the text, not in the header's flow, so neither the band above the text nor the text moves when they come or go. The Reply button already says "Reply with quote". */
+.blyg-reader-header.is-post { position: relative; }
+.blyg-reader-header.is-post > .blyg-reader-status, .blyg-reader-header.is-post > .blyg-reader-replyhint { position: absolute; top: 100%; left: 0; right: 0; min-height: 0; margin: 0; padding: var(--size-2-1) var(--size-4-3); text-align: center; background: color-mix(in srgb, var(--background-primary) 94%, transparent); pointer-events: none; z-index: 3; }
+.blyg-reader-header.is-post > .blyg-reader-status:empty { display: none; }
+
 /* Stable post header: the open post's header keeps every row that is filled in later from the first paint (src/ui/readerHeaderSlots.ts), in em and line-height units, so the small print, the Studio's
    answer and the status line arriving late do not move the text or the Previous / Next row. The name and the small print are one line each (they give way at their end), so their height is one line. */
 .blyg-reader-postmeta > .blyg-reader-postblyg, .blyg-reader-postmeta > .blyg-reader-postrest { height: 1.35em; }

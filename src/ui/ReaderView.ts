@@ -26,7 +26,7 @@ import { changedCount, chooseWalk, keepOlderTail, keepOwnPosts, knownOf, mergeFr
 import { OlderPosts } from "./readerOlderRow";
 import { newWindowMemory, restartWindow, StreamWindow } from "./readerWindow";
 import type { StudioListedItem } from "../studio/types";
-import { bottomClearance } from "./readerBottom";
+import { bottomClearance, visibleBarRect } from "./readerBottom";
 import { hostOf, limiter, markMentionsSeen, mentionBadge, mentionsLabel, mentionsSeenAt, newMentionCount, postOfMention, type SeenStore, visibleMentions } from "./readerMentions";
 import { drawDigestChip } from "./readerDigestChip";
 import { isFetched, settleCheck, settleFollow, recheckDue } from "./readerHeld";
@@ -554,7 +554,7 @@ export class BlygReaderView extends ItemView {
     // Not `offsetParent`: it is null for a fixed bar too, which is how the bar is drawn on a phone. A tablet's bar is `display: none`.
     const style = bar.ownerDocument.defaultView?.getComputedStyle(bar);
     const hidden = !style || style.display === "none" || style.visibility === "hidden";
-    const clear = bottomClearance(root.getBoundingClientRect(), { rect: bar.getBoundingClientRect(), hidden });
+    const clear = bottomClearance(root.getBoundingClientRect(), { rect: visibleBarRect(bar), hidden });
     if (clear === null) root.style.removeProperty("--blyg-bottom-clear");
     else root.style.setProperty("--blyg-bottom-clear", `${clear}px`);
   }
