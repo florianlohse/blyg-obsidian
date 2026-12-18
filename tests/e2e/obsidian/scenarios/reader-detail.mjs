@@ -222,6 +222,7 @@ await runScenario({ data }, async (s) => {
     const kids = (e) => [...e.children].map((c) => (c.className || "").split(" ").filter((x) => !/^is-|^clickable/.test(x)).join("."));
     const hr = R(h);
     const accent = (() => { const e = document.createElement("span"); e.style.color = "var(--interactive-accent)"; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; })();
+    const lineMate = document.body.classList.contains("is-mobile") && !!thumb.querySelector(".blyg-reader-check") ? thumb.querySelector(".blyg-reader-check") : top.querySelector(".blyg-reader-back");
     const reply = thumb.querySelector(".blyg-reader-replybtn");
     const prev = thumb.querySelector(".blyg-reader-step-prev");
     const next = thumb.querySelector(".blyg-reader-step-next");
@@ -230,11 +231,11 @@ await runScenario({ data }, async (s) => {
       topKids: kids(top), thumbKids: kids(thumb), counter: count?.textContent ?? null, italic: count ? getComputedStyle(count).fontStyle : null, muted: count ? getComputedStyle(count).color !== getComputedStyle(top.querySelector(".blyg-reader-back")).color : null,
       numWhole: !!num && num.scrollWidth <= num.clientWidth + 0.5 && R(num).r <= R(count).r + 0.5 && R(num).l >= R(count).l - 0.5, numbers: num?.textContent ?? null,
       counterRight: count ? Math.abs(R(count).r - (R(top).w > 0 ? R(top).r : R(h).r - parseFloat(getComputedStyle(h).paddingRight))) <= 2 : false, /* on a phone the first row is the header's own grid row (the bar only groups its children: display: contents), so the edge is the header's content edge */ counterInRow: count ? R(count).r <= window.innerWidth + 0.5 && R(count).l >= R(top.querySelector(".blyg-reader-back")).r - 0.5 : false,
-      sameLineAsBack: count ? Math.abs((R(count).t + R(count).b) / 2 - (R(top.querySelector(".blyg-reader-back")).t + R(top.querySelector(".blyg-reader-back")).b) / 2) <= 6 : false,
+      sameLineAsBack: count ? Math.abs((R(count).t + R(count).b) / 2 - (R(lineMate).t + R(lineMate).b) / 2) <= 6 : false, /* the switch shares its line with Back on a desktop; on a phone it is the right end of the read mark / Save row */
       titleCut: title ? title.scrollWidth > title.clientWidth + 0.5 : null,
       metaBelowRow: R(meta).t >= R(top).b - 0.5 && meta.querySelector(".blyg-reader-postblyg") !== null && meta.querySelector(".blyg-reader-postrest") !== null,
       thumbBelowMeta: R(thumb).t >= R(meta).b - 0.5,
-      save: R(thumb.querySelector(".blyg-reader-savebtn")), check: R(thumb.querySelector(".blyg-reader-check")), replyFilled: getComputedStyle(reply).backgroundColor === accent, replyR: R(reply).r, stepsR: R(thumb.querySelector(".blyg-reader-steps")).r,
+      save: R(thumb.querySelector(".blyg-reader-savebtn")), check: R(thumb.querySelector(".blyg-reader-check")), replyFilled: getComputedStyle(reply).backgroundColor !== "rgba(0, 0, 0, 0)" && getComputedStyle(reply).backgroundColor !== accent, /* a soft tint of the accent, no solid fill */ replyR: R(reply).r, stepsR: R(thumb.querySelector(".blyg-reader-steps")).r,
       stepsIconOnly: [prev, next].every((b) => b && b.textContent.trim() === "" && !!b.querySelector("svg") && !!b.getAttribute("aria-label")), hr,
       inside: [...top.children, ...thumb.children].every((c) => R(c).r <= window.innerWidth + 0.5 && R(c).l >= -0.5),
     };
@@ -251,7 +252,7 @@ await runScenario({ data }, async (s) => {
     const thumbKids = L.thumbKids.filter((k) => !k.includes("blyg-reader-skipread")); // the Daily's Unread only switch stands at the LEFT end of this row (#443)
     check(w <= 340 || L.thumbKids.every((k, n) => !k.includes("blyg-reader-skipread") || (n === 2 && L.thumbKids[0]?.includes("blyg-reader-check") && L.thumbKids[1]?.includes("blyg-reader-savebtn"))), `${w} px: the Unread only switch, when there is one, ends the left group: after the read mark and Save, before the space (${JSON.stringify(L.thumbKids)})`);
     check(JSON.stringify(thumbKids.map((k) => k.split(".")[0] === "blyg-reader-bar" ? k : k)) !== "[]" && thumbKids[0]?.includes("blyg-reader-check") && thumbKids[1]?.includes("blyg-reader-savebtn") && thumbKids[2]?.includes("blyg-reader-spacer") && thumbKids[3]?.includes("blyg-reader-replybtn") && thumbKids.at(-1)?.includes("blyg-reader-steps"), `${w} px: the third row is read mark, bookmark, space, Reply, then the steps (${JSON.stringify(thumbKids)})`);
-    check(L.replyFilled && L.stepsIconOnly && L.save.w >= 32 && L.save.h >= 32 && L.inside && L.sw, `${w} px: Reply is filled, Previous and Next are icon-only buttons with a label, the bookmark is at least 32 px, and nothing is wider than the screen (${JSON.stringify({ filled: L.replyFilled, icons: L.stepsIconOnly, save: L.save, inside: L.inside, sw: L.sw })})`);
+    check(L.replyFilled && L.stepsIconOnly && L.save.w >= 32 && L.save.h >= 32 && L.inside && L.sw, `${w} px: Reply is a soft accent tint, Previous and Next are icon-only buttons with a label, the bookmark is at least 32 px, and nothing is wider than the screen (${JSON.stringify({ filled: L.replyFilled, icons: L.stepsIconOnly, save: L.save, inside: L.inside, sw: L.sw })})`);
     check(Math.abs(L.save.l - (L.check.r)) <= 12 && L.save.l >= L.check.r - 0.5, `${w} px: the bookmark follows the read mark at the left (${Math.round(L.check.r)} then ${Math.round(L.save.l)})`);
   }
   await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: 393, height: 852, deviceScaleFactor: 2, mobile: true });
