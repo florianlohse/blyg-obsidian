@@ -1328,6 +1328,14 @@ body:not(.is-mobile) .blyg-reply-dock { justify-content: center; }
 .blyg-reader-header.is-post > .blyg-reader-status:empty { display: none; }
 .blyg-reader-header.is-post > .blyg-reader-replyhint, .blyg-reader-header.is-post > .blyg-reader-replyhint.is-shown { display: none; }
 
+/* A wide window (a tablet, a Mac) also has Previous and Next at the top of the open post: Previous at the left end of the second header row, Next at its right end, after the All | Unread switch. A phone keeps them at the foot only (its second row is full). */
+.blyg-reader-header.is-post .blyg-reader-bar-main > .blyg-reader-step-next { display: none; }
+@media (min-width: 600px) {
+  .blyg-reader-header.is-post { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+  .blyg-reader-header.is-post .blyg-reader-bar-thumb > .blyg-reader-steps { display: flex; order: -1; }
+  .blyg-reader-header.is-post .blyg-reader-bar-main > .blyg-reader-step-next { display: inline-flex; grid-column: 5; grid-row: 2; margin-top: var(--size-2-2); color: var(--text-muted); }
+}
+
 /* "Show layout numbers": the probe that reads the safe-area inset, and the small monospaced notice that lists the numbers. */
 .blyg-layout-probe { position: fixed; left: 0; top: 0; width: 1px; height: 0; padding-bottom: env(safe-area-inset-bottom, 0px); visibility: hidden; }
 .blyg-layout-notice { white-space: pre-wrap; word-break: break-all; font-family: var(--font-monospace); font-size: 0.6rem; line-height: 1.25; }
