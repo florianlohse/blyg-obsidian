@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractCacheFor, createContractCache, createStudioClient, readItem } from "../../src/studio/client";
+import { UNAUTHORIZED_NOTE, contractCacheFor, createContractCache, createStudioClient, readItem } from "../../src/studio/client";
 import type { ContractVerdict } from "../../src/studio/version";
 import { studioAddress } from "../../src/studio/address";
 import { createStudioHttp } from "../../src/studio/http";
@@ -138,7 +138,7 @@ describe("studio client", () => {
   it("maps statuses: 401 unauthorized, 403 forbidden, other 4xx rejected with Studio's words, 5xx error", async () => {
     const { client, studio } = setup();
     studio.forced.set("GET /api/items/summary", { status: 401, text: '{"code":"unauthorized","message":"unauthorized"}' });
-    expect((await client.countItems()).kind).toBe("unauthorized");
+    expect(await client.countItems()).toEqual({ kind: "unauthorized", message: UNAUTHORIZED_NOTE }); // never the Studio's bare "unauthorized"
     studio.forced.set("GET /api/items/summary", { status: 403, text: '{"code":"forbidden","message":"missing scope owner:read"}' });
     expect(await client.countItems()).toEqual({ kind: "forbidden", message: "missing scope owner:read" });
     studio.forced.set("POST /api/items", { status: 400, text: '{"code":"invalid-input","message":"bad body","details":{"errors":[{"directive":"![[x]]","reason":"unknown item"}]}}' });
