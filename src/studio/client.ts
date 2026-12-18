@@ -170,6 +170,9 @@ function problemsOf(json: unknown): StudioProblem[] {
 const codeOf = (res: StudioResponse): string | null => (isRecord(res.json) ? str(res.json.code) : null);
 
 /** Studio's own words for a refusal, shortened and with anything token-shaped removed. */
+/** What a refused token says wherever the raw failure text would reach the screen. */
+export const UNAUTHORIZED_NOTE = "The Studio did not accept the token. Check it in Settings → Blyg → Check connection.";
+
 function apiMessage(res: StudioResponse, token: string | null): string {
   const message = isRecord(res.json) && typeof res.json.message === "string" ? res.json.message : "";
   return redact(message, token ? [token] : []).slice(0, 300);
@@ -245,7 +248,8 @@ export function createStudioClient(deps: { http: StudioHttp; token: string; gate
   const failure = (res: StudioResponse): StudioFailure => {
     const message = apiMessage(res, token);
     const code = codeOf(res);
-    if (res.status === 401) return { kind: "unauthorized", message };
+    // The Studio's own word for it is a bare "unauthorized": never shown as it is. One calm sentence for every place that falls back on a failure's message.
+    if (res.status === 401) return { kind: "unauthorized", message: UNAUTHORIZED_NOTE };
     if (res.status === 403) return { kind: "forbidden", message };
     if (res.status === 404) return { kind: "not-found" };
     if (res.status === 409 && code === "revision-conflict") {

@@ -6,7 +6,7 @@
 // body that scrolls by itself. Read state changes at once, in place, and is put back if the Studio refuses.
 import { drawChosenNames } from "./chosenNames";
 import { styleButton, type ButtonOpts } from "./readerButton";
-import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu"; import { drawDismissed, type DismissedHost } from "./readerDismissed"; import { drawInResponseTo } from "./readerInResponse"; import { drawChangeNote } from "./readerChangeNote"; import type { ContactHost } from "../app/contactBook"; import { openAddContact } from "./ContactModal"; import { drawTldr } from "./readerTldr";
+import { UNAUTHORIZED_NOTE } from "../studio/client"; import { drawMenuButton, drawMenuPanel, type FeedMenu } from "./readerMenu"; import { drawDismissed, type DismissedHost } from "./readerDismissed"; import { drawInResponseTo } from "./readerInResponse"; import { drawChangeNote } from "./readerChangeNote"; import type { ContactHost } from "../app/contactBook"; import { openAddContact } from "./ContactModal"; import { drawTldr } from "./readerTldr";
 import { ItemView, sanitizeHTMLToDom, setIcon, type WorkspaceLeaf } from "obsidian";
 import { isUnread, type InboundMention, type ReadingPost } from "../studio/reading";
 import { quickPost } from "./quickMenu";
@@ -303,7 +303,7 @@ export class BlygReaderView extends ItemView {
   private setStatus(text: string): void {
     this.status = text;
     this.statusEl?.setText(text); this.statusEl?.toggleClass("is-long", text.length > 44); // #208: a long message (a dismissal, a refusal) wraps on a line of its own instead of being cut
-    this.statusEl?.toggleClass("is-quiet", this.shown !== null && text === this.afterReadText());
+    this.statusEl?.toggleClass("is-quiet", this.shown !== null && (text === this.afterReadText() || text === UNAUTHORIZED_NOTE)); // an open post never grows a box for a refused token: the list shows it
   }
 
   /**
@@ -529,7 +529,7 @@ export class BlygReaderView extends ItemView {
     if (!this.statusEl) this.statusEl = h.createDiv({ cls: "blyg-reader-status", text: this.status });
     this.statusEl.toggleClass("is-busy", this.busyCount > 0);
     // An open post has no standing "Updated …" line (the feed has it); only what just happened shows.
-    this.statusEl.toggleClass("is-quiet", this.shown !== null && (this.status === "" || this.status === this.afterReadText()));
+    this.statusEl.toggleClass("is-quiet", this.shown !== null && (this.status === "" || this.status === this.afterReadText() || this.status === UNAUTHORIZED_NOTE));
   }
 
   /** Whether the open post is one of the feed's (a mention's post from a blyg the Studio does not read has no read mark and no "next"). */
