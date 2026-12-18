@@ -229,7 +229,7 @@ await runScenario({ data }, async (s) => {
       w, vw: window.innerWidth, sw: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
       topKids: kids(top), thumbKids: kids(thumb), counter: count?.textContent ?? null, italic: count ? getComputedStyle(count).fontStyle : null, muted: count ? getComputedStyle(count).color !== getComputedStyle(top.querySelector(".blyg-reader-back")).color : null,
       numWhole: !!num && num.scrollWidth <= num.clientWidth + 0.5 && R(num).r <= R(count).r + 0.5 && R(num).l >= R(count).l - 0.5, numbers: num?.textContent ?? null,
-      counterRight: count ? Math.abs(R(count).r - (R(top).r)) <= 2 : false, counterInRow: count ? R(count).r <= window.innerWidth + 0.5 && R(count).l >= R(top.querySelector(".blyg-reader-back")).r - 0.5 : false,
+      counterRight: count ? Math.abs(R(count).r - (R(top).w > 0 ? R(top).r : R(h).r - parseFloat(getComputedStyle(h).paddingRight))) <= 2 : false, /* on a phone the first row is the header's own grid row (the bar only groups its children: display: contents), so the edge is the header's content edge */ counterInRow: count ? R(count).r <= window.innerWidth + 0.5 && R(count).l >= R(top.querySelector(".blyg-reader-back")).r - 0.5 : false,
       sameLineAsBack: count ? Math.abs((R(count).t + R(count).b) / 2 - (R(top.querySelector(".blyg-reader-back")).t + R(top.querySelector(".blyg-reader-back")).b) / 2) <= 6 : false,
       titleCut: title ? title.scrollWidth > title.clientWidth + 0.5 : null,
       metaBelowRow: R(meta).t >= R(top).b - 0.5 && meta.querySelector(".blyg-reader-postblyg") !== null && meta.querySelector(".blyg-reader-postrest") !== null,
