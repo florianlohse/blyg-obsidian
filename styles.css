@@ -1283,7 +1283,6 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-reply-dock-btn:disabled { opacity: 0.45; }
 .is-mobile .blyg-reply-dock { padding-bottom: calc(var(--size-4-2) + env(safe-area-inset-bottom, 0px)); }
 body:not(.is-mobile) .blyg-reply-dock { justify-content: center; }
-body:not(.is-mobile) .blyg-reply-dock-btn { max-width: 22em; }
 /* "Send to note": one small grey text link in the thumb row (it was an icon), never wider than what is left of the row. */
 .blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { background: transparent; box-shadow: none; border: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; }
 .blyg-reader-replybtn .blyg-reply-quote-icon { margin-inline-end: var(--size-2-1); }
@@ -1315,15 +1314,14 @@ body:not(.is-mobile) .blyg-reply-dock-btn { max-width: 22em; }
 .blyg-reply-dock-step { flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 999px; font-size: var(--font-ui-large); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .blyg-reply-dock-step:disabled { opacity: 0.4; }
 .blyg-reply-dock { gap: var(--size-4-2); }
-.blyg-reply-dock .blyg-reply-dock-btn { flex: 1 1 auto; }
+.blyg-reply-dock .blyg-reply-dock-btn { flex: 0 1 12em; min-width: 7em; }
+.blyg-reply-dock .blyg-reply-dock-prev { margin-right: auto; }
+.blyg-reply-dock .blyg-reply-dock-next { margin-left: auto; }
 
 /* Phone: the band between the lowest header row and the text is as thin as the one above the foot bar (4px): the header has no bottom padding, a note that is only reserved (the Studio's answer is on its way) takes no room until it comes, and the empty rows keep none. */
 .blyg-reader-header.is-post > .blyg-reader-fetchslot.is-reserved { min-height: 0; margin-top: 0; }
 .blyg-reader-header.is-post > .blyg-reader-followslot:empty, .blyg-reader-header.is-post > .blyg-reader-fetchslot:empty { display: none; }
-/* Reply is the primary action but not the loudest thing on the screen: a soft tint of the accent colour, accent-coloured text and a fine accent edge instead of a solid fill. */
-.blyg-reply-dock .blyg-reply-dock-btn.mod-cta, .blyg-reader .blyg-reader-header .blyg-reader-bar .blyg-reader-replybtn { background: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-primary)); color: var(--text-accent); border: 1px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent); box-shadow: none; }
-.blyg-reply-dock .blyg-reply-dock-btn.mod-cta:hover, .blyg-reader .blyg-reader-header .blyg-reader-bar .blyg-reader-replybtn:hover { background: color-mix(in srgb, var(--interactive-accent) 26%, var(--background-primary)); }
-.blyg-reply-dock .blyg-reply-dock-btn.mod-cta:disabled, .blyg-reader .blyg-reader-header .blyg-reader-bar .blyg-reader-replybtn:disabled { background: transparent; color: var(--text-faint); border-color: var(--background-modifier-border); }
+/* Reply is the plain accent button (the same solid accent as the active All | Unread pill), narrower than the space between Previous and Next: it sits in the middle, the two steps at the edges. */
 
 /* The open post's header never changes height: the status line ("Saved for later.", errors) and the "Reply quotes the N selected characters" hint are drawn over the top of the text, not in the header's flow, so neither the band above the text nor the text moves when they come or go. The Reply button already says "Reply with quote". */
 .blyg-reader-header.is-post { position: relative; }

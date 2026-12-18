@@ -21,12 +21,22 @@ export function bottomClearance(pane: EdgeRect, bar: { rect: EdgeRect; hidden: b
 }
 
 /**
- * Where the bar's visible part starts. On iOS the floating bar's own box can reach above the pills you see (padding, a transparent strip), and
- * clearing that box leaves a band of empty pane over them: measure the highest of its drawn children instead, and fall back to the box.
+ * Where the bar's visible part starts. On iOS the floating bar is a transparent strip with the pills inside it, and its own box (and its
+ * children's boxes) can reach well above what you see: clearing that box left a band of empty pane over the pills. Measure what is painted:
+ * the highest descendant narrower than the screen that has a background colour, a blur, a shadow or a large corner radius. Fall back to the box where nothing paints.
  */
 export function visibleBarRect(bar: HTMLElement): EdgeRect {
   const own = bar.getBoundingClientRect();
-  const kids = Array.from(bar.children).map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0 && r.top >= own.top);
-  if (kids.length === 0) return own;
-  return { top: Math.min(...kids.map((r) => r.top)), bottom: own.bottom, width: own.width, height: own.height };
+  const view = bar.ownerDocument.defaultView;
+  if (!view) return own;
+  let top = Infinity;
+  for (const el of Array.from(bar.querySelectorAll<HTMLElement>("*"))) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 24 || r.height < 24 || r.top < own.top || r.width >= view.innerWidth * 0.95) continue; // a full-width strip is the fade or a wrapper, not a pill
+    const cs = view.getComputedStyle(el);
+    const bg = cs.backgroundColor;
+    const painted = (bg !== "" && bg !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(bg)) || cs.boxShadow !== "none" || (cs.backdropFilter ?? "none") !== "none" || parseFloat(cs.borderTopLeftRadius) >= 12;
+    if (painted && r.top < top) top = r.top;
+  }
+  return Number.isFinite(top) ? { top, bottom: own.bottom, width: own.width, height: own.height } : own;
 }
