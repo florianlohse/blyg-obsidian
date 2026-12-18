@@ -235,7 +235,7 @@ await runScenario({ data }, async (s) => {
       titleCut: title ? title.scrollWidth > title.clientWidth + 0.5 : null,
       metaBelowRow: R(meta).t >= R(top).b - 0.5 && meta.querySelector(".blyg-reader-postblyg") !== null && meta.querySelector(".blyg-reader-postrest") !== null,
       thumbBelowMeta: R(thumb).t >= R(meta).b - 0.5,
-      save: R(thumb.querySelector(".blyg-reader-savebtn")), check: R(thumb.querySelector(".blyg-reader-check")), replyFilled: getComputedStyle(reply).backgroundColor !== "rgba(0, 0, 0, 0)" && getComputedStyle(reply).backgroundColor !== accent, /* a soft tint of the accent, no solid fill */ replyR: R(reply).r, stepsR: R(thumb.querySelector(".blyg-reader-steps")).r,
+      save: R(thumb.querySelector(".blyg-reader-savebtn")), check: R(thumb.querySelector(".blyg-reader-check")), replyFilled: (() => { const d = document.querySelector(".blyg-reply-dock-btn"); const col = (v) => { const e = document.createElement("span"); e.style.color = `var(${v})`; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }; const bg = d ? getComputedStyle(d).backgroundColor : ""; return bg === accent || bg === col("--interactive-accent-hover"); /* the pointer may rest on it: the hover shade */ })(), /* the foot bar's Reply is the plain solid accent */ replyR: R(reply).r, stepsR: R(thumb.querySelector(".blyg-reader-steps")).r,
       stepsIconOnly: [prev, next].every((b) => b && b.textContent.trim() === "" && !!b.querySelector("svg") && !!b.getAttribute("aria-label")), hr,
       inside: [...top.children, ...thumb.children].every((c) => R(c).r <= window.innerWidth + 0.5 && R(c).l >= -0.5),
     };
@@ -243,6 +243,7 @@ await runScenario({ data }, async (s) => {
   for (const [w, hh] of [[393, 852], [360, 780], [320, 700]]) {
     await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: hh, deviceScaleFactor: 2, mobile: true });
     await wait(1200);
+    await wait(500); /* a button that was just redrawn is still fading to its colour */
     const L = await headerLook(w);
     const switchTop = L.topKids.some((k) => k.includes("blyg-reader-skipswitch")); // a digest post: the "All | Unread N" switch stands where the counter does (its words are kept hidden inside it)
     const rowKids = L.topKids.filter((k) => !k.includes("blyg-reader-skipread") && !k.includes("blyg-reader-skipswitch")); // the Daily's Unread only switch (shown here only on a 320 px phone) sits between them
@@ -252,7 +253,7 @@ await runScenario({ data }, async (s) => {
     const thumbKids = L.thumbKids.filter((k) => !k.includes("blyg-reader-skipread")); // the Daily's Unread only switch stands at the LEFT end of this row (#443)
     check(w <= 340 || L.thumbKids.every((k, n) => !k.includes("blyg-reader-skipread") || (n === 2 && L.thumbKids[0]?.includes("blyg-reader-check") && L.thumbKids[1]?.includes("blyg-reader-savebtn"))), `${w} px: the Unread only switch, when there is one, ends the left group: after the read mark and Save, before the space (${JSON.stringify(L.thumbKids)})`);
     check(JSON.stringify(thumbKids.map((k) => k.split(".")[0] === "blyg-reader-bar" ? k : k)) !== "[]" && thumbKids[0]?.includes("blyg-reader-check") && thumbKids[1]?.includes("blyg-reader-savebtn") && thumbKids[2]?.includes("blyg-reader-spacer") && thumbKids[3]?.includes("blyg-reader-replybtn") && thumbKids.at(-1)?.includes("blyg-reader-steps"), `${w} px: the third row is read mark, bookmark, space, Reply, then the steps (${JSON.stringify(thumbKids)})`);
-    check(L.replyFilled && L.stepsIconOnly && L.save.w >= 32 && L.save.h >= 32 && L.inside && L.sw, `${w} px: Reply is a soft accent tint, Previous and Next are icon-only buttons with a label, the bookmark is at least 32 px, and nothing is wider than the screen (${JSON.stringify({ filled: L.replyFilled, icons: L.stepsIconOnly, save: L.save, inside: L.inside, sw: L.sw })})`);
+    check(L.replyFilled && L.stepsIconOnly && L.save.w >= 32 && L.save.h >= 32 && L.inside && L.sw, `${w} px: Reply (foot bar) is the plain accent colour, Previous and Next are icon-only buttons with a label, the bookmark is at least 32 px, and nothing is wider than the screen (${JSON.stringify({ filled: L.replyFilled, icons: L.stepsIconOnly, save: L.save, inside: L.inside, sw: L.sw })})`);
     check(Math.abs(L.save.l - (L.check.r)) <= 12 && L.save.l >= L.check.r - 0.5, `${w} px: the bookmark follows the read mark at the left (${Math.round(L.check.r)} then ${Math.round(L.save.l)})`);
   }
   await s.cdp.send("Emulation.setDeviceMetricsOverride", { width: 393, height: 852, deviceScaleFactor: 2, mobile: true });

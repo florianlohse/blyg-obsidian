@@ -585,13 +585,16 @@ await runScenario({ data: fixtureData() }, async (s) => {
     await page.evaluate(() => {
       const bar = document.createElement("div");
       bar.className = "mobile-navbar";
-      bar.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;height:60px;z-index:50";
+      bar.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;height:110px;z-index:50"; // a transparent strip, as on iOS: the pill you see is only its lower part
+      const pill = document.createElement("div");
+      pill.style.cssText = "position:absolute;left:20px;width:200px;bottom:0;height:52px;border-radius:26px;background:#888";
+      bar.appendChild(pill);
       document.body.appendChild(bar);
       window.app.workspace.trigger("layout-change");
     });
     await wait(300);
-    const clear = await page.evaluate(() => { const r = document.querySelector(".blyg-reader"); const bar = document.querySelector(".mobile-navbar"); const sc = document.querySelector(".blyg-reader-bodywrap").getBoundingClientRect(); return { pad: getComputedStyle(r).paddingBottom, bottom: sc.bottom, top: bar.getBoundingClientRect().top }; });
-    check(parseFloat(clear.pad) > 0 && clear.bottom <= clear.top + 1, `${layout}: bottom bar: the pane ends above it (padding ${clear.pad}, pane bottom ${Math.round(clear.bottom)}, bar top ${Math.round(clear.top)})`);
+    const clear = await page.evaluate(() => { const r = document.querySelector(".blyg-reader"); const bar = document.querySelector(".mobile-navbar > div"); const sc = (document.querySelector(".blyg-reply-dock") ?? document.querySelector(".blyg-reader-bodywrap")).getBoundingClientRect(); return { pad: getComputedStyle(r).paddingBottom, bottom: sc.bottom, top: bar.getBoundingClientRect().top }; });
+    check(parseFloat(clear.pad) > 0 && clear.bottom <= clear.top + 1 && clear.bottom >= clear.top - 24, `${layout}: bottom bar: the pane ends above the visible pill, not above its transparent strip (padding ${clear.pad}, pane bottom ${Math.round(clear.bottom)}, bar top ${Math.round(clear.top)})`);
     await page.evaluate(() => document.querySelector(".mobile-navbar")?.remove());
     check(await resetReadMarks(), `${layout}: next: housekeeping afterwards`);
     await closeReader();
