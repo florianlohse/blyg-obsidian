@@ -1283,7 +1283,7 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-reply-dock-btn:disabled { opacity: 0.45; }
 .is-mobile .blyg-reply-dock { padding-bottom: calc(var(--size-4-2) + env(safe-area-inset-bottom, 0px)); }
 body:not(.is-mobile) .blyg-reply-dock { justify-content: center; }
-body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc(var(--blyg-btn-h, 30px) * 1.2); }
+body:not(.is-mobile) .blyg-reply-dock-btn { max-width: 22em; }
 /* "Send to note": one small grey text link in the thumb row (it was an icon), never wider than what is left of the row. */
 .blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { background: transparent; box-shadow: none; border: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; }
 .blyg-reader-replybtn .blyg-reply-quote-icon { margin-inline-end: var(--size-2-1); }
@@ -1302,25 +1302,24 @@ body:not(.is-mobile) .blyg-reply-dock-btn { flex: 0 0 auto; padding-inline: calc
 
 .blyg-reader-skipswitch > .blyg-reader-stepcount { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Phone, the open post: fewer rows above the text. Row 1 is Back, the blyg's name and the small print (reading time, when, chips); row 2 the read mark, Save and Send to note on the left and the All | Unread switch on the right. Previous and Next left and right of Reply move to the foot bar, and the header's own Reply and pair are hidden there (they stay on a desktop). The header's children are placed on one grid; its two inner bars and the small-print block only group them (display: contents). */
-.is-mobile .blyg-reader-header.is-post { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; column-gap: var(--size-4-2); align-items: center; }
-.is-mobile .blyg-reader-header.is-post > .blyg-reader-bar-main, .is-mobile .blyg-reader-header.is-post > .blyg-reader-postmeta { display: contents; }
-.is-mobile .blyg-reader-header.is-post .blyg-reader-bar-main > .blyg-reader-back { grid-column: 1; grid-row: 1; }
-.is-mobile .blyg-reader-header.is-post .blyg-reader-postmeta > .blyg-reader-postblyg { grid-column: 2; grid-row: 1; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.is-mobile .blyg-reader-header.is-post .blyg-reader-postmeta > .blyg-reader-postsep { display: none; }
-.is-mobile .blyg-reader-header.is-post .blyg-reader-bar-main > .blyg-reader-skipswitch { grid-column: 4; grid-row: 2; margin-left: 0; margin-top: var(--size-2-2); }
-.is-mobile .blyg-reader-header.is-post .blyg-reader-postmeta > .blyg-reader-postrest { grid-column: 3 / -1; grid-row: 1; min-width: 0; overflow: hidden; }
-.is-mobile .blyg-reader-header.is-post > .blyg-reader-bar-thumb { grid-column: 1 / 4; grid-row: 2; }
-.is-mobile .blyg-reader-header.is-post > .blyg-reader-replyhint, .is-mobile .blyg-reader-header.is-post > .blyg-reader-fetchslot, .is-mobile .blyg-reader-header.is-post > .blyg-reader-followslot, .is-mobile .blyg-reader-header.is-post > .blyg-reader-status { grid-column: 1 / -1; }
-.is-mobile .blyg-reader-header.is-post .blyg-reader-bar-thumb > :is(.blyg-reader-replybtn, .blyg-reader-steps, .blyg-reader-spacer) { display: none; }
+.blyg-reader-header.is-post { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; column-gap: var(--size-4-2); align-items: center; }
+.blyg-reader-header.is-post > .blyg-reader-bar-main, .blyg-reader-header.is-post > .blyg-reader-postmeta { display: contents; }
+.blyg-reader-header.is-post .blyg-reader-bar-main > .blyg-reader-back { grid-column: 1; grid-row: 1; }
+.blyg-reader-header.is-post .blyg-reader-postmeta > .blyg-reader-postblyg { grid-column: 2; grid-row: 1; min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blyg-reader-header.is-post .blyg-reader-postmeta > .blyg-reader-postsep { display: none; }
+.blyg-reader-header.is-post .blyg-reader-bar-main > .blyg-reader-skipswitch { grid-column: 4; grid-row: 2; margin-left: 0; margin-top: var(--size-2-2); }
+.blyg-reader-header.is-post .blyg-reader-postmeta > .blyg-reader-postrest { grid-column: 3 / -1; grid-row: 1; min-width: 0; overflow: hidden; }
+.blyg-reader-header.is-post > .blyg-reader-bar-thumb { grid-column: 1 / 4; grid-row: 2; }
+.blyg-reader-header.is-post > .blyg-reader-replyhint, .blyg-reader-header.is-post > .blyg-reader-fetchslot, .blyg-reader-header.is-post > .blyg-reader-followslot, .blyg-reader-header.is-post > .blyg-reader-status { grid-column: 1 / -1; }
+.blyg-reader-header.is-post .blyg-reader-bar-thumb > :is(.blyg-reader-replybtn, .blyg-reader-steps, .blyg-reader-spacer) { display: none; }
 .blyg-reply-dock-step { flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 999px; font-size: var(--font-ui-large); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .blyg-reply-dock-step:disabled { opacity: 0.4; }
 .blyg-reply-dock { gap: var(--size-4-2); }
 .blyg-reply-dock .blyg-reply-dock-btn { flex: 1 1 auto; }
-body:not(.is-mobile) .blyg-reply-dock-step { display: none; }
 
 /* Phone: the band between the lowest header row and the text is as thin as the one above the foot bar (4px): the header has no bottom padding, a note that is only reserved (the Studio's answer is on its way) takes no room until it comes, and the empty rows keep none. */
-.is-mobile .blyg-reader-header.is-post > .blyg-reader-fetchslot.is-reserved { min-height: 0; margin-top: 0; }
-.is-mobile .blyg-reader-header.is-post > .blyg-reader-followslot:empty, .is-mobile .blyg-reader-header.is-post > .blyg-reader-fetchslot:empty { display: none; }
+.blyg-reader-header.is-post > .blyg-reader-fetchslot.is-reserved { min-height: 0; margin-top: 0; }
+.blyg-reader-header.is-post > .blyg-reader-followslot:empty, .blyg-reader-header.is-post > .blyg-reader-fetchslot:empty { display: none; }
 /* Reply is the primary action but not the loudest thing on the screen: a soft tint of the accent colour, accent-coloured text and a fine accent edge instead of a solid fill. */
 .blyg-reply-dock .blyg-reply-dock-btn.mod-cta, .blyg-reader .blyg-reader-header .blyg-reader-bar .blyg-reader-replybtn { background: color-mix(in srgb, var(--interactive-accent) 16%, var(--background-primary)); color: var(--text-accent); border: 1px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent); box-shadow: none; }
 .blyg-reply-dock .blyg-reply-dock-btn.mod-cta:hover, .blyg-reader .blyg-reader-header .blyg-reader-bar .blyg-reader-replybtn:hover { background: color-mix(in srgb, var(--interactive-accent) 26%, var(--background-primary)); }
@@ -1389,9 +1388,9 @@ body:not(.is-mobile) .blyg-reply-dock-step { display: none; }
 .blyg-daily-awaiting-action { margin-top: var(--size-4-3); }
 
 /* Phone: the post gets the screen. The foot bar's own safe-area padding went (the pane's padding already clears the safe area and Obsidian's floating bar, so it was counted twice, with 12px more on top); the header and the reading surface lose their extra top room; an empty status line keeps no room (a message that arrives nudges the text by one line). */
-.is-mobile .blyg-reply-dock { padding-top: var(--size-2-2); padding-bottom: var(--size-2-2); }
+.blyg-reply-dock { padding-top: var(--size-2-2); padding-bottom: var(--size-2-2); }
 .is-mobile .view-content.blyg-reader.has-reply-dock { padding-bottom: var(--blyg-bottom-clear, calc(var(--mobile-navbar-height, 0px) + env(safe-area-inset-bottom, 0px))); }
-.is-mobile .blyg-reader-header.is-post { padding-top: var(--size-2-2); padding-bottom: var(--size-2-2); }
-.is-mobile .blyg-reader-header .blyg-reader-bar-thumb { margin-top: var(--size-2-2); }
-.is-mobile .blyg-reader-header.is-post > .blyg-reader-status:empty { min-height: 0; }
-.is-mobile .blyg-reader-surface { padding-top: var(--size-4-2); padding-bottom: var(--size-4-4); }
+.blyg-reader-header.is-post { padding-top: var(--size-2-2); padding-bottom: var(--size-2-2); }
+.blyg-reader-header .blyg-reader-bar-thumb { margin-top: var(--size-2-2); }
+.blyg-reader-header.is-post > .blyg-reader-status:empty { min-height: 0; }
+.blyg-reader-surface { padding-top: var(--size-4-2); padding-bottom: var(--size-4-4); }

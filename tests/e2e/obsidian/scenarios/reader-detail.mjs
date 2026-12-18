@@ -168,7 +168,7 @@ await runScenario({ data }, async (s) => {
   await wait(500);
   await page.click(".blyg-reader-header .blyg-reader-check");
   await eventually(() => marks.length === s0 + 1);
-  await page.click(".blyg-reader-header .blyg-reader-step-next");
+  await page.click(".blyg-reply-dock-next");
   await wait(800);
   await page.click(".blyg-reader-header .blyg-reader-check");
   check(await eventually(() => marks.length === s0 + 2), `both posts of a story marked in the open post: one request each (${marks.length - s0})`);
