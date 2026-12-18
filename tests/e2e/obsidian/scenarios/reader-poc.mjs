@@ -279,7 +279,7 @@ await runScenario({ data: fixtureData() }, async (s) => {
     await wait(1500);
     await page.evaluate(() => document.querySelector(".blyg-reader-card")?.click());
     await wait(800);
-    const barWidth = () => page.evaluate(() => Math.round(document.querySelector(".blyg-reader-header .blyg-reader-replybtn")?.getBoundingClientRect().left ?? 0));
+    const barWidth = () => page.evaluate(() => Math.round(document.querySelector(".blyg-reply-dock-btn")?.getBoundingClientRect().left ?? 0));
     const widthBefore = await barWidth();
     await page.evaluate(() => { window.__t0 = performance.now(); document.querySelector(".blyg-reader-header .blyg-reader-check")?.click(); });
     const instant = await page.evaluate(() => ({ read: document.querySelector(".blyg-reader-header .blyg-reader-check")?.classList.contains("is-read") ?? false, label: document.querySelector(".blyg-reader-header .blyg-reader-check")?.getAttribute("aria-label") ?? "", meta: document.querySelector(".blyg-reader-postmeta")?.textContent ?? "", ms: performance.now() - window.__t0 }));

@@ -87,6 +87,7 @@ await runScenario({ data }, async (s) => {
   const cdp = await pg.context().newCDPSession(pg);
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 393, height: 852, deviceScaleFactor: 2, mobile: true });
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  await pg.evaluate(() => { const w = window.app?.workspace; w?.leftSplit?.collapse?.(); w?.rightSplit?.collapse?.(); }); /* a 393 px window with the file pane open leaves the reader about 50 px: collapse the side panes, as on a phone */
   const longPress = async (word) => {
     await pg.evaluate((w) => [...document.querySelectorAll(".blyg-reader-card")].find((x) => x.textContent?.includes(w))?.scrollIntoView({ block: "center" }), word);
     await wait(500);
@@ -148,10 +149,10 @@ await runScenario({ data }, async (s) => {
 
   // A: the status line's "Saved for later." belongs to the post it was said about: stepping to the next post clears it
   check(/Saved for later/.test(await status()), `after saving the open post the status line says so (${await status()})`);
-  await pg.click(".blyg-reader-header .blyg-reader-step-next");
+  await pg.click(".blyg-reply-dock-next");
   await eventually(async () => !/Saved for later/.test(await status()));
   check(!/Saved for later|Removed from saved/.test(await status()), `moving to the next post clears that message (${JSON.stringify(await status())})`);
-  await pg.click(".blyg-reader-header .blyg-reader-step-prev");
+  await pg.click(".blyg-reply-dock-prev");
   await eventually(async () => (await saveBtn())?.text === "Saved");
 
   // ---- back to the feed, the Saved view: one read, no write, an older post the feed did not load, in the shelf's order

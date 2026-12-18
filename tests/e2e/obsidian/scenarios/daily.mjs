@@ -216,26 +216,26 @@ await runScenario({ data }, async (s) => {
   const start = await shownId();
   const at0 = digestOrder.indexOf(start);
   const c1 = await counter();
-  await page.click(".blyg-reader-header .blyg-reader-step-next");
+  await page.click(".blyg-reply-dock-next");
   await wait(600);
   const c2 = await counter();
-  await page.click(".blyg-reader-header .blyg-reader-step-prev");
+  await page.click(".blyg-reply-dock-prev");
   await wait(600);
   const c3 = await counter();
   check(digestOrder.length >= 8 && at0 >= 0 && c1 === `Digest · ${at0 + 1} of ${digestOrder.length}` && c2 === `Digest · ${at0 + 2} of ${digestOrder.length}` && c3 === c1, `Next and Previous count the digest's whole list and name it: "${c1}", then "${c2}", then "${c3}" (the page holds ${digestOrder.length} posts)`);
   // all the way to the end: every post of the page once, in the page's order, across the stories and into the singles
   const seenForward = [await shownId()];
   for (let i = at0; i < digestOrder.length - 1; i++) {
-    await page.click(".blyg-reader-header .blyg-reader-step-next");
+    await page.click(".blyg-reply-dock-next");
     await s.pollUntil("the next post of the digest", shownId, (id) => id !== seenForward.at(-1), 8000);
     seenForward.push(await shownId());
   }
-  const endState = await page.evaluate(() => ({ next: document.querySelector(".blyg-reader-header .blyg-reader-step-next")?.disabled, prev: document.querySelector(".blyg-reader-header .blyg-reader-step-prev")?.disabled, count: document.querySelector(".blyg-reader-header .blyg-reader-stepcount")?.textContent ?? "" }));
+  const endState = await page.evaluate(() => ({ next: document.querySelector(".blyg-reply-dock-next")?.disabled, prev: document.querySelector(".blyg-reply-dock-prev")?.disabled, count: document.querySelector(".blyg-reader-header .blyg-reader-stepcount")?.textContent ?? "" }));
   check(JSON.stringify(seenForward) === JSON.stringify(digestOrder.slice(at0)) && endState.next === true && endState.prev === false && endState.count === `Digest · ${digestOrder.length} of ${digestOrder.length}`, `Next goes through the page's posts in order to the end, across stories and singles, and stops there (${JSON.stringify({ seenForward: seenForward.length, expected: digestOrder.length - at0, endState })})`);
   // back to the first one: the same list the other way
   for (let i = digestOrder.length - 1; i > at0; i--) {
     const before = await shownId();
-    await page.click(".blyg-reader-header .blyg-reader-step-prev");
+    await page.click(".blyg-reply-dock-prev");
     await s.pollUntil("the previous post of the digest", shownId, (id) => id !== before, 8000);
   }
   check((await shownId()) === start && (await counter()) === c1, `Previous walks the same list back to where it started ("${await counter()}")`);
@@ -528,7 +528,7 @@ await runScenario({ data }, async (s) => {
   // draws the same controls in the same places from a story and from the feed, and nothing in it is wider than the screen. (Chromium emulation, not iOS.)
   const tap = (sel) => page.evaluate((q) => document.querySelector(q)?.click(), sel);
   const box = (sel) => page.evaluate((q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; }, sel);
-  const CONTROLS = { back: ".blyg-reader-header .blyg-reader-back", check: ".blyg-reader-header .blyg-reader-check", reply: ".blyg-reader-header .blyg-reader-replybtn", prev: ".blyg-reader-header .blyg-reader-step-prev", next: ".blyg-reader-header .blyg-reader-step-next" };
+  const CONTROLS = { back: ".blyg-reader-header .blyg-reader-back", check: ".blyg-reader-header .blyg-reader-check", reply: ".blyg-reply-dock-btn", prev: ".blyg-reply-dock-prev", next: ".blyg-reply-dock-next" };
   const openPost = async () => {
     const o = {};
     for (const [k, sel] of Object.entries(CONTROLS)) o[k] = await box(sel);
