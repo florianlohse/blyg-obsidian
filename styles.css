@@ -1323,10 +1323,14 @@ body:not(.is-mobile) .blyg-reply-dock { justify-content: center; }
 .blyg-reader-header.is-post > .blyg-reader-followslot:empty, .blyg-reader-header.is-post > .blyg-reader-fetchslot:empty { display: none; }
 /* Reply is the plain accent button (the same solid accent as the active All | Unread pill), narrower than the space between Previous and Next: it sits in the middle, the two steps at the edges. */
 
-/* The open post's header never changes height: the status line ("Saved for later.", errors) and the "Reply quotes the N selected characters" hint are drawn over the top of the text, not in the header's flow, so neither the band above the text nor the text moves when they come or go. The Reply button already says "Reply with quote". */
-.blyg-reader-header.is-post { position: relative; }
-.blyg-reader-header.is-post > .blyg-reader-status, .blyg-reader-header.is-post > .blyg-reader-replyhint { position: absolute; top: 100%; left: 0; right: 0; min-height: 0; margin: 0; padding: var(--size-2-1) var(--size-4-3); text-align: center; background: color-mix(in srgb, var(--background-primary) 94%, transparent); pointer-events: none; z-index: 3; }
+/* The open post's header never changes height and nothing is drawn over the text: the status line ("Checking blygs", "Saved for later.", errors) takes the free place in the second header row, between Send to note and the All | Unread switch, at most two small lines, cut with an ellipsis, and it never takes a tap from the buttons under it. The "Reply quotes the N selected characters" hint is not drawn: the Reply button already says "Reply with quote". */
+.blyg-reader-header.is-post > .blyg-reader-status { grid-column: 2 / 4; grid-row: 2; align-self: center; justify-self: end; min-width: 0; max-width: calc(100% - var(--size-4-10)); margin: 0; padding: 0 var(--size-2-2); min-height: 0; text-align: right; font-size: var(--font-ui-smaller); line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; pointer-events: none; z-index: 1; }
 .blyg-reader-header.is-post > .blyg-reader-status:empty { display: none; }
+.blyg-reader-header.is-post > .blyg-reader-replyhint, .blyg-reader-header.is-post > .blyg-reader-replyhint.is-shown { display: none; }
+
+/* "Show layout numbers": the probe that reads the safe-area inset, and the small monospaced notice that lists the numbers. */
+.blyg-layout-probe { position: fixed; left: 0; top: 0; width: 1px; height: 0; padding-bottom: env(safe-area-inset-bottom, 0px); visibility: hidden; }
+.blyg-layout-notice { white-space: pre-wrap; word-break: break-all; font-family: var(--font-monospace); font-size: 0.6rem; line-height: 1.25; }
 
 /* Stable post header: the open post's header keeps every row that is filled in later from the first paint (src/ui/readerHeaderSlots.ts), in em and line-height units, so the small print, the Studio's
    answer and the status line arriving late do not move the text or the Previous / Next row. The name and the small print are one line each (they give way at their end), so their height is one line. */

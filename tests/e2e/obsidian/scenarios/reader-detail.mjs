@@ -265,6 +265,8 @@ await runScenario({ data }, async (s) => {
   await wait(200);
   const hb1 = await headerBottom();
   check(hb0 === hb1, `the header does not change height when the quote hint or a status line appears (${hb0} px, then ${hb1} px)`);
+  const st = await page.evaluate(() => { const h = document.querySelector(".blyg-reader-header"); const e = h.querySelector(":scope > .blyg-reader-status"); const t = h.querySelector(".blyg-reader-bar-thumb"); const R = (x) => x.getBoundingClientRect(); const s = R(e), hr = R(h), tr = R(t); return { inHeader: s.top >= hr.top - 0.5 && s.bottom <= hr.bottom + 0.5, inRow2: s.top >= tr.top - 1 && s.bottom <= tr.bottom + 1, right: s.right <= window.innerWidth + 0.5 && s.left >= 0, hint: getComputedStyle(h.querySelector(".blyg-reader-replyhint")).display }; });
+  check(st.inHeader && st.inRow2 && st.right && st.hint === "none", `a status line is drawn inside the header's second row, not over the text (${JSON.stringify(st)})`);
   await page.evaluate(() => { const h = document.querySelector(".blyg-reader-replyhint"); h.classList.remove("is-shown"); h.textContent = ""; });
 
   // ---- 2. (DG19) one saved mark, drawn by one helper, in three places: the open post, a digest post row and a feed card
