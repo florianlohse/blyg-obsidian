@@ -14,6 +14,8 @@ becomes the release notes. Write entries for people who use the plugin, not for 
 
 ### Changes
 
+- The open post's Reply bar sits right above Obsidian's floating bottom bar on iPhone; the blank band under Reply (the safe area was counted twice) is gone.
+
 - The open post's header on a phone: the line under the blyg's name no longer overlaps ("In the digest: …" is cut with an ellipsis, never over the time), and "Send to note" is a small icon on narrow screens instead of a clipped link. In the Daily, the "Unread only" button is now an "All | Unread N" switch in the top right corner of the header (it replaces the "Digest · section · N unread" counter), and "Read N unread posts" in the contents sits on the right.
 
 - **@handle suggestions:** typing `@` in a note of a Studio folder offers your Studio's address book (contacts); choosing one only writes the handle. In the Reader, a post card's long-press menu has **Add author to address book…** (needs the token permission `owner:manage`). Studios without an address book show nothing.

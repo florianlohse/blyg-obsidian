@@ -1281,7 +1281,7 @@ button.blyg-photo-load { width: 100%; height: 100%; padding: 0; background: none
 .blyg-reader .blyg-reply-dock { flex: none; display: flex; padding: var(--size-4-2) var(--size-4-3); border-top: 1px solid var(--background-modifier-border); background: var(--background-primary); margin-bottom: var(--blyg-dock-lift, 0px); }
 .blyg-reply-dock-btn { flex: 1 1 auto; min-height: 44px; min-width: 44px; font-weight: var(--font-semibold); -webkit-user-select: none; user-select: none; }
 .blyg-reply-dock-btn:disabled { opacity: 0.45; }
-.is-mobile .blyg-reply-dock { padding-bottom: calc(var(--size-4-2) + env(safe-area-inset-bottom, 0px)); }
+.is-mobile .blyg-reply-dock { padding-bottom: var(--size-2-2); } /* the pane's own bottom padding clears the safe area; the dock adds none (it was counted twice: 34 px of blank under Reply) */
 body:not(.is-mobile) .blyg-reply-dock { justify-content: center; }
 /* "Send to note": one small grey text link in the thumb row (it was an icon), never wider than what is left of the row. */
 .blyg-reader .blyg-reader-header .blyg-reader-bar-thumb .blyg-reader-sendnote { background: transparent; box-shadow: none; border: 0; color: var(--text-muted); font-size: var(--font-ui-smaller); padding-inline: var(--size-4-2); flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; }
