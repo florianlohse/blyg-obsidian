@@ -153,6 +153,7 @@ await runScenario({ data }, async (s) => {
 
   // ---- Open note lands on the empty line under the quote; the reaction typed there is the writer's own words
   await shot("toast");
+  await wait(800); // Obsidian 1.16 slides a new toast in: a tap at once lands where the button is no longer (a person taps later)
   await tap(".blyg-passage-toast-open");
   const at = await eventually(() => pg.evaluate(() => { const f = window.app.workspace.getActiveFile(); const ed = window.app.workspace.activeEditor?.editor; return f?.path === "Reading/Commonplace book.md" && ed ? { line: ed.getCursor().line, text: ed.getLine(ed.getCursor().line), above: ed.getLine(ed.getCursor().line - 1), quote: ed.getLine(ed.getCursor().line - 2) } : null; }));
   check(Boolean(at) && at.text === "" && at.above === "" && at.quote.startsWith("> The point of copying"), `Open note puts the cursor on the empty line under the quote (${JSON.stringify(at)})`);
