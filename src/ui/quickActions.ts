@@ -108,7 +108,7 @@ export function postEntries(p: ReadingPost, o: PostOpts = {}): QuickEntry[] {
   const shelved = p.own === true || (p.subscriptionId !== "" && fetched); // a post no subscription holds cannot be on the shelf
   if (o.shelf && shelved && (o.shelf.saved || !p.withdrawn)) {
     if (o.shelf.saved) out.push({ id: "unsave", title: "Remove from saved", icon: "bookmark-minus" });
-    else out.push({ id: "save", title: "Save for later", icon: "bookmark", ...(o.shelf.full ? { disabled: true, tooltip: `Your shelf is full (${SHELF_MAX} posts). Remove one from Saved first.` } : {}) });
+    else out.push({ id: "save", title: "Save for later", icon: "bookmark", ...(o.shelf.full ? { tooltip: `Your shelf is full (${SHELF_MAX} posts). Remove one from Saved first.` } : {}) });
   }
   if (o.hopper === true && hopperable(p, fetched)) out.push({ id: "hopper", title: "Add to hopper…", icon: "folder-plus" });
   if (o.link === true && linkable(p) && fetched) out.push({ id: "link", title: "Link in a new post", icon: "link" });

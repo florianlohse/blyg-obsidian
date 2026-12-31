@@ -142,9 +142,9 @@ describe("entries per context", () => {
     const saved = postEntries(post(), { shelf: { saved: true, full: true } }).find((x) => /save/.test(x.id));
     expect(saved).toEqual({ id: "unsave", title: "Remove from saved", icon: "bookmark-minus" }); // removing is always possible, even on a full shelf
   });
-  it("a full shelf shows Save disabled with the reason; the entry is not removed", () => {
+  it("a full shelf keeps Save tappable (the tap says why); the entry is not removed", () => {
     const entry = postEntries(post(), { shelf: { saved: false, full: true } }).find((x) => x.id === "save");
-    expect(entry?.disabled).toBe(true);
+    expect(entry?.disabled).toBeUndefined();
     expect(entry?.tooltip).toMatch(/shelf is full \(50 posts\)/);
   });
   it("no Save for a post the Studio does not hold, an unfetched one, or a withdrawn one that is not saved; an unfollowed blyg's post has none", () => {

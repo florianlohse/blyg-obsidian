@@ -87,7 +87,7 @@ describe("Save for later in the reader", () => {
       expect(drawn).toHaveLength(1);
     }
   });
-  it("the Save button is a bookmark glyph: labelled 'Save for later' or 'Saved', disabled with the reason on a full shelf, absent for posts that cannot be saved or when there is no shelf", () => {
+  it("the Save button is a bookmark glyph: labelled 'Save for later' or 'Saved', tappable with the reason in its title on a full shelf, absent for posts that cannot be saved or when there is no shelf", () => {
     const draw = (facade: ShelfFacade | undefined, p: ReadingPost) => {
       const out: Array<{ text: string; opts: ButtonOpts }> = [];
       new ShelfControl(() => facade, screenOf([]).screen).button({} as HTMLElement, p, (_parent, text, _run, opts) => { out.push({ text, opts }); return {} as HTMLButtonElement; });
@@ -101,7 +101,8 @@ describe("Save for later in the reader", () => {
     expect(savedButton[0]?.opts.cls).toContain("is-saved");
     const full = fakeShelf({ full: () => true, saved: new Set(["a"]) }).facade;
     const fullButton = draw(full, post("b"))[0];
-    expect(fullButton?.opts.disabled).toBe(true);
+    expect(fullButton?.opts.disabled).toBe(false); // tappable: the tap says the shelf is full (a disabled button says nothing on a phone)
+    expect(fullButton?.opts.cls).toContain("is-full");
     expect(fullButton?.opts.title).toMatch(/shelf is full \(50 posts\)/);
     expect(draw(full, post("a"))[0]?.opts.disabled).toBe(false); // a saved post can always be taken off
     expect(draw(facade, post("x", { subscriptionId: "" }))).toEqual([]);

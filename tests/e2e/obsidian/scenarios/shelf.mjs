@@ -196,12 +196,12 @@ await runScenario({ data }, async (s) => {
   await longPress("Harbour");
   const m3 = await menu();
   const entry = m3.find((e) => e.title === "Save for later");
-  check(entry?.disabled === true, `on a full shelf the menu shows Save for later disabled (${JSON.stringify(m3)})`);
+  check(entry && entry.disabled !== true, `on a full shelf the menu shows Save for later, tappable (${JSON.stringify(m3)})`);
   await closeMenu();
   await pg.evaluate(() => [...document.querySelectorAll(".blyg-reader-card")].find((x) => x.textContent?.includes("Harbour"))?.click());
   await pg.waitForSelector(".blyg-reader-header .blyg-reader-back", { timeout: 15000 });
   const full = await saveBtn();
-  check(full?.disabled === true && /full \(50 posts\)/.test(full.title ?? ""), `the open post's Save is disabled and says the shelf is full (${JSON.stringify(full)})`);
+  check(full && full.disabled !== true && /full \(50 posts\)/.test(full.title ?? ""), `the open post's Save stays tappable and says the shelf is full (${JSON.stringify(full)})`);
   check(state.puts.length === puts1 && state.shelf.length === 50, "nothing was sent and nothing was dropped");
 
   // ---- a token without owner:manage: the message names the permission, nothing is sent
