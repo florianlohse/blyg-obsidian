@@ -81,8 +81,8 @@ export class ShelfControl {
     const working = this.busy.has(keyOf(p));
     const full = !saved && s.full();
     make(parent, "", () => void this.toggle(p), {
-      disabled: working || full,
-      cls: `blyg-reader-savebtn${saved ? " is-saved" : ""}${working ? " is-working" : ""}`,
+      disabled: working, // a full shelf stays tappable: a disabled button gives a phone no way to say why (no hover); the tap answers with the full-shelf line and sends nothing
+      cls: `blyg-reader-savebtn${saved ? " is-saved" : ""}${working ? " is-working" : ""}${full ? " is-full" : ""}`,
       title: full ? `Your shelf is full (${SHELF_MAX} posts). Remove one from Saved first.` : saved ? "On your shelf, shared with your other devices. Tap to remove it." : "Save this post for later on your shelf, shared with your other devices",
       icon: "bookmark", // outline while not saved, filled in the accent colour once saved (the style sheet)
       label: working ? "Saving…" : saved ? "Saved" : "Save for later",
